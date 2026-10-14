@@ -1,0 +1,153 @@
+import {CodeBlock} from '@/components/CodeBlock';
+import {Callout, DocPage, H2, InlineCode, P, Ul} from '@/components/DocPage';
+import {API_BASE} from '@/lib/nav';
+
+export function AuthenticationPage() {
+	return (
+		<DocPage
+			title="Authentication"
+			description="Authenticate product APIs with secret project keys, and mobile SDK calls with a publishable app id."
+		>
+			<section className="space-y-3">
+				<H2>Bearer API keys (backend only)</H2>
+				<P>
+					Pass your project API key in the <InlineCode>Authorization</InlineCode> header.
+					The key resolves exactly one project. Do not send a trusted{' '}
+					<InlineCode>project_id</InlineCode> from the client — tenancy comes from the key.
+				</P>
+				<CodeBlock
+					language="http"
+					code={`Authorization: Bearer cr_live_...
+Idempotency-Key: acme_event_8392_user_123`}
+				/>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Key prefixes</H2>
+				<CodeBlock
+					language="text"
+					code={`cr_live_...   # production secret key (backend only)
+cr_test_...   # test / sandbox secret key (backend only)
+cr_app_...    # publishable mobile app id (safe to embed in apps)`}
+				/>
+				<Ul>
+					<li>
+						Secret keys (<InlineCode>cr_live_</InlineCode> /{' '}
+						<InlineCode>cr_test_</InlineCode>) may call all public
+						product APIs for their project.
+					</li>
+					<li>
+						Publishable app ids (<InlineCode>cr_app_</InlineCode>) may
+						only call <InlineCode>/mobile/*</InlineCode> endpoints.
+					</li>
+					<li>
+						There are no per-secret-key capability scopes in v1.
+					</li>
+					<li>
+						Create and revoke secret keys from the API Keys page. The
+						mobile app id is created automatically per project and
+						stays copyable under{' '}
+						<strong className="font-medium text-foreground">
+							Push → Push settings → Platforms
+						</strong>
+						.
+					</li>
+				</Ul>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Mobile app id</H2>
+				<P>
+					React Native apps initialize with{' '}
+					<InlineCode>ComRaid.initialize(COMRAID_APP_ID)</InlineCode>{' '}
+					and send:
+				</P>
+				<CodeBlock
+					language="http"
+					code={`X-ComRaid-App-Id: cr_app_...`}
+				/>
+				<P>
+					This grants category sync and anonymous push registration
+					only. It never authorizes notification sends, contact lists,
+					segments, dashboard data, API keys, FCM credentials, or
+					delivery inspection.
+				</P>
+				<Callout>
+					Never embed <InlineCode>cr_live_...</InlineCode> or{' '}
+					<InlineCode>cr_test_...</InlineCode> in mobile apps. Use your
+					product backend as a proxy for those APIs. See{' '}
+					<a className="underline" href="/sdks/react-native">
+						React Native SDK
+					</a>{' '}
+					for register and <InlineCode>login(externalId)</InlineCode>.
+				</Callout>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Mobile login</H2>
+				<P>
+					After anonymous <InlineCode>POST /mobile/subscriptions</InlineCode>,
+					the response includes a <InlineCode>subscription_credential</InlineCode>{' '}
+					(issued once). Store it with the subscription id. Then bind the device
+					with <InlineCode>ComRaid.login(externalId, {'{ identityToken }'})</InlineCode>{' '}
+					(<InlineCode>POST /mobile/subscriptions/{'{id}'}/login</InlineCode>).
+				</P>
+				<Ul>
+					<li>
+						Body always includes <InlineCode>external_id</InlineCode> and{' '}
+						<InlineCode>subscription_credential</InlineCode> once issued.
+					</li>
+					<li>
+						Projects can require an RS256 <InlineCode>identity_token</InlineCode>{' '}
+						(issuer <InlineCode>comraid:{'{project_id}'}</InlineCode>, audience{' '}
+						<InlineCode>comraid:identity</InlineCode>, recommend 5 minutes, max 10).
+						Configure public keys and the required toggle under Push settings.
+					</li>
+					<li>
+						Optional mode allows login without a JWT (unverified bind). Any
+						supplied invalid JWT is still rejected.
+					</li>
+					<li>
+						When the same FCM/APNs token registers without ownership, the previous
+						endpoint is deactivated and unbound (last-writer-wins).
+					</li>
+					<li>
+						Token rotation keeps the same <InlineCode>subscription_id</InlineCode>{' '}
+						via <InlineCode>POST /mobile/subscriptions/{'{id}'}/token</InlineCode>{' '}
+						with <InlineCode>subscription_credential</InlineCode>. The SDK refreshes
+						the device token this way; do not re-register anonymously for the same
+						install when you still hold the credential.
+					</li>
+				</Ul>
+				<Callout>
+					New projects default to required verification. Existing projects stay
+					optional until an admin enables the toggle. Enable only after uploading
+					an active identity key — required mode fails closed without one.
+				</Callout>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Idempotency</H2>
+				<P>
+					For retry-safe creates that trigger communication (especially{' '}
+					<InlineCode>POST /notifications</InlineCode>), send an{' '}
+					<InlineCode>Idempotency-Key</InlineCode> header. Keys are scoped to the
+					authenticated project.
+				</P>
+				<Ul>
+					<li>Same key + same body → stored response, no duplicate rows.</li>
+					<li>Same key + different body → <InlineCode>409 idempotency_conflict</InlineCode>.</li>
+					<li>
+						Same key while the first request is in flight →{' '}
+						<InlineCode>409 idempotency_in_progress</InlineCode>.
+					</li>
+				</Ul>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Host</H2>
+				<CodeBlock language="text" code={API_BASE} />
+			</section>
+		</DocPage>
+	);
+}

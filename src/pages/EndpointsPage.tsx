@@ -1,0 +1,131 @@
+import {CodeBlock} from '@/components/CodeBlock';
+import {Callout, DocPage, H2, InlineCode, P, Ul} from '@/components/DocPage';
+import {API_BASE} from '@/lib/nav';
+
+export function EndpointsPage() {
+	return (
+		<DocPage
+			title="Endpoints"
+			description="Register and deactivate push device tokens (FCM for Android, APNs for Expo iOS, or FCM for Firebase iOS)."
+		>
+			<section className="space-y-3">
+				<H2>Register FCM endpoint</H2>
+				<Callout>
+					React Native apps should register anonymously via{' '}
+					<InlineCode>POST /mobile/subscriptions</InlineCode> with{' '}
+					<InlineCode>X-ComRaid-App-Id</InlineCode>, then bind the user with{' '}
+					<InlineCode>login(externalId)</InlineCode>. See{' '}
+					<a className="underline" href="/sdks/react-native">
+						React Native SDK
+					</a>
+					. The endpoint below is for product backends using secret API keys.
+				</Callout>
+				<CodeBlock
+					language="http"
+					code={`POST ${API_BASE}/contacts/{external_id}/endpoints
+Authorization: Bearer cr_live_...
+Content-Type: application/json
+
+{
+  "channel": "push",
+  "provider": "fcm",
+  "address": "fcm_registration_token",
+  "platform": "android",
+  "metadata": {
+    "device_id": "device_abc",
+    "app_version": "5.2.0"
+  }
+}`}
+				/>
+				<Ul>
+					<li>
+						Platforms: <InlineCode>android</InlineCode>,{' '}
+						<InlineCode>ios</InlineCode>. When{' '}
+						<InlineCode>provider</InlineCode> is omitted, android →{' '}
+						<InlineCode>fcm</InlineCode> and ios →{' '}
+						<InlineCode>apns</InlineCode>. Use{' '}
+						<InlineCode>provider: &quot;fcm&quot;</InlineCode> with
+						ios for Firebase Messaging tokens. For APNs, set{' '}
+						<InlineCode>metadata.apns_environment</InlineCode> to{' '}
+						<InlineCode>sandbox</InlineCode> or{' '}
+						<InlineCode>production</InlineCode>. Never send Expo Push
+						tokens.
+					</li>
+					<li>Upserts/creates the contact if needed.</li>
+					<li>
+						May deactivate older active rows for the same project/provider/address when
+						appropriate.
+					</li>
+					<li>
+						Creates a fresh endpoint row and sets <InlineCode>last_seen_at</InlineCode> on
+						that row.
+					</li>
+					<li>
+						Raw <InlineCode>address</InlineCode> values are redacted in normal API
+						responses.
+					</li>
+				</Ul>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Deactivate endpoint</H2>
+				<P>Marks the endpoint inactive. Soft deactivation — the row is retained.</P>
+				<CodeBlock
+					language="http"
+					code={`DELETE ${API_BASE}/endpoints/{endpoint_id}
+Authorization: Bearer cr_live_...`}
+				/>
+				<Callout>
+					Permanent FCM token errors also deactivate endpoints automatically during send
+					processing.
+				</Callout>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Communication preferences</H2>
+				<P>
+					Set category-level push preferences for a contact. Sends with a matching{' '}
+					<InlineCode>category</InlineCode> are skipped when the preference is disabled.
+				</P>
+				<CodeBlock
+					language="http"
+					code={`PUT ${API_BASE}/contacts/{external_id}/preferences
+Authorization: Bearer cr_live_...
+Content-Type: application/json
+
+{
+  "preferences": [
+    {"category": "marketing", "channel": "push", "enabled": false}
+  ]
+}`}
+					/>
+					<P>
+						Read the current preferences back — for example to render a
+						notification-settings screen or confirm an opt-out took effect. The contact
+						must already exist (unlike <InlineCode>PUT</InlineCode>, this does not create
+						one).
+					</P>
+					<CodeBlock
+						language="http"
+						code={`GET ${API_BASE}/contacts/{external_id}/preferences
+Authorization: Bearer cr_live_...`}
+					/>
+					<CodeBlock
+						language="json"
+						code={`{
+  "contact_id": "e11a3d2a-a5b2-4f8c-8f2a-45f8fb78a89d",
+  "external_id": "user_123",
+  "preferences": [
+    {
+      "category": "marketing",
+      "channel": "push",
+      "enabled": false,
+      "updated_at": "2026-09-09T10:00:00Z"
+    }
+  ]
+}`}
+					/>
+				</section>
+		</DocPage>
+	);
+}

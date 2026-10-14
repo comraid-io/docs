@@ -1,0 +1,1336 @@
+openapi: 3.0.3
+info:
+  title: ComRaid Public API
+  version: "1.0"
+  description: |
+    Unversioned public product API for api.comraid.io (self-host: same paths).
+    Authenticate with a project-scoped Bearer API key except:
+    - delivery acknowledgement endpoints, which verify `attribution_token` against the delivery row
+    - mobile SDK endpoints, which use the publishable `X-ComRaid-App-Id` header (`cr_app_...`)
+    - `/healthz` and `/readyz`, which are unauthenticated operator probes
+
+    Dashboard session routes under `/dashboard/*` are intentionally omitted from this
+    specification — they are not a supported product integration surface.
+servers:
+  - url: https://api.comraid.io
+    description: Production
+  - url: http://localhost:8080
+    description: Local
+security:
+  - bearerAuth: []
+tags:
+  - name: Contacts
+  - name: Endpoints
+  - name: Notifications
+  - name: Segments
+  - name: Media
+  - name: Deliveries
+  - name: Mobile
+  - name: Ops
+paths:
+  /healthz:
+    get:
+      tags: [Ops]
+      summary: Liveness probe
+      operationId: healthz
+      security: []
+      responses:
+        "200":
+          description: Process is up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+  /readyz:
+    get:
+      tags: [Ops]
+      summary: Readiness probe
+      operationId: readyz
+      security: []
+      responses:
+        "200":
+          description: Postgres (and Redis when configured) are reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ready }
+        "503":
+          $ref: "#/components/responses/Error"
+
+  /contacts:
+    post:
+      tags: [Contacts]
+      summary: Create contact
+      operationId: createContact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /contacts/{external_id}:
+    put:
+      tags: [Contacts]
+      summary: Upsert contact
+      operationId: upsertContact
+      parameters:
+        - $ref: "#/components/parameters/ExternalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactUpsert"
+      responses:
+        "200":
+          description: Upserted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /contacts/{external_id}/attributes:
+    put:
+      tags: [Contacts]
+      summary: Upsert contact attributes
+      operationId: upsertContactAttributes
+      parameters:
+        - $ref: "#/components/parameters/ExternalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attributes]
+              properties:
+                attributes:
+                  type: object
+                  additionalProperties: true
+                  description: Free-form messaging audience key/value pairs (prefer PUT /contacts/{external_id} with attributes)
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /contacts/{external_id}/preferences:
+    get:
+      tags: [Contacts]
+      summary: List communication preferences
+      operationId: listContactPreferences
+      parameters:
+        - $ref: "#/components/parameters/ExternalId"
+      responses:
+        "200":
+          description: Preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactPreferencesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+    put:
+      tags: [Contacts]
+      summary: Upsert communication preferences
+      operationId: upsertContactPreferences
+      parameters:
+        - $ref: "#/components/parameters/ExternalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactPreferencesRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactPreferencesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /contacts/{external_id}/endpoints:
+    post:
+      tags: [Endpoints]
+      summary: Register FCM endpoint
+      operationId: registerEndpoint
+      parameters:
+        - $ref: "#/components/parameters/ExternalId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EndpointCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  endpoint_id: { type: string, format: uuid }
+                  contact_id: { type: string, format: uuid }
+                  channel: { type: string }
+                  provider: { type: string }
+                  platform: { type: string }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /endpoints/{endpoint_id}:
+    delete:
+      tags: [Endpoints]
+      summary: Deactivate endpoint
+      operationId: deactivateEndpoint
+      parameters:
+        - name: endpoint_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Deactivated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /notifications:
+    post:
+      tags: [Notifications]
+      summary: Create or schedule a notification
+      operationId: createNotification
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string }
+          description: >
+            Project-scoped retry key. Same key + same body replays the stored 202
+            response. Same key + different body returns 409 idempotency_conflict.
+            Same key while the first request is incomplete returns 409
+            idempotency_in_progress.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationCreate"
+      responses:
+        "202":
+          description: >
+            Accepted (new create or idempotent replay of a completed key).
+            Replay returns the original NotificationAccepted body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationAccepted"
+              examples:
+                queued:
+                  value:
+                    notification_id: 0a1b2c3d-4e5f-6789-abcd-ef0123456789
+                    channel: push
+                    status: queued
+                    delivery_count: 1
+                    recipients: []
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/IdempotencyConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /notifications/targeting/preview:
+    post:
+      tags: [Notifications]
+      summary: Preview targeting audience
+      description: >
+        Evaluates a targeting selector without creating a notification.
+        `platforms` is preview-only and filters endpoint counts; it is not a
+        targeting selector and must not be sent under `targeting` on create.
+      operationId: previewTargeting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TargetingPreviewRequest"
+            examples:
+              builtinSegment:
+                summary: Built-in subscribed audience
+                value:
+                  segment_id: seg_sys_subscribed
+                  platforms: [android, ios]
+      responses:
+        "200":
+          description: Preview counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TargetingPreviewResponse"
+              example:
+                contacts: 120
+                active_endpoints: 140
+                android_endpoints: 90
+                ios_endpoints: 50
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /media:
+    post:
+      tags: [Media]
+      summary: Upload a push image
+      description: |
+        Multipart upload of a JPEG or PNG (max 1MB). Field name must be `file`.
+        Returns a project-scoped `asset_id` and a publicly reachable `url` suitable
+        for `content.push.image_url`. Requires S3-compatible storage configuration.
+        Dashboard session uploads use `/dashboard/projects/{projectId}/media` and
+        are not part of this public specification.
+      operationId: uploadMedia
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPEG or PNG image, max 1MB
+      responses:
+        "201":
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaUploadResponse"
+              example:
+                asset_id: 33333333-3333-4333-8333-333333333333
+                url: https://cdn.example.com/organizations/.../images/33333333-3333-4333-8333-333333333333.png
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          description: File too large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+              example:
+                error:
+                  code: file_too_large
+                  message: Image must be at most 1MB
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /notifications/{id}:
+    get:
+      tags: [Notifications]
+      summary: Get notification detail
+      operationId: getNotification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Notification detail including status summary and deliveries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /notifications/{id}/cancel:
+    post:
+      tags: [Notifications]
+      summary: Cancel a queued, scheduled, or processing notification
+      description: |
+        Stops work that has not entered provider dispatch. Provider-accepted
+        messages are not recalled. Unstarted deliveries are marked dead.
+      operationId: cancelNotification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notification_id: { type: string, format: uuid }
+                  status: { type: string, enum: [cancelled] }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /segments:
+    get:
+      tags: [Segments]
+      summary: List segments
+      operationId: listSegments
+      responses:
+        "200":
+          description: Active segments
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Segments]
+      summary: Create segment
+      operationId: createSegment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SegmentCreate"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  segment_id: { type: string, format: uuid }
+                  status: { type: string }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /segments/{id}:
+    get:
+      tags: [Segments]
+      summary: Get segment
+      operationId: getSegment
+      parameters:
+        - $ref: "#/components/parameters/SegmentId"
+      responses:
+        "200":
+          description: Segment
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+    put:
+      tags: [Segments]
+      summary: Update segment
+      operationId: updateSegment
+      parameters:
+        - $ref: "#/components/parameters/SegmentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SegmentCreate"
+      responses:
+        "200":
+          description: Updated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags: [Segments]
+      summary: Archive segment
+      operationId: archiveSegment
+      parameters:
+        - $ref: "#/components/parameters/SegmentId"
+      responses:
+        "200":
+          description: Archived
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /segments/{id}/restore:
+    post:
+      tags: [Segments]
+      summary: Restore archived segment
+      operationId: restoreSegment
+      parameters:
+        - $ref: "#/components/parameters/SegmentId"
+      responses:
+        "200":
+          description: Restored
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /deliveries/{id}/received:
+    post:
+      tags: [Deliveries]
+      summary: Mark delivery received
+      operationId: markDeliveryReceived
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/DeliveryId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryAck"
+      responses:
+        "200":
+          description: Acknowledged
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /deliveries/{id}/opened:
+    post:
+      tags: [Deliveries]
+      summary: Mark delivery opened
+      operationId: markDeliveryOpened
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/DeliveryId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryAck"
+      responses:
+        "200":
+          description: Acknowledged
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /mobile/notification-categories:
+    get:
+      tags: [Mobile]
+      summary: List notification categories for the app
+      operationId: mobileListCategories
+      security:
+        - mobileAppId: []
+      parameters:
+        - name: platform
+          in: query
+          required: false
+          schema: { type: string, enum: [android], default: android }
+          description: Only android is supported today
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+          description: Return 304 when equal to the current ETag
+      responses:
+        "200":
+          description: Categories for the platform
+          headers:
+            ETag:
+              schema: { type: string }
+              description: Opaque validator for conditional requests
+            Cache-Control:
+              schema: { type: string }
+              description: private, max-age=0, must-revalidate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileCategoriesResponse"
+        "304":
+          description: Not modified (If-None-Match matched ETag)
+          headers:
+            ETag:
+              schema: { type: string }
+            Cache-Control:
+              schema: { type: string }
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /mobile/subscriptions:
+    post:
+      tags: [Mobile]
+      summary: Register or refresh a device subscription (FCM token)
+      description: |
+        Registers a push token (201) or refreshes an owned active row (200).
+        Present subscription_credential to update in place. Without ownership of an
+        existing active token, ComRaid deactivates and unbinds the previous endpoint
+        (last-writer-wins) and issues a new subscription_id plus credential.
+        subscription_credential is returned only when newly issued.
+      operationId: mobileRegisterSubscription
+      security:
+        - mobileAppId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileRegisterSubscriptionRequest"
+            example:
+              platform: android
+              token: fcm-registration-token
+              app_version: "1.2.0"
+              device:
+                model: Pixel 8
+                os_version: "14"
+      responses:
+        "200":
+          description: Existing owned token refreshed (same subscription_id)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileSubscriptionResponse"
+        "201":
+          description: New subscription created (anonymous until login); includes subscription_credential
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileSubscriptionResponse"
+              example:
+                subscription_id: 0a1b2c3d-4e5f-6789-abcd-ef0123456789
+                subscription_credential: high-entropy-secret
+                anonymous: true
+                platform: android
+                provider: fcm
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /mobile/subscriptions/{id}/login:
+    post:
+      tags: [Mobile]
+      summary: Attach a contact identity to a subscription
+      description: |
+        Upserts a contact for external_id and binds this subscription.
+        Requires subscription_credential once one has been issued.
+        When the project has identity_verification_required, identity_token (RS256 JWT)
+        is mandatory and must verify. When optional, omit the token for an unverified
+        bind, but any supplied invalid token is rejected (never downgraded).
+      operationId: mobileSubscriptionLogin
+      security:
+        - mobileAppId: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileLoginRequest"
+            example:
+              external_id: user_123
+              subscription_credential: high-entropy-secret
+              identity_token: eyJhbGciOiJSUzI1NiIsImtpZCI6ImFjbWUtMjAyNiJ9...
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileLoginResponse"
+              example:
+                subscription_id: 0a1b2c3d-4e5f-6789-abcd-ef0123456789
+                contact_id: 9f8e7d6c-5b4a-3210-9876-543210fedcba
+                external_id: user_123
+                anonymous: false
+                verified: true
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /mobile/subscriptions/{id}/token:
+    post:
+      tags: [Mobile]
+      summary: Replace the push token on an existing subscription
+      description: |
+        Identity-preserving token rotation. Requires subscription_credential.
+        Keeps subscription_id, contact association, verification, and delivery history.
+        Rejects the request when the new token is already owned by another active subscription.
+      operationId: mobileReplaceSubscriptionToken
+      security:
+        - mobileAppId: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileReplaceTokenRequest"
+            example:
+              token: new-fcm-or-apns-token
+              platform: android
+              provider: fcm
+              subscription_credential: high-entropy-secret
+      responses:
+        "200":
+          description: Token replaced (or refreshed when unchanged)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileReplaceTokenResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /mobile/subscriptions/{id}/logout:
+    post:
+      tags: [Mobile]
+      summary: Detach contact identity from a subscription
+      description: |
+        Clears contact_id and verification on this subscription only (returns it to anonymous).
+        Requires subscription_credential once one has been issued.
+      operationId: mobileSubscriptionLogout
+      security:
+        - mobileAppId: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                subscription_credential: { type: string }
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileLogoutResponse"
+              example:
+                subscription_id: 0a1b2c3d-4e5f-6789-abcd-ef0123456789
+                anonymous: true
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API key
+      description: Project API key (cr_live_... or cr_test_...)
+    mobileAppId:
+      type: apiKey
+      in: header
+      name: X-ComRaid-App-Id
+      description: Publishable mobile app id (cr_app_...)
+  parameters:
+    ExternalId:
+      name: external_id
+      in: path
+      required: true
+      schema: { type: string }
+    SegmentId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DeliveryId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    ValidationError:
+      description: >
+        Request was malformed or failed domain validation (typically 400 or 422).
+        Codes include invalid_request, invalid_content, invalid_actions,
+        invalid_category, targeting_invalid, invalid_image.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+          examples:
+            targetingInvalid:
+              value:
+                error:
+                  code: targeting_invalid
+                  message: "Use only one targeting selector: segment_id, rules, or external_ids"
+            invalidContent:
+              value:
+                error:
+                  code: invalid_content
+                  message: Channel push and content.push are required
+    IdempotencyConflict:
+      description: >
+        Idempotency-Key conflict. `idempotency_conflict` means the same key was
+        reused with a different body. `idempotency_in_progress` means the first
+        request for this key has not finished storing its response yet.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+          examples:
+            conflict:
+              value:
+                error:
+                  code: idempotency_conflict
+                  message: Same Idempotency-Key was used with a different request body
+            inProgress:
+              value:
+                error:
+                  code: idempotency_in_progress
+                  message: Request with this Idempotency-Key is still in progress
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After:
+          schema: { type: integer }
+          description: Seconds until the client may retry
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+    ServiceUnavailable:
+      description: Rate limiting or dependency temporarily unavailable
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorBody"
+  schemas:
+    ErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable machine-readable error code
+            message:
+              type: string
+              description: Human-readable explanation
+            request_id:
+              type: string
+              description: Optional request correlation id when available
+    MobileRegisterSubscriptionRequest:
+      type: object
+      required: [platform, token]
+      properties:
+        platform: { type: string, enum: [android, ios] }
+        token: { type: string, description: FCM registration token or APNs device token }
+        provider:
+          type: string
+          enum: [fcm, apns]
+          description: >
+            When omitted, android defaults to fcm and ios defaults to apns.
+            Use provider=fcm with platform=ios for Firebase Messaging registration tokens.
+            APNs is not valid for android.
+        apns_environment:
+          type: string
+          enum: [sandbox, production]
+          description: Required when provider is apns (or ios without an explicit fcm provider)
+        app_version:
+          type: string
+          description: Stored under metadata.app_version when provided
+        device:
+          type: object
+          additionalProperties: true
+          description: Stored under metadata.device when provided
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Free-form metadata merged with device and app_version
+        subscription_credential:
+          type: string
+          description: >
+            Ownership secret issued at registration. Required to refresh the same
+            subscription in place once issued. Omit on first register.
+    MobileReplaceTokenRequest:
+      type: object
+      required: [token, platform, subscription_credential]
+      properties:
+        token: { type: string }
+        platform: { type: string, enum: [android, ios] }
+        provider:
+          type: string
+          enum: [fcm, apns]
+        apns_environment:
+          type: string
+          enum: [sandbox, production]
+        app_version: { type: string }
+        device:
+          type: object
+          additionalProperties: true
+        metadata:
+          type: object
+          additionalProperties: true
+        subscription_credential:
+          type: string
+          description: Required ownership credential for this subscription
+    MobileReplaceTokenResponse:
+      type: object
+      required: [subscription_id, anonymous, platform, provider, verified, token_version]
+      properties:
+        subscription_id: { type: string, format: uuid }
+        anonymous: { type: boolean }
+        verified: { type: boolean }
+        platform: { type: string, enum: [android, ios] }
+        provider: { type: string, enum: [fcm, apns] }
+        token_version: { type: integer }
+    MobileSubscriptionResponse:
+      type: object
+      required: [subscription_id, anonymous, platform]
+      properties:
+        subscription_id: { type: string, format: uuid }
+        subscription_credential:
+          type: string
+          description: Returned only when newly issued; store securely on device
+        anonymous:
+          type: boolean
+          description: True when the subscription has no bound contact_id
+        platform: { type: string, enum: [android, ios] }
+        provider: { type: string, enum: [fcm, apns] }
+    MobileLoginRequest:
+      type: object
+      required: [external_id]
+      properties:
+        external_id:
+          type: string
+          description: Product-owned contact identity
+        subscription_credential:
+          type: string
+          description: Required once the subscription has been issued a credential
+        identity_token:
+          type: string
+          description: >
+            RS256 JWT (iss=comraid:{project_id}, aud=comraid:identity, kid, iat, exp≤10m).
+            Required when the project enforces identity verification.
+    MobileLoginResponse:
+      type: object
+      required: [subscription_id, contact_id, external_id, anonymous, verified]
+      properties:
+        subscription_id: { type: string, format: uuid }
+        contact_id: { type: string, format: uuid }
+        external_id: { type: string }
+        anonymous:
+          type: boolean
+          enum: [false]
+        verified:
+          type: boolean
+          description: True when this login presented a valid identity JWT
+    MobileLogoutResponse:
+      type: object
+      required: [subscription_id, anonymous, verified]
+      properties:
+        subscription_id: { type: string, format: uuid }
+        anonymous:
+          type: boolean
+          enum: [true]
+        verified:
+          type: boolean
+          enum: [false]
+    MobileCategory:
+      type: object
+      required:
+        - slug
+        - name
+        - android_channel_id
+        - android_importance
+        - android_lights
+        - android_vibration
+        - is_default
+        - updated_at
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        description: { type: string }
+        android_channel_id: { type: string }
+        android_importance: { type: string }
+        android_sound: { type: string }
+        android_lights: { type: boolean }
+        android_vibration:
+          description: Boolean or custom vibration pattern JSON as stored for the category
+          oneOf:
+            - type: boolean
+            - type: array
+              items: { type: number }
+            - type: string
+        is_default: { type: boolean }
+        updated_at: { type: string, format: date-time }
+    MobileCategoriesResponse:
+      type: object
+      required: [platform, categories]
+      properties:
+        platform: { type: string, enum: [android] }
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/MobileCategory"
+    ContactCreate:
+      type: object
+      required: [external_id]
+      properties:
+        external_id: { type: string }
+        name: { type: string }
+        locale: { type: string }
+        timezone: { type: string }
+        metadata: { type: object, additionalProperties: true }
+        attributes:
+          type: object
+          additionalProperties: true
+          description: Free-form messaging audience key/value pairs; keys auto-register as project attribute definitions
+    ContactUpsert:
+      type: object
+      properties:
+        name: { type: string }
+        locale: { type: string }
+        timezone: { type: string }
+        metadata: { type: object, additionalProperties: true }
+        attributes:
+          type: object
+          additionalProperties: true
+          description: Free-form messaging audience key/value pairs; omitted keys are left unchanged
+    ContactResponse:
+      type: object
+      properties:
+        contact_id: { type: string, format: uuid }
+        external_id: { type: string }
+        updated_attributes:
+          type: array
+          items: { type: string }
+          description: Present when attributes were included in the request
+    ContactPreference:
+      type: object
+      required: [category, channel, enabled]
+      properties:
+        category: { type: string }
+        channel: { type: string, enum: [push] }
+        enabled: { type: boolean }
+        updated_at: { type: string, format: date-time }
+    ContactPreferencesRequest:
+      type: object
+      required: [preferences]
+      properties:
+        preferences:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContactPreference"
+    ContactPreferencesResponse:
+      type: object
+      properties:
+        contact_id: { type: string, format: uuid }
+        external_id: { type: string }
+        preferences:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContactPreference"
+    EndpointCreate:
+      type: object
+      required: [address, platform]
+      properties:
+        channel: { type: string, default: push }
+        provider:
+          type: string
+          enum: [fcm, apns]
+          description: >
+            When omitted, android defaults to fcm and ios defaults to apns.
+            Use fcm with ios for Firebase Messaging tokens.
+        address: { type: string, description: FCM registration token or APNs device token }
+        platform: { type: string, enum: [android, ios] }
+        metadata:
+          type: object
+          additionalProperties: true
+          description: For APNs include apns_environment (sandbox or production)
+    NotificationCreate:
+      type: object
+      required: [content]
+      description: >
+        Provide audience via `to.external_ids` and/or `targeting` (exactly one
+        selector inside targeting). Do not put preview-only `platforms` on
+        targeting — platform filters for sends live under `content.push.platforms`.
+      properties:
+        channel: { type: string, default: push }
+        to:
+          type: object
+          properties:
+            external_ids:
+              type: array
+              items: { type: string }
+              description: Explicit recipient external IDs (product-owned contact keys)
+        targeting:
+          $ref: "#/components/schemas/TargetingSpec"
+        category: { type: string }
+        type: { type: string }
+        name: { type: string }
+        priority: { type: string, enum: [high, normal] }
+        data: { type: object, additionalProperties: true }
+        send_at: { type: string, format: date-time, nullable: true }
+        content:
+          type: object
+          required: [push]
+          properties:
+            push:
+              type: object
+              required: [title, body]
+              properties:
+                title: { type: string }
+                body: { type: string }
+                image_url:
+                  type: string
+                  nullable: true
+                  description: >
+                    Public HTTPS URL for rich push images. Upload via POST /media
+                    or supply an existing CDN URL.
+                platforms:
+                  type: array
+                  items: { type: string, enum: [android, ios] }
+                  description: Delivery platform filter for this send (not a targeting selector)
+                actions:
+                  type: array
+                  maxItems: 3
+                  description: Optional action buttons (max 3). Requires app display support.
+                  items:
+                    $ref: "#/components/schemas/PushAction"
+    NotificationAccepted:
+      type: object
+      required: [notification_id, channel, status]
+      properties:
+        notification_id: { type: string, format: uuid }
+        channel: { type: string }
+        status:
+          type: string
+          enum: [queued, scheduled, processing, completed, partial_failed, failed, cancelled]
+        delivery_count: { type: integer }
+        recipients:
+          type: array
+          items: { type: object, additionalProperties: true }
+    NotificationDetail:
+      type: object
+      properties:
+        notification_id: { type: string, format: uuid }
+        status: { type: string }
+        status_summary: { type: object, additionalProperties: true }
+        recipient: { type: object, additionalProperties: true, nullable: true }
+        channel: { type: string }
+        message: { type: object, additionalProperties: true }
+        targeting: { type: object, additionalProperties: true, nullable: true }
+        timing: { type: object, additionalProperties: true }
+        attribution: { type: object, additionalProperties: true }
+        deliveries:
+          type: array
+          items: { type: object, additionalProperties: true }
+    BuiltinSegmentId:
+      type: string
+      description: >
+        Built-in system segment identifiers. Prefixed with `seg_sys_`. Cannot be
+        updated or archived via segment CRUD; valid as `targeting.segment_id`.
+      enum:
+        - seg_sys_subscribed
+        - seg_sys_active
+        - seg_sys_engaged
+        - seg_sys_inactive
+        - seg_sys_android
+        - seg_sys_ios
+    TargetingSpec:
+      type: object
+      description: |
+        Audience selector for notification create. Exactly one of `segment_id`,
+        `rules`, or `external_ids` is required. Does not include preview-only
+        fields such as `platforms`.
+
+        Built-in segments use string IDs (`seg_sys_*`); saved segments use UUIDs.
+      properties:
+        segment_id:
+          oneOf:
+            - $ref: "#/components/schemas/BuiltinSegmentId"
+            - type: string
+              format: uuid
+          description: Saved segment UUID or built-in `seg_sys_*` identifier
+        rules:
+          $ref: "#/components/schemas/SegmentRules"
+        external_ids:
+          type: array
+          items: { type: string }
+          description: Explicit contact external IDs (alternative to to.external_ids)
+    TargetingPreviewRequest:
+      allOf:
+        - $ref: "#/components/schemas/TargetingSpec"
+        - type: object
+          properties:
+            platforms:
+              type: array
+              items: { type: string, enum: [android, ios] }
+              description: >
+                Preview-only filter for endpoint platform counts. Not accepted on
+                notification create targeting; use content.push.platforms instead.
+    TargetingPreviewResponse:
+      type: object
+      required: [contacts, active_endpoints, android_endpoints, ios_endpoints]
+      properties:
+        contacts: { type: integer }
+        active_endpoints: { type: integer }
+        android_endpoints: { type: integer }
+        ios_endpoints: { type: integer }
+    SegmentRules:
+      type: object
+      required: [operator, conditions]
+      properties:
+        operator: { type: string, enum: [and, or] }
+        conditions:
+          type: array
+          items:
+            type: object
+            required: [field, op]
+            properties:
+              field: { type: string }
+              key: { type: string }
+              op: { type: string }
+              value: {}
+    MediaUploadResponse:
+      type: object
+      required: [asset_id, url]
+      properties:
+        asset_id:
+          type: string
+          format: uuid
+          description: Stable media asset id for this project
+        url:
+          type: string
+          format: uri
+          description: Public URL for content.push.image_url
+    SegmentCreate:
+      type: object
+      required: [name, rules]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        rules:
+          $ref: "#/components/schemas/SegmentRules"
+    DeliveryAck:
+      type: object
+      required: [attribution_token]
+      properties:
+        attribution_token: { type: string }
+        action_id:
+          type: string
+          description: Optional action button id on opened acknowledgements. Also marks the delivery opened.
+    PushAction:
+      type: object
+      required: [id, text]
+      properties:
+        id: { type: string, description: Stable app-handled action identity }
+        text: { type: string, description: Button label }
+        icon: { type: string, description: Optional Android small-icon resource name }
