@@ -18,16 +18,16 @@ Override with `COMRAID_SERVER_ROOT` if needed.
 
 ```bash
 # After editing server/openapi/openapi.yaml (normal path):
-npm run sync:openapi
+pnpm run sync:openapi
 
 # Bootstrap / overwrite public-only drift:
-FORCE_OPENAPI_SYNC=1 npm run sync:openapi
+FORCE_OPENAPI_SYNC=1 pnpm run sync:openapi
 
 # Release / CI: fail if the copies diverge (when server is present)
-npm run check:openapi
+pnpm run check:openapi
 ```
 
-`npm run build` runs `check:openapi` then `sync:openapi`. Sync overwrites a stale
+`pnpm run build` runs `check:openapi` then `sync:openapi`. Sync overwrites a stale
 public file when it still matches the last sync stamp, but refuses when public was
 edited independently (unless `FORCE_OPENAPI_SYNC=1`).
 
@@ -36,15 +36,15 @@ Standalone CI builds (no sibling server) keep the checked-in public file.
 ## Develop
 
 ```bash
-npm install
-npm run sync:openapi
-npm run dev
+pnpm install
+pnpm run sync:openapi
+pnpm run dev
 ```
 
 ## Build
 
 ```bash
-npm run build
+pnpm run build
 ```
 
 Engineering/planning markdown lives in `comraid/internal-docs/`, not this repo.

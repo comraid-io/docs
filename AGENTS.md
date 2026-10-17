@@ -10,7 +10,7 @@ Public developer documentation site. Not engineering/planning docs — those liv
 
 - Authoritative contract: ComRaid server `server/openapi/openapi.yaml`
 - Site copy: `public/openapi.yaml`
-- Sync with `npm run sync:openapi` (discovers `../comraid/server` in the workspace, or `COMRAID_SERVER_ROOT`)
+- Sync with `pnpm run sync:openapi` (discovers `../comraid/server` in the workspace, or `COMRAID_SERVER_ROOT`)
 - Do not invent API shapes that disagree with the server OpenAPI
 
 ## Stack
@@ -20,6 +20,6 @@ Vite + React + Tailwind CSS v4. Keep docs copy consistent with product terminolo
 ## Checks
 
 ```bash
-npm run check:all
-npm run build
+pnpm run check:all
+pnpm run build
 ```
