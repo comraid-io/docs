@@ -48,9 +48,7 @@ export function DashboardAuthPage() {
 					</li>
 				</Ul>
 				<Callout>
-					Session auth uses an HTTP-only cookie plus a CSRF header on writes. When the
-					dashboard and API are on different hosts (Vercel → DigitalOcean), configure
-					CORS and public URLs as described in Self-hosting.
+					Session auth uses an HTTP-only cookie plus a CSRF header on writes.
 				</Callout>
 			</section>
 		</DocPage>

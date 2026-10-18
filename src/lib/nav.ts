@@ -53,10 +53,6 @@ export const navSections: NavSection[] = [
 			{title: 'Notification attribution', href: '/attribution'},
 		],
 	},
-	{
-		title: 'Self-hosting',
-		items: [{title: 'Self-hosting', href: '/self-hosting'}],
-	},
 ];
 
 export const pageOrder = navSections.flatMap((section) => section.items);

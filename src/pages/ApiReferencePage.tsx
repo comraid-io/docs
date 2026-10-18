@@ -23,8 +23,7 @@ export function ApiReferencePage() {
 					</a>{' '}
 					on this docs site (same origin as docs.comraid.io). Import it into
 					Postman, Insomnia, or any OpenAPI 3 tool. Production server URL in the
-					spec is <InlineCode>{API_BASE}</InlineCode>; self-host uses the same
-					paths on your API base.
+					spec is <InlineCode>{API_BASE}</InlineCode>.
 				</P>
 				<Callout>
 					Source of truth in the monorepo is{' '}
@@ -95,10 +94,6 @@ export function ApiReferencePage() {
 					</li>
 					<li>
 						<Link to="/sdks/react-native">React Native SDK</Link>
-					</li>
-					<li>
-						Operators: <Link to="/self-hosting">Self-hosting</Link> (health,
-						queues, recovery)
 					</li>
 				</Ul>
 			</section>

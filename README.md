@@ -46,5 +46,3 @@ pnpm run dev
 ```bash
 pnpm run build
 ```
-
-Engineering/planning markdown lives in `comraid/internal-docs/`, not this repo.

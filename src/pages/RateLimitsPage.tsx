@@ -90,28 +90,6 @@ Content-Type: application/json
 					See <Link to="/errors">Errors</Link> for the shared error shape and status codes.
 				</P>
 			</section>
-
-			<section className="space-y-3">
-				<H2>Self-host configuration</H2>
-				<P>
-					Tune or disable mobile rate limits with environment variables (defaults shown):
-				</P>
-				<CodeBlock
-					language="bash"
-					code={`COMRAID_MOBILE_RATE_LIMIT_ENABLED=true
-COMRAID_MOBILE_RATE_LIMIT_WINDOW=1m
-COMRAID_MOBILE_RATE_LIMIT_CATEGORIES=120
-COMRAID_MOBILE_RATE_LIMIT_SUBSCRIBE=30
-COMRAID_MOBILE_RATE_LIMIT_LOGIN=20
-COMRAID_MOBILE_RATE_LIMIT_LOGOUT=30`}
-				/>
-				<P>
-					Documented in <InlineCode>.env.example</InlineCode>. Redis must be available; if
-					rate limiting cannot reach Redis while enabled, mobile routes may return{' '}
-					<InlineCode>503</InlineCode> with code{' '}
-					<InlineCode>service_unavailable</InlineCode>.
-				</P>
-			</section>
 		</DocPage>
 	);
 }

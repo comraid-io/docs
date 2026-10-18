@@ -20,7 +20,6 @@ import {ReactNativePage} from '@/pages/ReactNativePage';
 import {NotificationsPage} from '@/pages/NotificationsPage';
 import {RateLimitsPage} from '@/pages/RateLimitsPage';
 import {SegmentsPage} from '@/pages/SegmentsPage';
-import {SelfHostingPage} from '@/pages/SelfHostingPage';
 
 export function App() {
 	return (
@@ -67,10 +66,6 @@ export function App() {
 						<Route
 							path="attribution"
 							element={<AttributionPage />}
-						/>
-						<Route
-							path="self-hosting"
-							element={<SelfHostingPage />}
 						/>
 						<Route path="*" element={<Navigate to="/" replace />} />
 					</Route>

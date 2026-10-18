@@ -3,7 +3,7 @@ info:
   title: ComRaid Public API
   version: "1.0"
   description: |
-    Unversioned public product API for api.comraid.io (self-host: same paths).
+    Unversioned public product API for api.comraid.io.
     Authenticate with a project-scoped Bearer API key except:
     - delivery acknowledgement endpoints, which verify `attribution_token` against the delivery row
     - mobile SDK endpoints, which use the publishable `X-ComRaid-App-Id` header (`cr_app_...`)

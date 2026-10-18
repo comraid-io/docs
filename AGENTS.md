@@ -4,7 +4,7 @@ Guidance for AI coding agents working in `comraid-io/docs` (docs.comraid.io).
 
 ## Role
 
-Public developer documentation site. Not engineering/planning docs — those live in `comraid/internal-docs/`.
+Public developer documentation site. Not engineering/planning docs.
 
 ## OpenAPI
 
