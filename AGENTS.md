@@ -8,9 +8,9 @@ Public developer documentation site. Not engineering/planning docs.
 
 ## OpenAPI
 
-- Authoritative contract: ComRaid server `server/openapi/openapi.yaml`
+- Authoritative contract: ComRaid server `src/openapi/openapi.yaml`
 - Site copy: `public/openapi.yaml`
-- Sync with `pnpm run sync:openapi` (discovers `../comraid/server` in the workspace, or `COMRAID_SERVER_ROOT`)
+- Sync with `pnpm run sync:openapi` (discovers `../comraid/src` in the workspace, or `COMRAID_SERVER_ROOT`)
 - Do not invent API shapes that disagree with the server OpenAPI
 
 ## Stack

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Structural OpenAPI 3 validation for the public product API.
- * Authoritative source: server/openapi/openapi.yaml when a server tree is present.
+ * Authoritative source: src/openapi/openapi.yaml when a server tree is present.
  *
  * Prefers @apidevtools/swagger-parser or @redocly/cli when installed.
  * Always runs a lightweight YAML + required-fields check so CI fails closed

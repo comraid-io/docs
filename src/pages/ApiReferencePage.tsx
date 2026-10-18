@@ -27,7 +27,7 @@ export function ApiReferencePage() {
 				</P>
 				<Callout>
 					Source of truth in the monorepo is{' '}
-					<InlineCode>server/openapi/openapi.yaml</InlineCode>. Docs keep a
+					<InlineCode>src/openapi/openapi.yaml</InlineCode>. Docs keep a
 					checked-in copy at <InlineCode>docs/public/openapi.yaml</InlineCode>.
 					After editing the server spec, run{' '}
 					<InlineCode>npm run sync:openapi</InlineCode> in{' '}
@@ -101,7 +101,7 @@ export function ApiReferencePage() {
 			<section className="space-y-3">
 				<H2>Verification notes</H2>
 				<P>
-					Verified against <InlineCode>server/internal/httpserver/server.go</InlineCode>{' '}
+					Verified against <InlineCode>src/internal/httpserver/server.go</InlineCode>{' '}
 					public route registration (2026-09-12):
 				</P>
 				<Ul>

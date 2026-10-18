@@ -8,16 +8,16 @@ This is the standalone `comraid-io/docs` repository. The ComRaid API/server live
 
 ## OpenAPI source of truth
 
-Authoritative contract: **`server/openapi/openapi.yaml`** in the ComRaid server repo.
+Authoritative contract: **`src/openapi/openapi.yaml`** in the ComRaid server repo.
 
 `public/openapi.yaml` is the site copy at `/openapi.yaml`. Edit the server file,
 then sync — do not maintain a divergent public-only contract.
 
-When developing in the `comraid-io` workspace, sync auto-discovers `../comraid/server`.
+When developing in the `comraid-io` workspace, sync auto-discovers `../comraid/src`.
 Override with `COMRAID_SERVER_ROOT` if needed.
 
 ```bash
-# After editing server/openapi/openapi.yaml (normal path):
+# After editing src/openapi/openapi.yaml (normal path):
 pnpm run sync:openapi
 
 # Bootstrap / overwrite public-only drift:

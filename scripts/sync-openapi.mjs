@@ -2,7 +2,7 @@
 /**
  * Sync OpenAPI into docs/public for the docs site.
  *
- * Authoritative source: server/openapi/openapi.yaml (comraid server repo).
+ * Authoritative source: src/openapi/openapi.yaml (comraid server repo).
  * Standalone docs checkouts keep the checked-in public copy when the server
  * path is missing.
  *
@@ -63,9 +63,9 @@ Bootstrap once with:
   FORCE_OPENAPI_SYNC=1 npm run sync:openapi`);
 		} else {
 			console.error(`OpenAPI drift: docs/public/openapi.yaml was changed independently of
-server/openapi/openapi.yaml (public no longer matches .openapi-source.sha256).
+src/openapi/openapi.yaml (public no longer matches .openapi-source.sha256).
 
-Merge those edits into server/openapi/openapi.yaml, then re-run sync.
+Merge those edits into src/openapi/openapi.yaml, then re-run sync.
 To discard public-only edits and overwrite from server:
   FORCE_OPENAPI_SYNC=1 npm run sync:openapi`);
 		}

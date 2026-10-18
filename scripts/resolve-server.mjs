@@ -3,8 +3,8 @@
  *
  * Search order:
  * 1. COMRAID_SERVER_ROOT (explicit override)
- * 2. ../server (legacy monorepo sibling)
- * 3. ../comraid/server (comraid-io workspace layout)
+ * 2. ../server/src (comraid-io/server cloned next to docs)
+ * 3. ../comraid/src (comraid-io workspace layout)
  */
 
 import {existsSync} from 'node:fs';
@@ -18,8 +18,8 @@ function candidateRoots() {
 	if (process.env.COMRAID_SERVER_ROOT) {
 		roots.push(resolve(process.env.COMRAID_SERVER_ROOT));
 	}
-	roots.push(resolve(docsRoot, '../server'));
-	roots.push(resolve(docsRoot, '../comraid/server'));
+	roots.push(resolve(docsRoot, '../server/src'));
+	roots.push(resolve(docsRoot, '../comraid/src'));
 	return roots;
 }
 
