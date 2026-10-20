@@ -6,15 +6,26 @@ export function EndpointsPage() {
 	return (
 		<DocPage
 			title="Endpoints"
-			description="Register and deactivate push device tokens (FCM for Android, APNs for Expo iOS, or FCM for Firebase iOS)."
+			description="Register and deactivate push Endpoints (FCM for Android, APNs for Expo iOS, or FCM for Firebase iOS), and manage Channel opt-outs."
 		>
+			<section className="space-y-3">
+				<H2>Endpoints and Subscriptions</H2>
+				<P>
+					An <strong className="font-medium text-foreground">Endpoint</strong> is a
+					Channel plus an address (for example a push token). A{' '}
+					<strong className="font-medium text-foreground">Subscription</strong> is the
+					SDK-facing name for a push Endpoint registered by the mobile SDK — same core
+					row, different audience.
+				</P>
+			</section>
+
 			<section className="space-y-3">
 				<H2>Register FCM endpoint</H2>
 				<Callout>
 					React Native apps should register anonymously via{' '}
 					<InlineCode>POST /mobile/subscriptions</InlineCode> with{' '}
 					<InlineCode>X-ComRaid-App-Id</InlineCode>, then bind the user with{' '}
-					<InlineCode>login(externalId)</InlineCode>. See{' '}
+					<InlineCode>login(externalUserId, jwt)</InlineCode>. See{' '}
 					<a className="underline" href="/sdks/react-native">
 						React Native SDK
 					</a>
@@ -22,8 +33,8 @@ export function EndpointsPage() {
 				</Callout>
 				<CodeBlock
 					language="http"
-					code={`POST ${API_BASE}/contacts/{external_id}/endpoints
-Authorization: Bearer cr_live_...
+					code={`POST ${API_BASE}/contacts/{external_user_id}/endpoints
+Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
@@ -51,13 +62,13 @@ Content-Type: application/json
 						<InlineCode>production</InlineCode>. Never send Expo Push
 						tokens.
 					</li>
-					<li>Upserts/creates the contact if needed.</li>
+					<li>Upserts/creates the Contact if needed.</li>
 					<li>
-						May deactivate older active rows for the same project/provider/address when
+						May deactivate older Active Endpoints for the same project/provider/address when
 						appropriate.
 					</li>
 					<li>
-						Creates a fresh endpoint row and sets <InlineCode>last_seen_at</InlineCode> on
+						Creates a fresh Endpoint row and sets <InlineCode>last_seen_at</InlineCode> on
 						that row.
 					</li>
 					<li>
@@ -69,28 +80,58 @@ Content-Type: application/json
 
 			<section className="space-y-3">
 				<H2>Deactivate endpoint</H2>
-				<P>Marks the endpoint inactive. Soft deactivation — the row is retained.</P>
+				<P>Marks the Endpoint Inactive. Soft deactivation — the row is retained.</P>
 				<CodeBlock
 					language="http"
 					code={`DELETE ${API_BASE}/endpoints/{endpoint_id}
-Authorization: Bearer cr_live_...`}
+Authorization: Bearer cr_sk_...`}
 				/>
 				<Callout>
-					Permanent FCM token errors also deactivate endpoints automatically during send
+					Permanent FCM token errors also deactivate Endpoints automatically during send
 					processing.
 				</Callout>
 			</section>
 
 			<section className="space-y-3">
-				<H2>Communication preferences</H2>
+				<H2>Opt-out per Channel</H2>
 				<P>
-					Set category-level push preferences for a contact. Sends with a matching{' '}
-					<InlineCode>category</InlineCode> are skipped when the preference is disabled.
+					Opted out is a hard gate per Contact per Channel: no Deliveries on that Channel
+					while Opted out. It is separate from Inactive Endpoints and from Category
+					preferences. Only <InlineCode>push</InlineCode> is supported in V1.
 				</P>
 				<CodeBlock
 					language="http"
-					code={`PUT ${API_BASE}/contacts/{external_id}/preferences
-Authorization: Bearer cr_live_...
+					code={`PUT ${API_BASE}/contacts/{external_user_id}/opt-outs/push
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{
+  "opted_out": true
+}`}
+				/>
+				<CodeBlock
+					language="http"
+					code={`GET ${API_BASE}/contacts/{external_user_id}/opt-outs
+Authorization: Bearer cr_sk_...`}
+				/>
+				<P>
+					Set <InlineCode>opted_out</InlineCode> to <InlineCode>false</InlineCode> to clear
+					the opt-out (opt in again). Skipped Deliveries use outcome{' '}
+					<InlineCode>skipped</InlineCode> when a Contact is Opted out.
+				</P>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Communication preferences</H2>
+				<P>
+					Set Category-level push preferences for a Contact. Sends with a matching{' '}
+					<InlineCode>category</InlineCode> are skipped when the preference is disabled.
+					Preferences only apply when the Contact is not Opted out of the Channel.
+				</P>
+				<CodeBlock
+					language="http"
+					code={`PUT ${API_BASE}/contacts/{external_user_id}/preferences
+Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
@@ -98,23 +139,23 @@ Content-Type: application/json
     {"category": "marketing", "channel": "push", "enabled": false}
   ]
 }`}
-					/>
-					<P>
-						Read the current preferences back — for example to render a
-						notification-settings screen or confirm an opt-out took effect. The contact
-						must already exist (unlike <InlineCode>PUT</InlineCode>, this does not create
-						one).
-					</P>
-					<CodeBlock
-						language="http"
-						code={`GET ${API_BASE}/contacts/{external_id}/preferences
-Authorization: Bearer cr_live_...`}
-					/>
-					<CodeBlock
-						language="json"
-						code={`{
+				/>
+				<P>
+					Read the current preferences back — for example to render a
+					notification-settings screen or confirm a preference change. The Contact
+					must already exist (unlike <InlineCode>PUT</InlineCode>, this does not create
+					one).
+				</P>
+				<CodeBlock
+					language="http"
+					code={`GET ${API_BASE}/contacts/{external_user_id}/preferences
+Authorization: Bearer cr_sk_...`}
+				/>
+				<CodeBlock
+					language="json"
+					code={`{
   "contact_id": "e11a3d2a-a5b2-4f8c-8f2a-45f8fb78a89d",
-  "external_id": "user_123",
+  "external_user_id": "user_123",
   "preferences": [
     {
       "category": "marketing",
@@ -124,8 +165,8 @@ Authorization: Bearer cr_live_...`}
     }
   ]
 }`}
-					/>
-				</section>
+				/>
+			</section>
 		</DocPage>
 	);
 }

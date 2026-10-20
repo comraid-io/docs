@@ -16,7 +16,7 @@ export function ReactNativePage() {
 					<InlineCode>@comraid/react-native</InlineCode> separately.
 					ComRaid owns <InlineCode>initialize</InlineCode>,{' '}
 					<InlineCode>login</InlineCode>, and{' '}
-					<InlineCode>logout</InlineCode> (plus silent received/opened
+					<InlineCode>logout</InlineCode> (plus silent delivered/opened
 					ACKs). Use Expo APIs directly for foreground presentation and
 					your own receive/tap handlers.
 				</P>
@@ -117,7 +117,7 @@ Notifications.addNotificationResponseReceivedListener((response) => {
   // navigate / deep-link
 });
 
-await ComRaid.login(user.id);
+await ComRaid.login(user.id, jwt); // jwt required when Identity verification is on
 await ComRaid.logout();`}
 				/>
 			</section>
@@ -139,7 +139,7 @@ await comraid.registerPushToken({
   platform: 'android',
   appVersion: '1.2.3',
 });
-await comraid.login(user.id);
+await comraid.login(user.id, jwt); // jwt required when Identity verification is on
 await comraid.logout();`}
 				/>
 			</section>

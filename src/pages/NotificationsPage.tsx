@@ -7,10 +7,39 @@ export function NotificationsPage() {
 	return (
 		<DocPage
 			title="Notifications"
-			description="Send or schedule push notifications to one or many contacts, inspect status, and cancel unstarted work."
+			description="Push Notifications are Messages on the push Channel. Create them with Single send or Broadcast via /messages, or Multi-send via /campaigns."
 		>
 			<section className="space-y-3">
-				<H2>Send or schedule</H2>
+				<H2>Send modes</H2>
+				<P>
+					A <strong className="font-medium text-foreground">Notification</strong> is a Message
+					on the push Channel — the name used in the dashboard, SDKs, and these docs. The REST
+					resources are <InlineCode>/messages</InlineCode> and{' '}
+					<InlineCode>/campaigns</InlineCode>.
+				</P>
+				<Ul>
+					<li>
+						<strong className="font-medium text-foreground">Single send</strong> —{' '}
+						<InlineCode>POST /messages</InlineCode> with{' '}
+						<InlineCode>to.external_user_ids</InlineCode>. Same Content for every recipient.
+					</li>
+					<li>
+						<strong className="font-medium text-foreground">Broadcast</strong> —{' '}
+						<InlineCode>POST /messages</InlineCode> with{' '}
+						<InlineCode>targeting</InlineCode> (<InlineCode>everyone</InlineCode>,{' '}
+						<InlineCode>segment_id</InlineCode>, or <InlineCode>rules</InlineCode>). Same
+						Content for every recipient.
+					</li>
+					<li>
+						<strong className="font-medium text-foreground">Multi-send</strong> —{' '}
+						<InlineCode>POST /campaigns</InlineCode> with per-Contact Contents. Creates one
+						Campaign and one child Message per recipient.
+					</li>
+				</Ul>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Single send</H2>
 				<P>
 					Set <InlineCode>channel</InlineCode> to <InlineCode>&quot;push&quot;</InlineCode>.{' '}
 					Omit <InlineCode>send_at</InlineCode> (or set it to{' '}
@@ -18,15 +47,15 @@ export function NotificationsPage() {
 				</P>
 				<CodeBlock
 					language="http"
-					code={`POST ${API_BASE}/notifications
-Authorization: Bearer cr_live_...
+					code={`POST ${API_BASE}/messages
+Authorization: Bearer cr_sk_...
 Idempotency-Key: acme_event_8392_user_123
 Content-Type: application/json
 
 {
   "channel": "push",
   "to": {
-    "external_ids": ["user_123"]
+    "external_user_ids": ["user_123"]
   },
   "category": "orders",
   "type": "order_shipped",
@@ -88,17 +117,18 @@ Content-Type: application/json
 			</section>
 
 			<section className="space-y-3">
-				<H2>Targeting selectors</H2>
+				<H2>Broadcast</H2>
 				<P>
-					Use only one selector per request:{' '}
-					<InlineCode>to.external_ids</InlineCode>,{' '}
+					Use only one Broadcast selector per request:{' '}
+					<InlineCode>targeting.everyone</InlineCode>,{' '}
 					<InlineCode>targeting.segment_id</InlineCode>, or{' '}
-					<InlineCode>targeting.rules</InlineCode>.
+					<InlineCode>targeting.rules</InlineCode>. Do not combine with{' '}
+					<InlineCode>to.external_user_ids</InlineCode>.
 				</P>
 				<CodeBlock
 					language="http"
-					code={`POST ${API_BASE}/notifications
-Authorization: Bearer cr_live_...
+					code={`POST ${API_BASE}/messages
+Authorization: Bearer cr_sk_...
 Idempotency-Key: acme_segment_send_2026_03_09
 Content-Type: application/json
 
@@ -119,17 +149,17 @@ Content-Type: application/json
 				/>
 				<P>
 					Built-in audiences use <InlineCode>seg_sys_*</InlineCode> ids (for example{' '}
-					<InlineCode>seg_sys_subscribed</InlineCode> for all contacts with an active
-					push endpoint). Saved segments use UUIDs. Preview-only{' '}
+					<InlineCode>seg_sys_subscribed</InlineCode> for all Contacts with an Active
+					push Endpoint). Saved segments use UUIDs. Preview-only{' '}
 					<InlineCode>platforms</InlineCode> belongs on{' '}
-					<InlineCode>POST /notifications/targeting/preview</InlineCode>, not inside
+					<InlineCode>POST /messages/targeting/preview</InlineCode>, not inside
 					create <InlineCode>targeting</InlineCode> — send platform filters under{' '}
 					<InlineCode>content.push.platforms</InlineCode>.
 				</P>
 				<CodeBlock
 					language="http"
-					code={`POST ${API_BASE}/notifications
-Authorization: Bearer cr_live_...
+					code={`POST ${API_BASE}/messages
+Authorization: Bearer cr_sk_...
 Idempotency-Key: acme_rules_send_2026_03_09
 Content-Type: application/json
 
@@ -166,23 +196,92 @@ Content-Type: application/json
 			</section>
 
 			<section className="space-y-3">
+				<H2>Multi-send (Campaign)</H2>
+				<P>
+					When each Contact needs its own Content, create a Campaign. ComRaid splits the
+					request into one child Message per recipient.
+				</P>
+				<CodeBlock
+					language="http"
+					code={`POST ${API_BASE}/campaigns
+Authorization: Bearer cr_sk_...
+Idempotency-Key: acme_campaign_diwali_2026
+Content-Type: application/json
+
+{
+  "channel": "push",
+  "name": "Diwali offers",
+  "recipients": [
+    {
+      "external_user_id": "user_a",
+      "content": {
+        "push": {
+          "title": "Offer for you",
+          "body": "Save 20% today.",
+          "platforms": ["android", "ios"]
+        }
+      }
+    },
+    {
+      "external_user_id": "user_b",
+      "content": {
+        "push": {
+          "title": "Offer for you",
+          "body": "Save 30% today.",
+          "platforms": ["android", "ios"]
+        }
+      }
+    }
+  ]
+}`}
+				/>
+				<CodeBlock
+					language="json"
+					code={`{
+  "campaign_id": "0a1b2c3d-4e5f-6789-abcd-ef0123456789",
+  "channel": "push",
+  "status": "queued",
+  "message_count": 2,
+  "messages": [
+    {
+      "message_id": "11111111-1111-4111-8111-111111111111",
+      "external_user_id": "user_a",
+      "status": "queued",
+      "delivery_count": 1
+    },
+    {
+      "message_id": "22222222-2222-4222-8222-222222222222",
+      "external_user_id": "user_b",
+      "status": "queued",
+      "delivery_count": 1
+    }
+  ]
+}`}
+				/>
+				<P>
+					Inspect with <InlineCode>GET /campaigns/{'{id}'}</InlineCode>. Child Messages use
+					the same outcome vocabulary as Single send and Broadcast.
+				</P>
+			</section>
+
+			<section className="space-y-3">
 				<H2>Response</H2>
 				<P>
-					Successful sends return <InlineCode>202 Accepted</InlineCode> after durable
-					persistence and queue intent — before provider calls complete.
+					Successful Message creates return <InlineCode>202 Accepted</InlineCode> after durable
+					persistence and queue intent — before Provider calls complete.
 				</P>
 				<CodeBlock
 					language="json"
 					code={`{
-  "notification_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
+  "message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
   "channel": "push",
   "status": "queued",
   "delivery_count": 2,
   "recipients": [
     {
-      "external_id": "user_123",
+      "external_user_id": "user_123",
       "contact_id": "e11a3d2a-a5b2-4f8c-8f2a-45f8fb78a89d",
-      "notification_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
+      "message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
       "delivery_count": 2,
       "status": "queued"
     }
@@ -192,31 +291,31 @@ Content-Type: application/json
 			</section>
 
 			<section className="space-y-3">
-				<H2>Get notification</H2>
+				<H2>Get message</H2>
 				<P>
-					Poll status, delivery summary, and per-device delivery rows after create.
+					Poll status, delivery summary, and per-Endpoint delivery rows after create.
 				</P>
 				<CodeBlock
 					language="http"
-					code={`GET ${API_BASE}/notifications/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7
-Authorization: Bearer cr_live_...`}
+					code={`GET ${API_BASE}/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7
+Authorization: Bearer cr_sk_...`}
 				/>
 				<CodeBlock
 					language="json"
 					code={`{
-  "notification_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
+  "message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
   "status": "processing",
   "status_summary": {
     "status": "processing",
     "humanized_status": "Sending",
     "queued": 0,
     "processing": 1,
-    "provider_accepted": 1,
-    "failed": 0,
-    "dead": 0,
-    "remaining": 1,
-    "received": 0,
+    "sent": 1,
+    "delivered": 0,
     "opened": 0,
+    "failed": 0,
+    "skipped": 0,
+    "remaining": 1,
     "action_clicks": {
       "accept": 0,
       "reject": 0
@@ -235,14 +334,14 @@ Authorization: Bearer cr_live_...`}
     "completed_at": null
   },
   "attribution": {
-    "notification_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
+    "message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
     "delivery_ids": ["…"]
   },
   "deliveries": [
     {
       "delivery_id": "…",
       "platform": "android",
-      "status": "provider_accepted",
+      "status": "sent",
       "attempt_count": 1,
       "action_id": null,
       "action_clicked_at": null
@@ -251,10 +350,10 @@ Authorization: Bearer cr_live_...`}
 }`}
 				/>
 				<P>
-					When the notification declared actions,{' '}
+					When the Notification declared actions,{' '}
 					<InlineCode>status_summary.action_clicks</InlineCode> maps each action{' '}
-					<InlineCode>id</InlineCode> to how many deliveries recorded that button
-					(first click per delivery). Per-row{' '}
+					<InlineCode>id</InlineCode> to how many Deliveries recorded that button
+					(first click per Delivery). Per-row{' '}
 					<InlineCode>action_id</InlineCode> appears after an opened ack with that
 					id — see <Link to="/acknowledgements">Acknowledgements</Link>.
 				</P>
@@ -263,26 +362,26 @@ Authorization: Bearer cr_live_...`}
 			<section className="space-y-3">
 				<H2>Cancel</H2>
 				<P>
-					Cancel a notification that is still{' '}
+					Cancel a Message that is still{' '}
 					<InlineCode>queued</InlineCode>, <InlineCode>scheduled</InlineCode>, or{' '}
-					<InlineCode>processing</InlineCode>. Unstarted deliveries become{' '}
-					<InlineCode>dead</InlineCode>. Messages already accepted by the provider are
+					<InlineCode>processing</InlineCode>. Unstarted Deliveries become{' '}
+					<InlineCode>skipped</InlineCode>. Deliveries already accepted by the Provider are
 					not recalled.
 				</P>
 				<CodeBlock
 					language="http"
-					code={`POST ${API_BASE}/notifications/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7/cancel
-Authorization: Bearer cr_live_...`}
+					code={`POST ${API_BASE}/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7/cancel
+Authorization: Bearer cr_sk_...`}
 				/>
 				<CodeBlock
 					language="json"
 					code={`{
-  "notification_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
+  "message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
   "status": "cancelled"
 }`}
 				/>
 				<Callout>
-					If the notification is already completed, failed, or cancelled, the API
+					If the Message is already completed, failed, or cancelled, the API
 					returns <InlineCode>409 conflict</InlineCode>.
 				</Callout>
 			</section>
@@ -290,16 +389,16 @@ Authorization: Bearer cr_live_...`}
 			<section className="space-y-3">
 				<H2>Preview targeting</H2>
 				<P>
-					Before sending to a segment or rule set, preview how many contacts and
-					endpoints it resolves to. Send the same selector you would use in a
-					notification: <InlineCode>segment_id</InlineCode>,{' '}
-					<InlineCode>rules</InlineCode>, or <InlineCode>external_ids</InlineCode>{' '}
-					(optionally filtered by <InlineCode>platforms</InlineCode>).
+					Before a Broadcast, preview how many Contacts and Endpoints a selector
+					resolves to. Send the same selector you would use on create:{' '}
+					<InlineCode>everyone</InlineCode>, <InlineCode>segment_id</InlineCode>, or{' '}
+					<InlineCode>rules</InlineCode> (optionally filtered by{' '}
+					<InlineCode>platforms</InlineCode>).
 				</P>
 				<CodeBlock
 					language="http"
-					code={`POST ${API_BASE}/notifications/targeting/preview
-Authorization: Bearer cr_live_...
+					code={`POST ${API_BASE}/messages/targeting/preview
+Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
@@ -319,29 +418,38 @@ Content-Type: application/json
 			</section>
 
 			<section className="space-y-3">
-				<H2>Lifecycle</H2>
+				<H2>Lifecycle and outcomes</H2>
 				<Ul>
 					<li>
 						Create → <InlineCode>queued</InlineCode> or{' '}
 						<InlineCode>scheduled</InlineCode> → inspect with GET → optional cancel.
 					</li>
 					<li>
-						Statuses: <InlineCode>draft</InlineCode>, <InlineCode>queued</InlineCode>,{' '}
+						Message statuses: <InlineCode>queued</InlineCode>,{' '}
 						<InlineCode>scheduled</InlineCode>, <InlineCode>processing</InlineCode>,{' '}
-						<InlineCode>completed</InlineCode>, <InlineCode>partial_failed</InlineCode>,{' '}
-						<InlineCode>cancelled</InlineCode>, <InlineCode>failed</InlineCode>.
+						<InlineCode>completed</InlineCode>, <InlineCode>partial_complete</InlineCode>,{' '}
+						<InlineCode>failed</InlineCode>, <InlineCode>cancelled</InlineCode>.
+					</li>
+					<li>
+						Delivery outcomes: <InlineCode>queued</InlineCode>,{' '}
+						<InlineCode>processing</InlineCode>, <InlineCode>sent</InlineCode> (Provider
+						accepted), <InlineCode>delivered</InlineCode> (device ACK),{' '}
+						<InlineCode>opened</InlineCode>, <InlineCode>failed</InlineCode> (tried and
+						could not complete), <InlineCode>skipped</InlineCode> (never offered to the
+						Provider — cancel, Inactive Endpoint, Opted out, Category preference block,
+						invalid token, and equivalents).
 					</li>
 					<li>
 						<InlineCode>priority</InlineCode> is <InlineCode>high</InlineCode> (default) or{' '}
 						<InlineCode>normal</InlineCode>.
 					</li>
 					<li>
-						Scheduled notifications freeze custom segment rules when they are created.
+						Scheduled Notifications freeze custom segment rules when they are created.
 					</li>
 				</Ul>
 				<Callout>
-					Always send an <InlineCode>Idempotency-Key</InlineCode> for notification creates so
-					client retries stay safe.
+					Always send an <InlineCode>Idempotency-Key</InlineCode> for Message and Campaign
+					creates so client retries stay safe.
 				</Callout>
 			</section>
 		</DocPage>

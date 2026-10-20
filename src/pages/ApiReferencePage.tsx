@@ -37,8 +37,8 @@ export function ApiReferencePage() {
 				</Callout>
 				<Ul>
 					<li>
-						Bearer project API keys (<InlineCode>cr_live_...</InlineCode> /{' '}
-						<InlineCode>cr_test_...</InlineCode>) for product routes.
+						Bearer project API keys (<InlineCode>cr_sk_...</InlineCode>) for product
+						routes.
 					</li>
 					<li>
 						Delivery acknowledgements use the per-delivery{' '}
@@ -81,8 +81,8 @@ export function ApiReferencePage() {
 						<Link to="/endpoints">Endpoints</Link>
 					</li>
 					<li>
-						<Link to="/notifications">Notifications</Link> ·{' '}
-						<Link to="/segments">Segments</Link>
+						<Link to="/notifications">Notifications</Link> (Single send, Broadcast,
+						Multi-send / Campaigns) · <Link to="/segments">Segments</Link>
 					</li>
 					<li>
 						<Link to="/acknowledgements">Acknowledgements</Link> ·{' '}

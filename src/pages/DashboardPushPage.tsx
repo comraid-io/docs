@@ -99,14 +99,15 @@ export function DashboardPushPage() {
 					</li>
 				</Ul>
 				<Callout>
-					For 1:1 or explicit ID lists from your product, use{' '}
+					For Single send (explicit External user ID lists), use{' '}
 					<Link
 						className="font-medium text-foreground underline-offset-4 hover:underline"
 						to="/notifications"
 					>
-						POST /notifications
+						POST /messages
 					</Link>{' '}
-					with <InlineCode>to.external_ids</InlineCode>.
+					with <InlineCode>to.external_user_ids</InlineCode>. For per-Contact Contents
+					use <InlineCode>POST /campaigns</InlineCode> (Multi-send).
 				</Callout>
 			</section>
 
@@ -155,7 +156,7 @@ export function DashboardPushPage() {
 						className="font-medium text-foreground underline-offset-4 hover:underline"
 						to="/notifications"
 					>
-						POST /notifications/&#123;id&#125;/cancel
+						POST /messages/&#123;id&#125;/cancel
 					</Link>
 					.
 				</P>

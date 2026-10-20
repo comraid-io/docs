@@ -20,10 +20,12 @@ export function GettingStartedPage() {
 			<section className="space-y-3">
 				<H2>What you can do</H2>
 				<Ul>
-					<li>Send or schedule one-to-one and multi-recipient push notifications.</li>
-					<li>Register and deactivate FCM push endpoints (Android &amp; iOS).</li>
-					<li>Upsert contacts and messaging attributes for segmentation.</li>
-					<li>Acknowledge received/opened events from the mobile app.</li>
+					<li>
+						Send or schedule push Notifications with Single send, Broadcast, or Multi-send.
+					</li>
+					<li>Register and deactivate FCM/APNs push Endpoints (Android &amp; iOS).</li>
+					<li>Upsert Contacts and messaging attributes for segmentation.</li>
+					<li>Acknowledge delivered/opened events from the mobile app.</li>
 					<li>Carry attribution IDs in payloads for product-owned conversion reporting.</li>
 				</Ul>
 			</section>
@@ -32,8 +34,8 @@ export function GettingStartedPage() {
 				<H2>Server integration checklist</H2>
 				<Ul>
 					<li>
-						Create a project API key in the dashboard (API Keys), store it on your
-						server only.
+						Create a project API key (<InlineCode>cr_sk_...</InlineCode>) in the dashboard
+						(API Keys), store it on your server only.
 					</li>
 					<li>
 						Configure FCM under Push → Push settings (see{' '}
@@ -46,7 +48,7 @@ export function GettingStartedPage() {
 						).
 					</li>
 					<li>
-						Upsert contacts and register FCM endpoints from your backend (
+						Upsert Contacts and register FCM Endpoints from your backend (
 						<Link
 							className="font-medium text-foreground underline-offset-4 hover:underline"
 							to="/contacts"
@@ -68,9 +70,10 @@ export function GettingStartedPage() {
 							className="font-medium text-foreground underline-offset-4 hover:underline"
 							to="/notifications"
 						>
-							POST /notifications
+							POST /messages
 						</Link>
-						, then poll <InlineCode>GET /notifications/&#123;id&#125;</InlineCode>.
+						, then poll <InlineCode>GET /messages/{'{id}'}</InlineCode>. For
+						per-Contact Contents use <InlineCode>POST /campaigns</InlineCode>.
 					</li>
 					<li>
 						Wire the React Native app with the publishable app id (

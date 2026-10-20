@@ -7,18 +7,18 @@ export function ContactsPage() {
 	return (
 		<DocPage
 			title="Contacts"
-			description="Contacts are end recipients identified by your product’s external_id."
+			description="Contacts are end recipients identified by your product’s external_user_id."
 		>
 			<section className="space-y-3">
 				<H2>Create contact</H2>
 				<CodeBlock
 					language="http"
 					code={`POST ${API_BASE}/contacts
-Authorization: Bearer cr_live_...
+Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
-  "external_id": "user_123",
+  "external_user_id": "user_123",
   "name": "Jane Doe",
   "locale": "en-US",
   "timezone": "America/New_York",
@@ -44,8 +44,8 @@ Content-Type: application/json
 				</P>
 				<CodeBlock
 					language="http"
-					code={`PUT ${API_BASE}/contacts/{external_id}
-Authorization: Bearer cr_live_...
+					code={`PUT ${API_BASE}/contacts/{external_user_id}
+Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
@@ -61,7 +61,7 @@ Content-Type: application/json
 				/>
 				<Ul>
 					<li>
-						<InlineCode>external_id</InlineCode> is your stable user identifier within the
+						<InlineCode>external_user_id</InlineCode> is your stable user identifier within the
 						project (path param on PUT).
 					</li>
 					<li>

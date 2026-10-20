@@ -97,7 +97,7 @@ export function SegmentsPage() {
 				<CodeBlock
 					language="http"
 					code={`POST ${API_BASE}/segments
-Authorization: Bearer cr_live_...
+Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
@@ -130,7 +130,7 @@ Content-Type: application/json
 				<CodeBlock
 					language="http"
 					code={`GET ${API_BASE}/segments
-Authorization: Bearer cr_live_...`}
+Authorization: Bearer cr_sk_...`}
 				/>
 				<P>Returns the project&apos;s active segments.</P>
 			</section>
@@ -140,7 +140,7 @@ Authorization: Bearer cr_live_...`}
 				<CodeBlock
 					language="http"
 					code={`GET ${API_BASE}/segments/{id}
-Authorization: Bearer cr_live_...`}
+Authorization: Bearer cr_sk_...`}
 				/>
 			</section>
 
@@ -154,7 +154,7 @@ Authorization: Bearer cr_live_...`}
 				<CodeBlock
 					language="http"
 					code={`PUT ${API_BASE}/segments/{id}
-Authorization: Bearer cr_live_...
+Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {

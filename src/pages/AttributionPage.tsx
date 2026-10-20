@@ -6,7 +6,7 @@ export function AttributionPage() {
 	return (
 		<DocPage
 			title="Notification attribution"
-			description="ComRaid injects stable IDs into push data payloads so your product can join acknowledgements and conversions to the original notification."
+			description="ComRaid injects stable IDs into push data payloads so your product can join acknowledgements and conversions to the original Notification."
 		>
 			<section className="space-y-3">
 				<H2>Not the same as contact attributes</H2>
@@ -15,7 +15,7 @@ export function AttributionPage() {
 						Contact attributes
 					</Link>{' '}
 					describe audience state for targeting (plan, region, stage). Notification attribution
-					identifies a specific send touchpoint after delivery. Keep audience keys on the contact;
+					identifies a specific send touchpoint after delivery. Keep audience keys on the Contact;
 					store <InlineCode>cr_*</InlineCode> IDs on your own conversion or analytics rows.
 				</P>
 			</section>
@@ -23,38 +23,38 @@ export function AttributionPage() {
 			<section className="space-y-3">
 				<H2>Injected payload keys</H2>
 				<P>
-					Before send, ComRaid adds attribution identifiers to the FCM data payload. All ComRaid
+					Before send, ComRaid adds attribution identifiers to the FCM/APNs data payload. All ComRaid
 					keys use the <InlineCode>cr_</InlineCode> prefix so they never collide with your product{' '}
 					<InlineCode>data</InlineCode> keys.
 				</P>
 				<CodeBlock
 					language="json"
 					code={`{
-  "cr_notification_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
-  "cr_notification_recipient_id": "2c83e5a4-3974-45e7-a87d-9f3686a3db05",
+  "cr_message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
+  "cr_message_recipient_id": "2c83e5a4-3974-45e7-a87d-9f3686a3db05",
   "cr_delivery_id": "6dc94971-a413-44db-b79d-87fd1ce2f8cf",
   "cr_attribution_token": "opaque_signed_or_random_token"
 }`}
 				/>
 				<Ul>
 					<li>
-						<InlineCode>cr_notification_id</InlineCode> — logical notification.
+						<InlineCode>cr_message_id</InlineCode> — logical Message (push Notification).
 					</li>
 					<li>
-						<InlineCode>cr_notification_recipient_id</InlineCode> — per-contact recipient on
-						broadcasts; omitted for simple 1:1 sends that only set{' '}
-						<InlineCode>notifications.contact_id</InlineCode>.
+						<InlineCode>cr_message_recipient_id</InlineCode> — per-Contact recipient on
+						broadcasts; omitted for simple Single sends that only set the Message{' '}
+						<InlineCode>contact_id</InlineCode>.
 					</li>
 					<li>
-						<InlineCode>cr_delivery_id</InlineCode> — per-endpoint delivery attempt.
+						<InlineCode>cr_delivery_id</InlineCode> — per-Endpoint Delivery attempt.
 					</li>
 					<li>
-						<InlineCode>cr_attribution_token</InlineCode> — opaque token for delivery
+						<InlineCode>cr_attribution_token</InlineCode> — opaque token for Delivery
 						acknowledgements and product joins.
 					</li>
 				</Ul>
 				<P>
-					When the notification includes action buttons, ComRaid also injects display
+					When the Notification includes action buttons, ComRaid also injects display
 					helpers for the app-rendered path:
 				</P>
 				<Ul>
@@ -91,9 +91,9 @@ export function AttributionPage() {
 				/>
 				<Callout>
 					Use attribution IDs for analytics you own. Use delivery acknowledgements (
-					<InlineCode>markReceived</InlineCode> / <InlineCode>markOpened</InlineCode> in{' '}
-					<InlineCode>docs/examples/comraid.ts</InlineCode>) for received/opened
-					communication metrics and optional per-button click counts inside ComRaid — see{' '}
+					<InlineCode>POST /deliveries/{'{id}'}/delivered</InlineCode> and{' '}
+					<InlineCode>/opened</InlineCode>) for delivered/opened communication metrics
+					and optional per-button click counts inside ComRaid — see{' '}
 					<Link to="/acknowledgements">Acknowledgements</Link>.
 				</Callout>
 			</section>

@@ -7,22 +7,22 @@ export function AcknowledgementsPage() {
 	return (
 		<DocPage
 			title="Acknowledgements"
-			description="Optional mobile acknowledgements for received, opened, and action-button click events."
+			description="Optional mobile acknowledgements for delivered, opened, and action-button click events."
 		>
 			<section className="space-y-3">
 				<H2>Why acknowledgements?</H2>
 				<P>
-					FCM <strong className="font-medium text-foreground">provider_accepted</strong> only
-					means the provider accepted the message. It does not mean the device displayed,
-					received, or opened it. App-side acknowledgements update{' '}
-					<InlineCode>received_at</InlineCode> and <InlineCode>opened_at</InlineCode>. The
-					dashboard open rate is <strong className="font-medium text-foreground">opened ÷
-					received</strong>.
+					Provider acceptance alone is Delivery status{' '}
+					<strong className="font-medium text-foreground">sent</strong>. It does not mean the
+					device displayed or opened the Notification. App-side acknowledgements advance the
+					Delivery to <InlineCode>delivered</InlineCode> and <InlineCode>opened</InlineCode>.
+					Dashboard open rate is{' '}
+					<strong className="font-medium text-foreground">opened ÷ delivered</strong>.
 				</P>
 				<P>
-					When a notification includes action buttons, a button tap should call the opened
-					endpoint with <InlineCode>action_id</InlineCode>. That marks the delivery opened
-					and records the first click for that button (per-delivery, first write wins).
+					When a Notification includes action buttons, a button tap should call the opened
+					endpoint with <InlineCode>action_id</InlineCode>. That marks the Delivery opened
+					and records the first click for that button (per-Delivery, first write wins).
 				</P>
 			</section>
 
@@ -32,7 +32,7 @@ export function AcknowledgementsPage() {
 					With <InlineCode>@comraid/react-native/expo</InlineCode>, call{' '}
 					<InlineCode>configureComRaidBackgroundAcks</InlineCode> +{' '}
 					<InlineCode>registerComRaidBackgroundTask</InlineCode> early in the
-					app entry, then <InlineCode>ComRaid.initialize</InlineCode>. Received
+					app entry, then <InlineCode>ComRaid.initialize</InlineCode>. Delivered
 					and opened ACKs use a durable queue (persist then flush) so cold starts
 					and transient network failures do not silently drop events. Keep using{' '}
 					<InlineCode>expo-notifications</InlineCode> for presentation and your
@@ -51,7 +51,7 @@ import {
 configureComRaidBackgroundAcks({ storage: AsyncStorage });
 await registerComRaidBackgroundTask();
 await ComRaid.initialize('cr_app_...', { storage: AsyncStorage });
-// ACKs are automatic — no acknowledgeReceived/Opened calls needed`}
+// ACKs are automatic — Expo wiring posts to /deliveries/{id}/delivered and /opened`}
 				/>
 				<Callout>
 					Durable retries help only after the OS invokes app code. They do not
@@ -59,23 +59,13 @@ await ComRaid.initialize('cr_app_...', { storage: AsyncStorage });
 					Queue defaults: max 100 events, 7-day retention, 20 flushes per run,
 					10s request timeout.
 				</Callout>
-				<P>Manual escape hatch (non-Expo or custom wiring):</P>
-				<CodeBlock
-					language="ts"
-					code={`import { ComRaidClient } from '@comraid/react-native';
-
-const comraid = ComRaidClient.initialize('cr_app_...', { storage: AsyncStorage });
-await comraid.acknowledgeReceivedFromPayload(data);
-await comraid.acknowledgeOpenedFromPayload(data);
-await comraid.acknowledgeOpenedFromPayload(data, 'accept');`}
-				/>
 			</section>
 
 			<section className="space-y-3">
-				<H2>Mark received</H2>
+				<H2>Mark delivered</H2>
 				<CodeBlock
 					language="http"
-					code={`POST ${API_BASE}/deliveries/{id}/received
+					code={`POST ${API_BASE}/deliveries/{id}/delivered
 Content-Type: application/json
 
 {
@@ -83,9 +73,9 @@ Content-Type: application/json
 }`}
 				/>
 				<P>
-					Client helper:{' '}
-					<InlineCode>comraid.markReceived({'{ deliveryId, attributionToken }'})</InlineCode>{' '}
-					or <InlineCode>acknowledgeReceivedFromPayload(data)</InlineCode>.
+					Custom clients POST here with the delivery-scoped attribution token from the
+					payload (<InlineCode>cr_delivery_id</InlineCode>,{' '}
+					<InlineCode>cr_attribution_token</InlineCode>).
 				</P>
 			</section>
 
@@ -101,9 +91,7 @@ Content-Type: application/json
 }`}
 				/>
 				<P>
-					Body tap (no button):{' '}
-					<InlineCode>comraid.markOpened(attribution)</InlineCode> or{' '}
-					<InlineCode>acknowledgeOpenedFromPayload(data)</InlineCode>.
+					Body tap (no button): same route without <InlineCode>action_id</InlineCode>.
 				</P>
 			</section>
 
@@ -122,20 +110,20 @@ Content-Type: application/json
 				<Ul>
 					<li>
 						<InlineCode>action_id</InlineCode> must match an id from{' '}
-						<InlineCode>content.push.actions</InlineCode> on that notification.
+						<InlineCode>content.push.actions</InlineCode> on that Notification.
 					</li>
 					<li>
-						Sets <InlineCode>opened_at</InlineCode> (and received) like a normal open, and
+						Sets <InlineCode>opened_at</InlineCode> (and delivered) like a normal open, and
 						stores <InlineCode>action_id</InlineCode> /{' '}
-						<InlineCode>action_clicked_at</InlineCode> on the delivery once.
+						<InlineCode>action_clicked_at</InlineCode> on the Delivery once.
 					</li>
 					<li>
-						Retries do not change a recorded action id (first write wins). Notification
+						Retries do not change a recorded action id (first write wins). Message
 						detail exposes <InlineCode>status_summary.action_clicks</InlineCode> rollups.
 					</li>
 					<li>
 						Do not send <InlineCode>action_id</InlineCode> on{' '}
-						<InlineCode>/received</InlineCode>.
+						<InlineCode>/delivered</InlineCode>.
 					</li>
 				</Ul>
 			</section>
@@ -144,9 +132,9 @@ Content-Type: application/json
 				<H2>Behavior</H2>
 				<Ul>
 					<li>Both endpoints are safe to retry — timestamps are set once.</li>
-					<li>Marking opened also marks received.</li>
+					<li>Marking opened also marks delivered.</li>
 					<li>
-						Send the delivery-scoped attribution token from the payload (
+						Send the Delivery-scoped attribution token from the payload (
 						<InlineCode>cr_delivery_id</InlineCode>,{' '}
 						<InlineCode>cr_attribution_token</InlineCode>) — do not ship your project API
 						key in the mobile binary.

@@ -23,7 +23,7 @@
  *   storage: AsyncStorage,
  *   // Optional iOS: apnsEnvironment: 'sandbox' | 'production'
  * });
- * await ComRaid.login(user.id); // optional jwt when Identity verification is required
+ * await ComRaid.login(user.id, jwt); // jwt required when Identity verification is on
  * ```
  *
  * Payload helpers (also re-exported from `@comraid/react-native`):
@@ -37,8 +37,8 @@
  * } from '@comraid/react-native';
  * ```
  *
- * Backend product APIs (contacts, notifications, media upload) use secret
- * `cr_live_...` / `cr_test_...` keys on your server only — never embed them in the app.
+ * Backend product APIs (contacts, messages, campaigns, media upload) use secret
+ * `cr_sk_...` keys on your server only — never embed them in the app.
  *
  * Delivery acknowledgements use only `cr_attribution_token` from the push payload
  * (or the SDK ACK queue). Docs: /sdks/react-native

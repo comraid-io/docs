@@ -17,7 +17,7 @@ export function AuthenticationPage() {
 				</P>
 				<CodeBlock
 					language="http"
-					code={`Authorization: Bearer cr_live_...
+					code={`Authorization: Bearer cr_sk_...
 Idempotency-Key: acme_event_8392_user_123`}
 				/>
 			</section>
@@ -26,15 +26,14 @@ Idempotency-Key: acme_event_8392_user_123`}
 				<H2>Key prefixes</H2>
 				<CodeBlock
 					language="text"
-					code={`cr_live_...   # production secret key (backend only)
-cr_test_...   # test / sandbox secret key (backend only)
-cr_app_...    # publishable mobile app id (safe to embed in apps)`}
+					code={`cr_sk_...    # secret project API key (backend only)
+cr_app_...   # publishable mobile app id (safe to embed in apps)`}
 				/>
 				<Ul>
 					<li>
-						Secret keys (<InlineCode>cr_live_</InlineCode> /{' '}
-						<InlineCode>cr_test_</InlineCode>) may call all public
-						product APIs for their project.
+						Secret keys (<InlineCode>cr_sk_</InlineCode>) may call all public
+						product APIs for their project. There is a single secret prefix — no
+						separate production vs sandbox/test key types.
 					</li>
 					<li>
 						Publishable app ids (<InlineCode>cr_app_</InlineCode>) may
@@ -68,18 +67,17 @@ cr_app_...    # publishable mobile app id (safe to embed in apps)`}
 				/>
 				<P>
 					This grants category sync and anonymous push registration
-					only. It never authorizes notification sends, contact lists,
+					only. It never authorizes Notification sends, contact lists,
 					segments, dashboard data, API keys, FCM credentials, or
 					delivery inspection.
 				</P>
 				<Callout>
-					Never embed <InlineCode>cr_live_...</InlineCode> or{' '}
-					<InlineCode>cr_test_...</InlineCode> in mobile apps. Use your
+					Never embed <InlineCode>cr_sk_...</InlineCode> in mobile apps. Use your
 					product backend as a proxy for those APIs. See{' '}
 					<a className="underline" href="/sdks/react-native">
 						React Native SDK
 					</a>{' '}
-					for register and <InlineCode>login(externalId)</InlineCode>.
+					for register and <InlineCode>login(externalUserId, jwt)</InlineCode>.
 				</Callout>
 			</section>
 
@@ -130,7 +128,8 @@ cr_app_...    # publishable mobile app id (safe to embed in apps)`}
 				<H2>Idempotency</H2>
 				<P>
 					For retry-safe creates that trigger communication (especially{' '}
-					<InlineCode>POST /notifications</InlineCode>), send an{' '}
+					<InlineCode>POST /messages</InlineCode> and{' '}
+					<InlineCode>POST /campaigns</InlineCode>), send an{' '}
 					<InlineCode>Idempotency-Key</InlineCode> header. Keys are scoped to the
 					authenticated project.
 				</P>

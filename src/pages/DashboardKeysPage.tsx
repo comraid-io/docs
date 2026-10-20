@@ -11,9 +11,8 @@ export function DashboardKeysPage() {
 				<H2>API keys</H2>
 				<P>
 					On the API Keys page, admins create and revoke secret keys (
-					<InlineCode>cr_live_…</InlineCode> / <InlineCode>cr_test_…</InlineCode>). The
-					full secret is shown once — store it in your server secrets manager, never in
-					the browser bundle.
+					<InlineCode>cr_sk_…</InlineCode>). The full secret is shown once — store it in
+					your server secrets manager, never in the browser bundle.
 				</P>
 				<P>
 					See{' '}
@@ -145,8 +144,8 @@ export function DashboardKeysPage() {
 				<Callout>
 					When verification is required, unverified device associations are excluded
 					from user-targeted push. Optional mode still allows{' '}
-					<InlineCode>external_id</InlineCode>-only login but marks those binds
-					unverified — turn required on only after keys are ready.
+					<InlineCode>external_user_id</InlineCode>-only login (no JWT) but marks those
+					binds unverified — turn required on only after keys are ready.
 				</Callout>
 			</section>
 

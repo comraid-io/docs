@@ -7,23 +7,23 @@ export function AttributesPage() {
 	return (
 		<DocPage
 			title="Contact attributes"
-			description="Store latest-state audience data on contacts for targeting and segments."
+			description="Store latest-state audience data on Contacts for targeting and segments."
 		>
 			<section className="space-y-3">
 				<H2>What contact attributes are for</H2>
 				<P>
 					Contact attributes describe who someone is for messaging: plan, region, stage, or any
 					other latest-state fields your product supplies. Use them to build segments and target
-					notifications. They are not delivery or conversion IDs — those belong to{' '}
+					Notifications. They are not delivery or conversion IDs — those belong to{' '}
 					<Link className="underline underline-offset-4" to="/attribution">
 						notification attribution
 					</Link>
 					.
 				</P>
 				<P>
-					Example: a contact with <InlineCode>plan=premium</InlineCode> and{' '}
+					Example: a Contact with <InlineCode>plan=premium</InlineCode> and{' '}
 					<InlineCode>region=us-east-1</InlineCode> can match a “premium US” segment. When that
-					contact receives a push, ComRaid still injects separate <InlineCode>cr_*</InlineCode>{' '}
+					Contact receives a push, ComRaid still injects separate <InlineCode>cr_*</InlineCode>{' '}
 					attribution keys into the payload for acknowledgements and product-owned reporting.
 				</P>
 			</section>
@@ -31,14 +31,14 @@ export function AttributesPage() {
 			<section className="space-y-3">
 				<H2>Preferred: upsert with the contact</H2>
 				<P>
-					Send attributes together with the contact. Keys are free-form. The first time a
+					Send attributes together with the Contact. Keys are free-form. The first time a
 					project receives a given key, ComRaid registers a project-level attribute
-					definition; later upserts reuse that definition and store the per-contact value.
+					definition; later upserts reuse that definition and store the per-Contact value.
 				</P>
 				<CodeBlock
 					language="http"
-					code={`PUT ${API_BASE}/contacts/{external_id}
-Authorization: Bearer cr_live_...
+					code={`PUT ${API_BASE}/contacts/{external_user_id}
+Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
@@ -56,7 +56,7 @@ Content-Type: application/json
 					language="json"
 					code={`{
   "contact_id": "e11a3d2a-a5b2-4f8c-8f2a-45f8fb78a89d",
-  "external_id": "user_123",
+  "external_user_id": "user_123",
   "updated_attributes": ["plan", "plan_tier", "region", "favorite_category", "stage"]
 }`}
 				/>
@@ -74,8 +74,8 @@ Content-Type: application/json
 				</P>
 				<CodeBlock
 					language="http"
-					code={`PUT ${API_BASE}/contacts/{external_id}/attributes
-Authorization: Bearer cr_live_...
+					code={`PUT ${API_BASE}/contacts/{external_user_id}/attributes
+Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
@@ -90,8 +90,8 @@ Content-Type: application/json
 				<H2>Behavior</H2>
 				<Ul>
 					<li>
-						Upserts/creates the contact if needed in the authenticated project (
-						<InlineCode>external_id</InlineCode> from the path).
+						Upserts/creates the Contact if needed in the authenticated project (
+						<InlineCode>external_user_id</InlineCode> from the path).
 					</li>
 					<li>
 						Infers simple types from JSON values: string, number, boolean, datetime string, or
@@ -103,7 +103,7 @@ Content-Type: application/json
 					</li>
 					<li>
 						The dashboard segment builder lists attribute keys from project definitions (including
-						keys that currently have no contact values). Definitions are not seeded — products
+						keys that currently have no Contact values). Definitions are not seeded — products
 						must supply keys through the API. Combined audience sizes for multiple filters are
 						computed when you preview targeting, not stored ahead of time.
 					</li>

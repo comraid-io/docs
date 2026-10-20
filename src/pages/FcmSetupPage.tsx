@@ -76,7 +76,7 @@ export function FcmSetupPage() {
 					</li>
 					<li>
 						From your product, register each device’s FCM token with{' '}
-						<InlineCode>POST /contacts/{'{external_id}'}/endpoints</InlineCode> (see{' '}
+						<InlineCode>POST /contacts/{'{external_user_id}'}/endpoints</InlineCode> (see{' '}
 						<Link className="font-medium text-foreground underline-offset-4 hover:underline" to="/endpoints">
 							Endpoints
 						</Link>
