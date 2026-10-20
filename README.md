@@ -2,9 +2,11 @@
 
 Customer-facing documentation site for [docs.comraid.io](https://docs.comraid.io).
 
-Public API base: `https://api.comraid.io` (unversioned paths).
+Public API base: `https://api.comraid.io` (unversioned paths: `/messages`, `/campaigns`, …).
 
-This is the standalone `comraid-io/docs` repository. The ComRaid API/server lives in the sibling `comraid` repo under the local workspace (`../comraid`).
+Vocabulary follows the workspace [`GLOSSARY.md`](../GLOSSARY.md): **Member**, **Endpoint**, **Subscription**, **Message**, **Notification** (push-facing guide name), **Campaign**, **Single send**, **Broadcast**, **Multi-send**, and `external_user_id`. The guide route `/notifications` is the push docs page; the API path is `/messages`.
+
+This is the standalone `comraid-io/docs` repository. The ComRaid API/server lives in the sibling `server` repo under the local workspace (`../server`).
 
 ## OpenAPI source of truth
 
@@ -13,7 +15,7 @@ Authoritative contract: **`src/openapi/openapi.yaml`** in the ComRaid server rep
 `public/openapi.yaml` is the site copy at `/openapi.yaml`. Edit the server file,
 then sync — do not maintain a divergent public-only contract.
 
-When developing in the `comraid-io` workspace, sync auto-discovers `../comraid/src`.
+When developing in the `comraid-io` workspace, sync auto-discovers `../server/src`.
 Override with `COMRAID_SERVER_ROOT` if needed.
 
 ```bash

@@ -15,7 +15,7 @@ Public developer documentation site. Not engineering/planning docs.
 
 ## Stack
 
-Vite + React + Tailwind CSS v4. Keep docs copy consistent with workspace [`../GLOSSARY.md`](../GLOSSARY.md): **Message** in the API (`/messages`), **Campaign** for Multi-send (`/campaigns`), **Notification** as the push-facing name in push docs. Unversioned public API paths.
+Vite + React + Tailwind CSS v4. Keep docs copy consistent with workspace [`../GLOSSARY.md`](../GLOSSARY.md): **Member**, **Endpoint**, **Subscription**, **Message** (`/messages`), **Campaign** (`/campaigns` for Multi-send), **Notification** (push-facing name), **Single send**, **Broadcast**, **Multi-send**, and `external_user_id`. Delivery outcomes: sent, delivered, skipped, failed; Message rollup includes `partial_complete`. Identity verification uses a **JWT** (Login field `jwt`). Unversioned public API paths. The guide route `/notifications` is the push docs page; the API path is `/messages`.
 
 ## Checks
 
