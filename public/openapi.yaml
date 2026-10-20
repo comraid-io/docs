@@ -21,7 +21,8 @@ security:
 tags:
   - name: Contacts
   - name: Endpoints
-  - name: Notifications
+  - name: Messages
+  - name: Campaigns
   - name: Segments
   - name: Media
   - name: Deliveries
@@ -84,13 +85,13 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
 
-  /contacts/{external_id}:
+  /contacts/{external_user_id}:
     put:
       tags: [Contacts]
       summary: Upsert contact
       operationId: upsertContact
       parameters:
-        - $ref: "#/components/parameters/ExternalId"
+        - $ref: "#/components/parameters/ExternalUserId"
       requestBody:
         required: true
         content:
@@ -107,13 +108,13 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
-  /contacts/{external_id}/attributes:
+  /contacts/{external_user_id}/attributes:
     put:
       tags: [Contacts]
       summary: Upsert contact attributes
       operationId: upsertContactAttributes
       parameters:
-        - $ref: "#/components/parameters/ExternalId"
+        - $ref: "#/components/parameters/ExternalUserId"
       requestBody:
         required: true
         content:
@@ -125,7 +126,7 @@ paths:
                 attributes:
                   type: object
                   additionalProperties: true
-                  description: Free-form messaging audience key/value pairs (prefer PUT /contacts/{external_id} with attributes)
+                  description: Free-form messaging audience key/value pairs (prefer PUT /contacts/{external_user_id} with attributes)
       responses:
         "200":
           description: Updated
@@ -136,13 +137,13 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
-  /contacts/{external_id}/preferences:
+  /contacts/{external_user_id}/preferences:
     get:
       tags: [Contacts]
       summary: List communication preferences
       operationId: listContactPreferences
       parameters:
-        - $ref: "#/components/parameters/ExternalId"
+        - $ref: "#/components/parameters/ExternalUserId"
       responses:
         "200":
           description: Preferences
@@ -159,7 +160,7 @@ paths:
       summary: Upsert communication preferences
       operationId: upsertContactPreferences
       parameters:
-        - $ref: "#/components/parameters/ExternalId"
+        - $ref: "#/components/parameters/ExternalUserId"
       requestBody:
         required: true
         content:
@@ -176,13 +177,66 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
-  /contacts/{external_id}/endpoints:
+  /contacts/{external_user_id}/opt-outs:
+    get:
+      tags: [Contacts]
+      summary: List Channel opt-outs for a Contact
+      operationId: listContactOptOuts
+      parameters:
+        - $ref: "#/components/parameters/ExternalUserId"
+      responses:
+        "200":
+          description: Opt-outs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactOptOutsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /contacts/{external_user_id}/opt-outs/{channel}:
+    put:
+      tags: [Contacts]
+      summary: Set or clear Opted out for a Channel
+      description: >
+        Opted out is a hard gate per Contact per Channel. Setting opted_out true
+        records the opt-out; false clears it (opt-in). Only push is supported in V1.
+      operationId: putContactChannelOptOut
+      parameters:
+        - $ref: "#/components/parameters/ExternalUserId"
+        - name: channel
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [push]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactOptOutRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactOptOutResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "400":
+          $ref: "#/components/responses/Error"
+
+  /contacts/{external_user_id}/endpoints:
     post:
       tags: [Endpoints]
       summary: Register FCM endpoint
       operationId: registerEndpoint
       parameters:
-        - $ref: "#/components/parameters/ExternalId"
+        - $ref: "#/components/parameters/ExternalUserId"
       requestBody:
         required: true
         content:
@@ -225,11 +279,11 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
 
-  /notifications:
+  /messages:
     post:
-      tags: [Notifications]
-      summary: Create or schedule a notification
-      operationId: createNotification
+      tags: [Messages]
+      summary: Create or schedule a message (Single send or Broadcast)
+      operationId: createMessage
       parameters:
         - name: Idempotency-Key
           in: header
@@ -245,20 +299,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/NotificationCreate"
+              $ref: "#/components/schemas/MessageCreate"
       responses:
         "202":
           description: >
             Accepted (new create or idempotent replay of a completed key).
-            Replay returns the original NotificationAccepted body.
+            Replay returns the original MessageAccepted body.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotificationAccepted"
+                $ref: "#/components/schemas/MessageAccepted"
               examples:
                 queued:
                   value:
-                    notification_id: 0a1b2c3d-4e5f-6789-abcd-ef0123456789
+                    message_id: 0a1b2c3d-4e5f-6789-abcd-ef0123456789
                     channel: push
                     status: queued
                     delivery_count: 1
@@ -274,12 +328,12 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationError"
 
-  /notifications/targeting/preview:
+  /messages/targeting/preview:
     post:
-      tags: [Notifications]
+      tags: [Messages]
       summary: Preview targeting audience
       description: >
-        Evaluates a targeting selector without creating a notification.
+        Evaluates a Broadcast targeting selector without creating a message.
         `platforms` is preview-only and filters endpoint counts; it is not a
         targeting selector and must not be sent under `targeting` on create.
       operationId: previewTargeting
@@ -364,11 +418,11 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
-  /notifications/{id}:
+  /messages/{id}:
     get:
-      tags: [Notifications]
-      summary: Get notification detail
-      operationId: getNotification
+      tags: [Messages]
+      summary: Get message detail
+      operationId: getMessage
       parameters:
         - name: id
           in: path
@@ -380,20 +434,20 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/NotificationDetail"
+                $ref: "#/components/schemas/MessageDetail"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
 
-  /notifications/{id}/cancel:
+  /messages/{id}/cancel:
     post:
-      tags: [Notifications]
-      summary: Cancel a queued, scheduled, or processing notification
+      tags: [Messages]
+      summary: Cancel a queued, scheduled, or processing message
       description: |
-        Stops work that has not entered provider dispatch. Provider-accepted
-        messages are not recalled. Unstarted deliveries are marked dead.
-      operationId: cancelNotification
+        Stops work that has not entered provider dispatch. Already-sent
+        deliveries are not recalled. Unstarted deliveries are marked skipped.
+      operationId: cancelMessage
       parameters:
         - name: id
           in: path
@@ -407,11 +461,94 @@ paths:
               schema:
                 type: object
                 properties:
-                  notification_id: { type: string, format: uuid }
+                  message_id: { type: string, format: uuid }
                   status: { type: string, enum: [cancelled] }
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
+          $ref: "#/components/responses/Error"
+
+  /campaigns:
+    post:
+      tags: [Campaigns]
+      summary: Create a Multi-send Campaign
+      description: >
+        Multi-send creates one Campaign and one child Message per recipient,
+        each with its own Content. Recipients are addressed by External user ID.
+        There is no RPC-style `/send` path.
+      operationId: createCampaign
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string }
+          description: >
+            Project-scoped retry key. Same key + same body replays the stored 202
+            response. Same key + different body returns 409 idempotency_conflict.
+            Same key while the first request is incomplete returns 409
+            idempotency_in_progress.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CampaignCreate"
+      responses:
+        "202":
+          description: >
+            Accepted (new create or idempotent replay of a completed key).
+            Replay returns the original CampaignAccepted body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignAccepted"
+              examples:
+                queued:
+                  value:
+                    campaign_id: 0a1b2c3d-4e5f-6789-abcd-ef0123456789
+                    channel: push
+                    status: queued
+                    message_count: 2
+                    messages:
+                      - message_id: 11111111-1111-4111-8111-111111111111
+                        external_user_id: user_a
+                        status: queued
+                        delivery_count: 1
+                      - message_id: 22222222-2222-4222-8222-222222222222
+                        external_user_id: user_b
+                        status: queued
+                        delivery_count: 1
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/IdempotencyConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /campaigns/{id}:
+    get:
+      tags: [Campaigns]
+      summary: Get Campaign and child Messages
+      operationId: getCampaign
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Campaign detail including child Messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
           $ref: "#/components/responses/Error"
 
   /segments:
@@ -509,11 +646,14 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
 
-  /deliveries/{id}/received:
+  /deliveries/{id}/delivered:
     post:
       tags: [Deliveries]
-      summary: Mark delivery received
-      operationId: markDeliveryReceived
+      summary: Mark delivery delivered (device acknowledgement)
+      description: >
+        Records that the device acknowledged receipt. Provider acceptance alone
+        is status `sent`; this route advances the Delivery to `delivered`.
+      operationId: markDeliveryDelivered
       security: []
       parameters:
         - $ref: "#/components/parameters/DeliveryId"
@@ -525,7 +665,7 @@ paths:
               $ref: "#/components/schemas/DeliveryAck"
       responses:
         "200":
-          description: Acknowledged
+          description: Acknowledged as delivered
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -645,6 +785,7 @@ paths:
               example:
                 subscription_id: 0a1b2c3d-4e5f-6789-abcd-ef0123456789
                 subscription_credential: high-entropy-secret
+                channel: push
                 anonymous: true
                 platform: android
                 provider: fcm
@@ -664,11 +805,11 @@ paths:
       tags: [Mobile]
       summary: Attach a contact identity to a subscription
       description: |
-        Upserts a contact for external_id and binds this subscription.
+        Upserts a contact for external_user_id and binds this subscription.
         Requires subscription_credential once one has been issued.
-        When the project has identity_verification_required, identity_token (RS256 JWT)
-        is mandatory and must verify. When optional, omit the token for an unverified
-        bind, but any supplied invalid token is rejected (never downgraded).
+        When the project has identity_verification_required, jwt (RS256 JWT for Identity
+        verification) is mandatory and must verify. When optional, omit jwt for an
+        unverified bind, but any supplied invalid jwt is rejected (never downgraded).
       operationId: mobileSubscriptionLogin
       security:
         - mobileAppId: []
@@ -684,9 +825,9 @@ paths:
             schema:
               $ref: "#/components/schemas/MobileLoginRequest"
             example:
-              external_id: user_123
+              external_user_id: user_123
               subscription_credential: high-entropy-secret
-              identity_token: eyJhbGciOiJSUzI1NiIsImtpZCI6ImFjbWUtMjAyNiJ9...
+              jwt: eyJhbGciOiJSUzI1NiIsImtpZCI6ImFjbWUtMjAyNiJ9...
       responses:
         "200":
           description: Logged in
@@ -697,7 +838,7 @@ paths:
               example:
                 subscription_id: 0a1b2c3d-4e5f-6789-abcd-ef0123456789
                 contact_id: 9f8e7d6c-5b4a-3210-9876-543210fedcba
-                external_id: user_123
+                external_user_id: user_123
                 anonymous: false
                 verified: true
         "400":
@@ -767,9 +908,9 @@ paths:
   /mobile/subscriptions/{id}/logout:
     post:
       tags: [Mobile]
-      summary: Detach contact identity from a subscription
+      summary: Make a subscription Inactive
       description: |
-        Clears contact_id and verification on this subscription only (returns it to anonymous).
+        Marks the Subscription Inactive (`is_active=false`) so it receives nothing.
         Requires subscription_credential once one has been issued.
       operationId: mobileSubscriptionLogout
       security:
@@ -796,7 +937,8 @@ paths:
                 $ref: "#/components/schemas/MobileLogoutResponse"
               example:
                 subscription_id: 0a1b2c3d-4e5f-6789-abcd-ef0123456789
-                anonymous: true
+                active: false
+                verified: false
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -810,21 +952,95 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /mobile/subscriptions/{id}/opt-out:
+    post:
+      tags: [Mobile]
+      summary: Opt the Contact out of a Channel
+      description: |
+        Records Opted out for the Subscription's Contact on the given Channel (push in V1).
+        Independent of Inactive: works after Logout while the credential remains valid.
+      operationId: mobileSubscriptionOptOut
+      security:
+        - mobileAppId: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileChannelOptOutRequest"
+      responses:
+        "200":
+          description: Opted out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileChannelOptOutResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /mobile/subscriptions/{id}/opt-in:
+    post:
+      tags: [Mobile]
+      summary: Clear Opted out for a Channel
+      description: |
+        Clears Opted out for the Subscription's Contact on the given Channel (push in V1).
+        Independent of Inactive: works after Logout while the credential remains valid.
+      operationId: mobileSubscriptionOptIn
+      security:
+        - mobileAppId: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileChannelOptOutRequest"
+      responses:
+        "200":
+          description: Opted in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileChannelOptOutResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: API key
-      description: Project API key (cr_live_... or cr_test_...)
+      description: Project API key (cr_sk_...)
     mobileAppId:
       type: apiKey
       in: header
       name: X-ComRaid-App-Id
       description: Publishable mobile app id (cr_app_...)
   parameters:
-    ExternalId:
-      name: external_id
+    ExternalUserId:
+      name: external_user_id
       in: path
       required: true
       schema: { type: string }
@@ -865,7 +1081,7 @@ components:
               value:
                 error:
                   code: targeting_invalid
-                  message: "Use only one targeting selector: segment_id, rules, or external_ids"
+                  message: "Use only one targeting selector: segment_id, rules, or external_user_ids"
             invalidContent:
               value:
                 error:
@@ -992,56 +1208,76 @@ components:
         token_version: { type: integer }
     MobileSubscriptionResponse:
       type: object
-      required: [subscription_id, anonymous, platform]
+      required: [subscription_id, channel, anonymous, platform]
       properties:
         subscription_id: { type: string, format: uuid }
+        contact_id:
+          type: string
+          format: uuid
+          description: Anonymous or known Contact bound to this Subscription
+        channel: { type: string, enum: [push] }
         subscription_credential:
           type: string
           description: Returned only when newly issued; store securely on device
         anonymous:
           type: boolean
-          description: True when the subscription has no bound contact_id
+          description: True when the Contact has no external_user_id yet
         platform: { type: string, enum: [android, ios] }
         provider: { type: string, enum: [fcm, apns] }
     MobileLoginRequest:
       type: object
-      required: [external_id]
+      required: [external_user_id]
       properties:
-        external_id:
+        external_user_id:
           type: string
           description: Product-owned contact identity
         subscription_credential:
           type: string
           description: Required once the subscription has been issued a credential
-        identity_token:
+        jwt:
           type: string
           description: >
-            RS256 JWT (iss=comraid:{project_id}, aud=comraid:identity, kid, iat, exp≤10m).
-            Required when the project enforces identity verification.
+            RS256 JWT for Identity verification (iss=comraid:{project_id}, aud=comraid:identity,
+            kid, iat, exp≤10m). Required when the project enforces identity verification.
     MobileLoginResponse:
       type: object
-      required: [subscription_id, contact_id, external_id, anonymous, verified]
+      required: [subscription_id, contact_id, external_user_id, anonymous, verified]
       properties:
         subscription_id: { type: string, format: uuid }
         contact_id: { type: string, format: uuid }
-        external_id: { type: string }
+        external_user_id: { type: string }
         anonymous:
           type: boolean
           enum: [false]
         verified:
           type: boolean
-          description: True when this login presented a valid identity JWT
+          description: True when this login presented a valid Identity verification JWT
     MobileLogoutResponse:
       type: object
-      required: [subscription_id, anonymous, verified]
+      required: [subscription_id, active, verified]
       properties:
         subscription_id: { type: string, format: uuid }
-        anonymous:
+        active:
           type: boolean
-          enum: [true]
+          enum: [false]
+          description: Always false; Logout makes the Subscription Inactive
         verified:
           type: boolean
           enum: [false]
+    MobileChannelOptOutRequest:
+      type: object
+      required: [subscription_credential]
+      properties:
+        subscription_credential: { type: string }
+        channel: { type: string, enum: [push], default: push }
+    MobileChannelOptOutResponse:
+      type: object
+      required: [subscription_id, contact_id, channel, opted_out]
+      properties:
+        subscription_id: { type: string, format: uuid }
+        contact_id: { type: string, format: uuid }
+        channel: { type: string, enum: [push] }
+        opted_out: { type: boolean }
     MobileCategory:
       type: object
       required:
@@ -1081,9 +1317,9 @@ components:
             $ref: "#/components/schemas/MobileCategory"
     ContactCreate:
       type: object
-      required: [external_id]
+      required: [external_user_id]
       properties:
-        external_id: { type: string }
+        external_user_id: { type: string }
         name: { type: string }
         locale: { type: string }
         timezone: { type: string }
@@ -1107,7 +1343,7 @@ components:
       type: object
       properties:
         contact_id: { type: string, format: uuid }
-        external_id: { type: string }
+        external_user_id: { type: string }
         updated_attributes:
           type: array
           items: { type: string }
@@ -1132,16 +1368,43 @@ components:
       type: object
       properties:
         contact_id: { type: string, format: uuid }
-        external_id: { type: string }
+        external_user_id: { type: string }
         preferences:
           type: array
           items:
             $ref: "#/components/schemas/ContactPreference"
+    ContactOptOutRequest:
+      type: object
+      required: [opted_out]
+      properties:
+        opted_out: { type: boolean }
+    ContactOptOutResponse:
+      type: object
+      required: [channel, opted_out]
+      properties:
+        contact_id: { type: string, format: uuid }
+        external_user_id: { type: string }
+        channel: { type: string, enum: [push] }
+        opted_out: { type: boolean }
+    ContactOptOutsResponse:
+      type: object
+      properties:
+        contact_id: { type: string, format: uuid }
+        external_user_id: { type: string }
+        opt_outs:
+          type: array
+          items:
+            type: object
+            required: [channel, opted_out]
+            properties:
+              channel: { type: string, enum: [push] }
+              opted_out: { type: boolean }
+              updated_at: { type: string, format: date-time }
     EndpointCreate:
       type: object
       required: [address, platform]
       properties:
-        channel: { type: string, default: push }
+        channel: { type: string, enum: [push], default: push }
         provider:
           type: string
           enum: [fcm, apns]
@@ -1154,22 +1417,23 @@ components:
           type: object
           additionalProperties: true
           description: For APNs include apns_environment (sandbox or production)
-    NotificationCreate:
+    MessageCreate:
       type: object
-      required: [content]
+      required: [channel, content]
       description: >
-        Provide audience via `to.external_ids` and/or `targeting` (exactly one
-        selector inside targeting). Do not put preview-only `platforms` on
-        targeting — platform filters for sends live under `content.push.platforms`.
+        Single send uses `to.external_user_ids`. Broadcast uses `targeting` with
+        exactly one of `everyone`, `segment_id`, or `rules`. Do not put preview-only
+        `platforms` on targeting — platform filters for sends live under
+        `content.push.platforms`.
       properties:
-        channel: { type: string, default: push }
+        channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         to:
           type: object
           properties:
-            external_ids:
+            external_user_ids:
               type: array
               items: { type: string }
-              description: Explicit recipient external IDs (product-owned contact keys)
+              description: Single send recipients (External user IDs). Same Content for each.
         targeting:
           $ref: "#/components/schemas/TargetingSpec"
         category: { type: string }
@@ -1204,25 +1468,157 @@ components:
                   description: Optional action buttons (max 3). Requires app display support.
                   items:
                     $ref: "#/components/schemas/PushAction"
-    NotificationAccepted:
+    MessageAccepted:
       type: object
-      required: [notification_id, channel, status]
+      required: [message_id, channel, status]
       properties:
-        notification_id: { type: string, format: uuid }
+        message_id: { type: string, format: uuid }
         channel: { type: string }
         status:
           type: string
-          enum: [queued, scheduled, processing, completed, partial_failed, failed, cancelled]
+          enum: [queued, scheduled, processing, completed, partial_complete, failed, cancelled]
         delivery_count: { type: integer }
         recipients:
           type: array
           items: { type: object, additionalProperties: true }
-    NotificationDetail:
+    CampaignCreate:
+      type: object
+      required: [channel, recipients]
+      description: >
+        Multi-send body. Each recipient is one Contact (by External user ID) with
+        its own Content. The API creates one Campaign and one Message per recipient.
+      properties:
+        channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
+        name: { type: string, description: Optional Campaign label for inspection }
+        recipients:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [external_user_id, content]
+            properties:
+              external_user_id: { type: string }
+              category: { type: string }
+              type: { type: string }
+              name: { type: string }
+              priority: { type: string, enum: [high, normal] }
+              data: { type: object, additionalProperties: true }
+              content:
+                type: object
+                required: [push]
+                properties:
+                  push:
+                    type: object
+                    required: [title, body]
+                    properties:
+                      title: { type: string }
+                      body: { type: string }
+                      image_url: { type: string, nullable: true }
+                      platforms:
+                        type: array
+                        items: { type: string, enum: [android, ios] }
+                      actions:
+                        type: array
+                        maxItems: 3
+                        items:
+                          $ref: "#/components/schemas/PushAction"
+    CampaignAccepted:
+      type: object
+      required: [campaign_id, channel, status, messages]
+      properties:
+        campaign_id: { type: string, format: uuid }
+        channel: { type: string }
+        status:
+          type: string
+          enum: [queued, processing, completed, partial_complete, failed, cancelled]
+        message_count: { type: integer }
+        messages:
+          type: array
+          items:
+            type: object
+            required: [message_id, external_user_id, status]
+            properties:
+              message_id: { type: string, format: uuid }
+              external_user_id: { type: string }
+              status:
+                type: string
+                enum: [queued, scheduled, processing, completed, partial_complete, failed, cancelled]
+              delivery_count: { type: integer }
+    CampaignDetail:
+      type: object
+      required: [campaign_id, channel, status, messages]
+      properties:
+        campaign_id: { type: string, format: uuid }
+        channel: { type: string }
+        status:
+          type: string
+          enum: [queued, processing, completed, partial_complete, failed, cancelled]
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        message_count: { type: integer }
+        messages:
+          type: array
+          items:
+            type: object
+            properties:
+              message_id: { type: string, format: uuid }
+              external_user_id: { type: string }
+              status:
+                type: string
+                enum: [queued, scheduled, processing, completed, partial_complete, failed, cancelled]
+              title: { type: string }
+              body: { type: string }
+              delivery_count: { type: integer }
+    DeliveryStatus:
+      type: string
+      description: >
+        Customer-facing Delivery outcome. `sent` means the Provider accepted the
+        handoff; `delivered` means the device acknowledged receipt; `opened` is
+        open/action ACK. `failed` is tried and could not complete; `skipped` was
+        never offered to the Provider (cancel, Inactive, Opted out, preference
+        block, invalid token, contact mismatch, and equivalents).
+      enum: [queued, processing, sent, delivered, opened, failed, skipped]
+    MessageStatusSummary:
       type: object
       properties:
-        notification_id: { type: string, format: uuid }
         status: { type: string }
-        status_summary: { type: object, additionalProperties: true }
+        humanized_status: { type: string }
+        queued: { type: integer }
+        processing: { type: integer }
+        sent: { type: integer, description: Deliveries currently in status sent (Provider accepted) }
+        delivered: { type: integer }
+        opened: { type: integer }
+        failed: { type: integer }
+        skipped: { type: integer }
+        remaining: { type: integer }
+        action_clicks: { type: object, additionalProperties: { type: integer } }
+    DeliveryInspection:
+      type: object
+      properties:
+        delivery_id: { type: string, format: uuid }
+        channel: { type: string }
+        provider: { type: string }
+        platform: { type: string, nullable: true }
+        status: { $ref: "#/components/schemas/DeliveryStatus" }
+        attempt_count: { type: integer }
+        provider_message_id: { type: string, nullable: true }
+        queued_at: { type: string, format: date-time, nullable: true }
+        sent_at: { type: string, format: date-time, nullable: true }
+        delivered_at: { type: string, format: date-time, nullable: true }
+        opened_at: { type: string, format: date-time, nullable: true }
+        failed_at: { type: string, format: date-time, nullable: true }
+        error_code: { type: string, nullable: true }
+        error_message: { type: string, nullable: true }
+        action_id: { type: string, nullable: true }
+        action_clicked_at: { type: string, format: date-time, nullable: true }
+    MessageDetail:
+      type: object
+      properties:
+        message_id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [queued, scheduled, processing, completed, partial_complete, failed, cancelled]
+        status_summary: { $ref: "#/components/schemas/MessageStatusSummary" }
         recipient: { type: object, additionalProperties: true, nullable: true }
         channel: { type: string }
         message: { type: object, additionalProperties: true }
@@ -1231,7 +1627,7 @@ components:
         attribution: { type: object, additionalProperties: true }
         deliveries:
           type: array
-          items: { type: object, additionalProperties: true }
+          items: { $ref: "#/components/schemas/DeliveryInspection" }
     BuiltinSegmentId:
       type: string
       description: >
@@ -1247,12 +1643,17 @@ components:
     TargetingSpec:
       type: object
       description: |
-        Audience selector for notification create. Exactly one of `segment_id`,
-        `rules`, or `external_ids` is required. Does not include preview-only
+        Broadcast audience selector for message create. Exactly one of `everyone`,
+        `segment_id`, or `rules` is required. External user ID lists belong on
+        `to.external_user_ids` (Single send), not here. Does not include preview-only
         fields such as `platforms`.
 
+        `everyone` means all Active Endpoints on the Message's Channel.
         Built-in segments use string IDs (`seg_sys_*`); saved segments use UUIDs.
       properties:
+        everyone:
+          type: boolean
+          description: All Active Endpoints on the Message's Channel
         segment_id:
           oneOf:
             - $ref: "#/components/schemas/BuiltinSegmentId"
@@ -1261,10 +1662,6 @@ components:
           description: Saved segment UUID or built-in `seg_sys_*` identifier
         rules:
           $ref: "#/components/schemas/SegmentRules"
-        external_ids:
-          type: array
-          items: { type: string }
-          description: Explicit contact external IDs (alternative to to.external_ids)
     TargetingPreviewRequest:
       allOf:
         - $ref: "#/components/schemas/TargetingSpec"
@@ -1275,7 +1672,7 @@ components:
               items: { type: string, enum: [android, ios] }
               description: >
                 Preview-only filter for endpoint platform counts. Not accepted on
-                notification create targeting; use content.push.platforms instead.
+                message create targeting; use content.push.platforms instead.
     TargetingPreviewResponse:
       type: object
       required: [contacts, active_endpoints, android_endpoints, ios_endpoints]

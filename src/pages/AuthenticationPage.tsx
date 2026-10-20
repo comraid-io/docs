@@ -89,17 +89,17 @@ cr_app_...    # publishable mobile app id (safe to embed in apps)`}
 					After anonymous <InlineCode>POST /mobile/subscriptions</InlineCode>,
 					the response includes a <InlineCode>subscription_credential</InlineCode>{' '}
 					(issued once). Store it with the subscription id. Then bind the device
-					with <InlineCode>ComRaid.login(externalId, {'{ identityToken }'})</InlineCode>{' '}
+					with <InlineCode>ComRaid.login(externalUserId, jwt)</InlineCode>{' '}
 					(<InlineCode>POST /mobile/subscriptions/{'{id}'}/login</InlineCode>).
 				</P>
 				<Ul>
 					<li>
-						Body always includes <InlineCode>external_id</InlineCode> and{' '}
+						Body always includes <InlineCode>external_user_id</InlineCode> and{' '}
 						<InlineCode>subscription_credential</InlineCode> once issued.
 					</li>
 					<li>
-						Projects can require an RS256 <InlineCode>identity_token</InlineCode>{' '}
-						(issuer <InlineCode>comraid:{'{project_id}'}</InlineCode>, audience{' '}
+						Projects can require an RS256 <InlineCode>jwt</InlineCode> for Identity
+						verification (issuer <InlineCode>comraid:{'{project_id}'}</InlineCode>, audience{' '}
 						<InlineCode>comraid:identity</InlineCode>, recommend 5 minutes, max 10).
 						Configure public keys and the required toggle under Push settings.
 					</li>

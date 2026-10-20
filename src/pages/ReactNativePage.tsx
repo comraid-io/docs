@@ -21,11 +21,11 @@ export function ReactNativePage() {
 					your own receive/tap handlers.
 				</P>
 				<Callout>
-					<code>ComRaid.login(externalId, {'{ identityToken }'})</code>{' '}
-					upserts a contact and binds the current subscription. When the
-					project requires identity verification, pass a short-lived RS256
-					JWT from your backend. Store the subscription credential returned
-					at registration (prefer a secure store when available).
+					<code>ComRaid.login(externalUserId, jwt)</code> upserts a contact and
+					binds the current subscription. When the project requires Identity
+					verification, pass a short-lived RS256 JWT from your backend. Store the
+					subscription credential returned at registration (prefer a secure store
+					when available).
 				</Callout>
 			</section>
 
@@ -175,11 +175,11 @@ POST ${API_BASE}/mobile/subscriptions/{id}/logout`}
 					<li>
 						Login body is{' '}
 						<InlineCode>
-							{'{ "external_id": "user_123", "subscription_credential": "…", "identity_token": "…" }'}
+							{'{ "external_user_id": "user_123", "subscription_credential": "…", "jwt": "…" }'}
 						</InlineCode>
 						. Project comes from the app id header. Omit{' '}
-						<InlineCode>identity_token</InlineCode> only when the
-						project allows optional verification.
+						<InlineCode>jwt</InlineCode> only when the project allows optional
+						Identity verification.
 					</li>
 					<li>
 						Logout clears <InlineCode>contact_id</InlineCode> on the

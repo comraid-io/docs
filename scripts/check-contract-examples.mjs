@@ -69,14 +69,14 @@ try {
 		console.error('Contract examples: TargetingPreviewRequest missing after dereference');
 		process.exit(1);
 	}
-	const accepted = api.paths?.['/notifications']?.post?.responses?.['202'];
+	const accepted = api.paths?.['/messages']?.post?.responses?.['202'];
 	if (!accepted) {
-		console.error('Contract examples: POST /notifications 202 response missing');
+		console.error('Contract examples: POST /messages 202 response missing');
 		process.exit(1);
 	}
-	const conflict = api.paths?.['/notifications']?.post?.responses?.['409'];
+	const conflict = api.paths?.['/messages']?.post?.responses?.['409'];
 	if (!conflict) {
-		console.error('Contract examples: POST /notifications 409 idempotency response missing');
+		console.error('Contract examples: POST /messages 409 idempotency response missing');
 		process.exit(1);
 	}
 	console.log('Contract examples: swagger-parser dereference OK.');

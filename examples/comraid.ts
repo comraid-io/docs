@@ -23,7 +23,7 @@
  *   storage: AsyncStorage,
  *   // Optional iOS: apnsEnvironment: 'sandbox' | 'production'
  * });
- * await ComRaid.login(user.id); // optional identityToken when project requires it
+ * await ComRaid.login(user.id); // optional jwt when Identity verification is required
  * ```
  *
  * Payload helpers (also re-exported from `@comraid/react-native`):
