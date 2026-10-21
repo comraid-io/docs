@@ -17,6 +17,7 @@ export const navSections: NavSection[] = [
 			{title: 'Getting started', href: '/'},
 			{title: 'Authentication', href: '/authentication'},
 			{title: 'Push providers', href: '/fcm-setup'},
+			{title: 'Migrate from OneSignal', href: '/migration/onesignal'},
 		],
 	},
 	{
