@@ -53,7 +53,12 @@ const legacyPatterns = [
 	{re: /cr_live_/, label: 'cr_live_ (use cr_sk_)'},
 	{re: /cr_test_/, label: 'cr_test_ (use cr_sk_; no sandbox/test key prefix)'},
 	{re: /contact_endpoints/, label: 'contact_endpoints'},
-	{re: /\bexternal_id\b/, label: 'external_id (use external_user_id)'},
+	{
+		// OneSignal dashboard CSV header; allow only on Migrate from OneSignal (with external_user_id alias).
+		re: /\bexternal_id\b/,
+		label: 'external_id (use external_user_id)',
+		allowPath: /MigrationOnesignalPage\.tsx$/,
+	},
 	{re: /provider_accepted/, label: 'provider_accepted (customer term is sent)'},
 	{re: /partial_failed/, label: 'partial_failed (use partial_complete)'},
 	{re: /\/deliveries\/\{id\}\/received/, label: '/deliveries/{id}/received (use /delivered)'},
@@ -65,7 +70,8 @@ const legacyPatterns = [
 ];
 
 for (const file of scanned) {
-	for (const {re, label} of legacyPatterns) {
+	for (const {re, label, allowPath} of legacyPatterns) {
+		if (allowPath && allowPath.test(file.path)) continue;
 		if (re.test(file.text)) {
 			fail(`${file.path} still mentions ${label}`);
 		}

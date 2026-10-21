@@ -69,8 +69,8 @@ export function MigrationOnesignalPage() {
 								<td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
 									channel (e.g. Google Android)
 								</td>
-								<td className="px-4 py-2.5 text-foreground">
-									Audience External user ID column (importer alias)
+								<td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
+									external_id (alias external_user_id)
 								</td>
 							</tr>
 							<tr className="last:border-0">
@@ -84,7 +84,7 @@ export function MigrationOnesignalPage() {
 									device_type (0=iOS, 1=Android) / platform
 								</td>
 								<td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
-									external_user_id
+									external_user_id (alias external_id)
 								</td>
 							</tr>
 						</tbody>
@@ -176,7 +176,7 @@ anon-token,1,,`}
 				<P>
 					Imported Endpoints appear under Contacts / Endpoints and can be targeted in
 					Message sends by <InlineCode>external_user_id</InlineCode> or Endpoint id
-					(anonymous devices). See{' '}
+					(anonymous Contacts). See{' '}
 					<Link
 						className="font-medium text-foreground underline-offset-4 hover:underline"
 						to="/dashboard/audience"
@@ -193,7 +193,7 @@ anon-token,1,,`}
 					API.
 				</P>
 				<Callout>
-					Configure FCM and APNs credentials before sending to imported devices. The
+					Configure FCM and APNs credentials before sending to imported Endpoints. The
 					import stores tokens; it does not verify them with the provider.
 				</Callout>
 			</section>
