@@ -62,7 +62,20 @@ export function DashboardAudiencePage() {
 						</Link>
 						.
 					</li>
-					<li>No bulk import or export in the dashboard in v1.</li>
+					<li>
+						<strong className="font-medium text-foreground">
+							Import CSV
+						</strong>{' '}
+						uploads a OneSignal player export (dry-run + error report;
+						idempotent re-runs). See{' '}
+						<Link
+							className="font-medium text-foreground underline-offset-4 hover:underline"
+							to="/migration/onesignal"
+						>
+							Migrate from OneSignal
+						</Link>
+						. Export is not available in v1.
+					</li>
 				</Ul>
 				<Callout>
 					Production contact lifecycle still belongs on your product server via{' '}

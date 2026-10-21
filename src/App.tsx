@@ -16,6 +16,7 @@ import {EndpointsPage} from '@/pages/EndpointsPage';
 import {ErrorsPage} from '@/pages/ErrorsPage';
 import {FcmSetupPage} from '@/pages/FcmSetupPage';
 import {GettingStartedPage} from '@/pages/GettingStartedPage';
+import {MigrationOnesignalPage} from '@/pages/MigrationOnesignalPage';
 import {ReactNativePage} from '@/pages/ReactNativePage';
 import {NotificationsPage} from '@/pages/NotificationsPage';
 import {RateLimitsPage} from '@/pages/RateLimitsPage';
@@ -33,6 +34,10 @@ export function App() {
 							element={<AuthenticationPage />}
 						/>
 						<Route path="fcm-setup" element={<FcmSetupPage />} />
+						<Route
+							path="migration/onesignal"
+							element={<MigrationOnesignalPage />}
+						/>
 						<Route
 							path="sdks/react-native"
 							element={<ReactNativePage />}
