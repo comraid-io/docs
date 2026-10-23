@@ -268,26 +268,15 @@ Content-Type: application/json
 				<H2>Response</H2>
 				<P>
 					Successful Message creates return <InlineCode>202 Accepted</InlineCode> after durable
-					persistence and queue intent — before Provider calls complete.
+					persistence and queue intent — before Provider calls complete. The body includes{' '}
+					<InlineCode>message_id</InlineCode>, rollup <InlineCode>status</InlineCode>,{' '}
+					<InlineCode>delivery_count</InlineCode>, and per-recipient rows. Full create and
+					poll schemas are in the{' '}
+					<Link className="underline underline-offset-4" to="/api-reference">
+						API Reference
+					</Link>
+					.
 				</P>
-				<CodeBlock
-					language="json"
-					code={`{
-  "message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
-  "channel": "push",
-  "status": "queued",
-  "delivery_count": 2,
-  "recipients": [
-    {
-      "external_user_id": "user_123",
-      "contact_id": "e11a3d2a-a5b2-4f8c-8f2a-45f8fb78a89d",
-      "message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
-      "delivery_count": 2,
-      "status": "queued"
-    }
-  ]
-}`}
-				/>
 			</section>
 
 			<section className="space-y-3">
@@ -300,62 +289,22 @@ Content-Type: application/json
 					code={`GET ${API_BASE}/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7
 Authorization: Bearer cr_sk_...`}
 				/>
-				<CodeBlock
-					language="json"
-					code={`{
-  "message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
-  "status": "processing",
-  "status_summary": {
-    "status": "processing",
-    "humanized_status": "Sending",
-    "queued": 0,
-    "processing": 1,
-    "sent": 1,
-    "delivered": 0,
-    "opened": 0,
-    "failed": 0,
-    "skipped": 0,
-    "remaining": 1,
-    "action_clicks": {
-      "accept": 0,
-      "reject": 0
-    }
-  },
-  "channel": "push",
-  "message": {
-    "title": "Your order has shipped!",
-    "body": "Order #8392 is on its way.",
-    "priority": "high"
-  },
-  "timing": {
-    "created_at": "2026-03-09T12:00:00Z",
-    "queued_at": "2026-03-09T12:00:00Z",
-    "scheduled_at": null,
-    "completed_at": null
-  },
-  "attribution": {
-    "message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
-    "delivery_ids": ["…"]
-  },
-  "deliveries": [
-    {
-      "delivery_id": "…",
-      "platform": "android",
-      "status": "sent",
-      "attempt_count": 1,
-      "action_id": null,
-      "action_clicked_at": null
-    }
-  ]
-}`}
-				/>
 				<P>
-					When the Notification declared actions,{' '}
+					The response includes <InlineCode>status_summary</InlineCode> (counts for{' '}
+					<InlineCode>sent</InlineCode>, <InlineCode>delivered</InlineCode>,{' '}
+					<InlineCode>opened</InlineCode>, <InlineCode>failed</InlineCode>,{' '}
+					<InlineCode>skipped</InlineCode>, and optional{' '}
+					<InlineCode>action_clicks</InlineCode>), timing, attribution ids, and a{' '}
+					<InlineCode>deliveries</InlineCode> array. When the Notification declared actions,{' '}
 					<InlineCode>status_summary.action_clicks</InlineCode> maps each action{' '}
-					<InlineCode>id</InlineCode> to how many Deliveries recorded that button
-					(first click per Delivery). Per-row{' '}
-					<InlineCode>action_id</InlineCode> appears after an opened ack with that
-					id — see <Link to="/acknowledgements">Acknowledgements</Link>.
+					<InlineCode>id</InlineCode> to how many Deliveries recorded that button (first click
+					per Delivery). Per-row <InlineCode>action_id</InlineCode> appears after an opened
+					ack with that id — see <Link to="/acknowledgements">Acknowledgements</Link>. Browse
+					the full schema under Messages in the{' '}
+					<Link className="underline underline-offset-4" to="/api-reference">
+						API Reference
+					</Link>
+					.
 				</P>
 			</section>
 
@@ -373,17 +322,11 @@ Authorization: Bearer cr_sk_...`}
 					code={`POST ${API_BASE}/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7/cancel
 Authorization: Bearer cr_sk_...`}
 				/>
-				<CodeBlock
-					language="json"
-					code={`{
-  "message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
-  "status": "cancelled"
-}`}
-				/>
-				<Callout>
-					If the Message is already completed, failed, or cancelled, the API
-					returns <InlineCode>409 conflict</InlineCode>.
-				</Callout>
+				<P>
+					On success the body reports <InlineCode>status: &quot;cancelled&quot;</InlineCode>.
+					If the Message is already completed, failed, or cancelled, the API returns{' '}
+					<InlineCode>409 conflict</InlineCode>.
+				</P>
 			</section>
 
 			<section className="space-y-3">
@@ -406,15 +349,14 @@ Content-Type: application/json
   "platforms": ["android", "ios"]
 }`}
 				/>
-				<CodeBlock
-					language="json"
-					code={`{
-  "contacts": 1240,
-  "active_endpoints": 1587,
-  "android_endpoints": 902,
-  "ios_endpoints": 685
-}`}
-				/>
+				<P>
+					The preview response returns contact and active-endpoint counts (optionally split by
+					platform). See the{' '}
+					<Link className="underline underline-offset-4" to="/api-reference">
+						API Reference
+					</Link>{' '}
+					for the exact schema.
+				</P>
 			</section>
 
 			<section className="space-y-3">
