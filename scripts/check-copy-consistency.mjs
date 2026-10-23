@@ -118,8 +118,437 @@ if (existsSync(examplePath)) {
 }
 
 // Ack endpoints remain attribution-token auth (no API key claim for delivered/opened).
-if (/Authorization: Bearer.*\/deliveries\/\{id\}\/(delivered|opened|received)/s.test(allPageText)) {
-	fail('ack docs must not imply Bearer API keys on delivery acknowledgement routes');
+// Check per file — scanning concatenated pages false-positives when one page shows
+// Bearer auth and another lists delivery paths (e.g. Node Not wrapped).
+for (const file of scanned) {
+	if (/Authorization: Bearer.*\/deliveries\/\{id\}\/(delivered|opened|received)/s.test(file.text)) {
+		fail(`${file.path} must not imply Bearer API keys on delivery acknowledgement routes`);
+	}
+}
+
+// Node SDK page: Depth-B method reference (Install / Getting started / Method reference + Errors + Not wrapped).
+{
+	const nodePage = pages.find((p) => /NodeSdkPage\.tsx$/.test(p.path));
+	if (!nodePage) {
+		fail('NodeSdkPage.tsx missing');
+	} else {
+		const text = nodePage.text;
+		for (const h2 of ['Install', 'Getting started', 'Method reference']) {
+			if (!new RegExp(`<H2>${h2}</H2>`).test(text)) {
+				fail(`NodeSdkPage must include H2 "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'Not wrapped',
+			'Errors',
+			'comraid.request',
+			'push.send',
+			'push.broadcast',
+			'push.multiSend',
+			'messages.get',
+			'messages.cancel',
+			'contacts.create',
+			'contacts.upsert',
+			'attributes.upsert',
+			'segments.list',
+			'segments.create',
+			'segments.get',
+			'segments.update',
+			'segments.archive',
+			'segments.restore',
+			'createIdempotencyKey',
+			'FetchTransport',
+			'ComRaidError',
+			'ComRaidTimeoutError',
+			'to="/api-reference"',
+			'partial_complete',
+			'github.com/comraid-io/comraid-node',
+			'coming soon',
+		]) {
+			if (needle === 'coming soon') {
+				if (/coming soon/i.test(text)) {
+					fail('NodeSdkPage must not remain a stub (still says "coming soon")');
+				}
+				continue;
+			}
+			if (!text.includes(needle)) {
+				fail(`NodeSdkPage must document ${needle}`);
+			}
+		}
+		// Stub was ~35 lines; Depth-B method ref is hundreds of lines.
+		const lines = text.split('\n').length;
+		if (lines < 200) {
+			fail(`NodeSdkPage too short for Depth-B method reference (${lines} lines; need >= 200)`);
+		}
+	}
+}
+
+// API Reference embeds Scalar over same-origin OpenAPI (CSP-safe fonts).
+{
+	const apiRef = pages.find((p) => /ApiReferencePage\.tsx$/.test(p.path));
+	if (!apiRef) {
+		fail('ApiReferencePage.tsx missing');
+	} else {
+		if (!/@scalar\/api-reference-react/.test(apiRef.text)) {
+			fail('ApiReferencePage must embed @scalar/api-reference-react');
+		}
+		if (!/url:\s*['"]\/openapi\.yaml['"]|url:\s*OPENAPI_SPEC_PATH/.test(apiRef.text)) {
+			fail('ApiReferencePage must load same-origin /openapi.yaml');
+		}
+		if (!/withDefaultFonts:\s*false/.test(apiRef.text)) {
+			fail('ApiReferencePage must set withDefaultFonts: false');
+		}
+		if (!/\/openapi\.yaml/.test(apiRef.text)) {
+			fail('ApiReferencePage must keep a /openapi.yaml link');
+		}
+		if (!/Guides/i.test(apiRef.text) || !/Reference/i.test(apiRef.text)) {
+			fail('ApiReferencePage intro must explain Reference vs Guides');
+		}
+	}
+}
+
+// Android SDK page: Depth B method reference (ticket 11) — not a stub.
+{
+	const androidPage = pages.find((p) => /AndroidSdkPage\.tsx$/.test(p.path));
+	if (!androidPage) {
+		fail('AndroidSdkPage.tsx missing');
+	} else {
+		const t = androidPage.text;
+		if (/coming soon/i.test(t)) {
+			fail('AndroidSdkPage.tsx still stub (coming soon)');
+		}
+		for (const h2 of ['Install', 'Getting started', 'Method reference', 'Errors']) {
+			if (!t.includes(`<H2>${h2}</H2>`)) {
+				fail(`AndroidSdkPage.tsx must include H2 ${h2}`);
+			}
+		}
+		if (!/com\.comraid:comraid/.test(t)) {
+			fail('AndroidSdkPage.tsx must document Maven coordinate com.comraid:comraid');
+		}
+		if (!/mobileSubscriptionSession|HTTP-only|no SDK method/i.test(t)) {
+			fail('AndroidSdkPage.tsx must note mobileSubscriptionSession as HTTP-only / not wrapped');
+		}
+		const requiredMethods = [
+			'configure',
+			'capabilities',
+			'requestPermission',
+			'onRequestPermissionsResult',
+			'register',
+			'onPushTokenRefresh',
+			'login',
+			'logout',
+			'optOut',
+			'optIn',
+			'setDeviceProperties',
+			'setAttributes',
+			'acknowledgeDelivered',
+			'acknowledgeOpened',
+			'flushAcks',
+			'schedule',
+			'startTimer',
+			'cancel',
+			'pendingSchedules',
+		];
+		for (const method of requiredMethods) {
+			if (!t.includes(method)) {
+				fail(`AndroidSdkPage.tsx must document ${method}`);
+			}
+		}
+		for (const err of [
+			'NotConfigured',
+			'NotReady',
+			'InvalidSchedule',
+			'ExactAlarmUnavailable',
+			'ApiError',
+		]) {
+			if (!t.includes(err)) {
+				fail(`AndroidSdkPage.tsx Errors must cover ComRaidException.${err}`);
+			}
+		}
+		if (!/github\.com\/comraid-io\/comraid-android|docs\.comraid\.io\/sdks\/android/.test(t) &&
+			!/comraid-android/.test(t)) {
+			fail('AndroidSdkPage.tsx must cross-link the Android SDK README / package');
+		}
+		if (!t.includes('to="/acknowledgements"') && !t.includes("to='/acknowledgements'")) {
+			fail('AndroidSdkPage.tsx must link Acknowledgements guide');
+		}
+		if (!t.includes('to="/api-reference"') && !t.includes("to='/api-reference'")) {
+			fail('AndroidSdkPage.tsx must link API Reference for HTTP-only session');
+		}
+		if (!/external_user_id/.test(t)) {
+			fail('AndroidSdkPage.tsx must use external_user_id');
+		}
+		if (/\bexternal_id\b/.test(t)) {
+			fail('AndroidSdkPage.tsx must not use legacy external_id');
+		}
+	}
+}
+
+// React Native SDK page: Install / Getting started / Method reference at Depth B
+// vs current @comraid/react-native (ConfigureOptions; no phantom registerPushToken /expo).
+{
+	const rnPage = pages.find((p) => /ReactNativePage\.tsx$/.test(p.path));
+	if (!rnPage) {
+		fail('ReactNativePage.tsx missing');
+	} else {
+		for (const h2 of ['Install', 'Getting started', 'Method reference']) {
+			if (!rnPage.text.includes(`<H2>${h2}</H2>`)) {
+				fail(`ReactNativePage must include H2 "${h2}"`);
+			}
+		}
+		const phantoms = [
+			{re: /registerPushToken/, label: 'registerPushToken'},
+			{re: /@comraid\/react-native\/expo/, label: '@comraid/react-native/expo'},
+			{re: /ComRaidClient/, label: 'ComRaidClient'},
+			{re: /Notifications\.scheduleNotificationAsync/, label: 'Expo Notifications.scheduleNotificationAsync'},
+			{re: /initialize\(['"]cr_app_/, label: "string-form initialize('cr_app_…')"},
+			{re: /storage:\s*AsyncStorage/, label: 'storage: AsyncStorage initialize option'},
+		];
+		for (const {re, label} of phantoms) {
+			if (re.test(rnPage.text)) {
+				fail(`ReactNativePage still documents stale surface: ${label}`);
+			}
+		}
+		const required = [
+			'getCapabilities',
+			'requestNotificationPermission',
+			'optIn',
+			'optOut',
+			'setDeviceProperties',
+			'setAttributes',
+			'acknowledgeDelivered',
+			'acknowledgeOpened',
+			'flushAcks',
+			'ComRaid.schedule',
+			'startTimer',
+			'pendingSchedules',
+			'ConfigureOptions',
+			'apnsEnvironment',
+			'plugins',
+			'"@comraid/react-native"',
+		];
+		for (const needle of required) {
+			if (!rnPage.text.includes(needle)) {
+				fail(`ReactNativePage missing Depth-B surface: ${needle}`);
+			}
+		}
+		if (!rnPage.text.includes('<H2>Errors</H2>') && !rnPage.text.includes('<H3>Errors</H3>')) {
+			fail('ReactNativePage must include an Errors subsection');
+		}
+	}
+
+	const ackPage = pages.find((p) => /AcknowledgementsPage\.tsx$/.test(p.path));
+	if (ackPage) {
+		if (
+			/@comraid\/react-native\/expo/.test(ackPage.text) ||
+			/initialize\(['"]cr_app_/.test(ackPage.text) ||
+			/storage:\s*AsyncStorage/.test(ackPage.text)
+		) {
+			fail('AcknowledgementsPage RN sample still uses stale initialize / expo entry');
+		}
+		if (/ComRaidClient\.initialize/.test(ackPage.text)) {
+			fail('AcknowledgementsPage still references ComRaidClient.initialize');
+		}
+	}
+}
+
+// iOS SDK page — Depth B surface from gap matrix §4 (ticket 12).
+{
+	const iosPage = pages.find((p) => /IosSdkPage\.tsx$/.test(p.path));
+	if (!iosPage) {
+		fail('IosSdkPage.tsx must exist');
+	} else {
+		const t = iosPage.text;
+		if (/coming soon/i.test(t)) {
+			fail('IosSdkPage.tsx must not remain a stub (remove "coming soon")');
+		}
+		for (const h2 of ['Install', 'Getting started', 'Method reference']) {
+			if (!new RegExp(`<H2>${h2}</H2>`).test(t)) {
+				fail(`IosSdkPage.tsx must include H2 "${h2}"`);
+			}
+		}
+		for (const method of [
+			'configure',
+			'setAPNsDeviceToken',
+			'requestPermission',
+			'register',
+			'onPushTokenRefresh',
+			'login',
+			'logout',
+			'optOut',
+			'optIn',
+			'setDeviceProperties',
+			'setAttributes',
+			'handleRemoteNotification',
+			'handleNotificationResponse',
+			'acknowledgeDelivered',
+			'acknowledgeOpened',
+			'flushAcks',
+			'capabilities',
+			'schedule',
+			'pendingSchedules',
+			'cancel',
+			'startTimer',
+			'pauseTimer',
+			'resumeTimer',
+			'cancelTimer',
+			'timers',
+			'RemoteNotificationDisplay',
+		]) {
+			if (!t.includes(method)) {
+				fail(`IosSdkPage.tsx must document ${method}`);
+			}
+		}
+		if (!/<H2>Errors<\/H2>/.test(t) && !/>Errors</.test(t)) {
+			fail('IosSdkPage.tsx must include an Errors subsection');
+		}
+		if (!/ComRaidError/.test(t)) {
+			fail('IosSdkPage.tsx must document ComRaidError');
+		}
+		if (!/Objective-C|ObjC|ComRaidObjCBridge/.test(t)) {
+			fail('IosSdkPage.tsx must note the Objective-C bridge subset');
+		}
+		if (!/mobileSubscriptionSession|\/session/.test(t) || !/HTTP-only|not wrapped|no.*SDK wrapper/i.test(t)) {
+			fail('IosSdkPage.tsx must document mobileSubscriptionSession as HTTP-only');
+		}
+		if (!/external_user_id/.test(t)) {
+			fail('IosSdkPage.tsx must use external_user_id');
+		}
+		if (!/github\.com\/comraid-io\/comraid-ios|comraid-ios\/README/.test(t)) {
+			fail('IosSdkPage.tsx must cross-link the iOS README');
+		}
+	}
+}
+
+// H8: Rate Limits mobile table must list every Mobile OpenAPI operation (ticket 14).
+{
+	const ratePage = pages.find((p) => /RateLimitsPage\.tsx$/.test(p.path));
+	if (!ratePage) {
+		fail('RateLimitsPage.tsx missing');
+	} else if (existsSync(specPath)) {
+		const yaml = readFileSync(specPath, 'utf8');
+		const mobileOps = [];
+		let currentPath = null;
+		let inPaths = false;
+		for (const line of yaml.split('\n')) {
+			if (line === 'paths:') {
+				inPaths = true;
+				continue;
+			}
+			if (inPaths && /^[a-zA-Z]/.test(line) && !line.startsWith(' ')) break;
+			if (!inPaths) continue;
+			const pathMatch = line.match(/^  (\/[^\s:]+):/);
+			if (pathMatch) {
+				currentPath = pathMatch[1];
+				continue;
+			}
+			const methodMatch = line.match(/^    (get|post|put|patch|delete):/);
+			if (methodMatch && currentPath && currentPath.startsWith('/mobile/')) {
+				mobileOps.push({
+					method: methodMatch[1].toUpperCase(),
+					path: currentPath,
+				});
+			}
+		}
+		if (mobileOps.length < 9) {
+			fail(`expected >= 9 Mobile OpenAPI ops, found ${mobileOps.length}`);
+		}
+		for (const {method, path} of mobileOps) {
+			const pathNeedle = path.replace(/\{id\}/g, '{id}');
+			if (!ratePage.text.includes(pathNeedle)) {
+				fail(`RateLimitsPage must list Mobile path ${pathNeedle}`);
+			}
+			// Method appears near the path row (table uses ['METHOD', path, limit]).
+			const rowRe = new RegExp(
+				`\\[['"]${method}['"],\\s*\`\\$\\{API_BASE\\}${pathNeedle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`,
+			);
+			const rowReAlt = new RegExp(
+				`\\[['"]${method}['"].*${pathNeedle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
+				's',
+			);
+			if (!rowRe.test(ratePage.text) && !rowReAlt.test(ratePage.text)) {
+				fail(`RateLimitsPage must list ${method} ${pathNeedle}`);
+			}
+		}
+	}
+}
+
+// H7: Guides cover or cross-link Mobile session / opt-in / opt-out / mobile attributes.
+{
+	const guidePages = pages.filter((p) =>
+		/(Authentication|Endpoints|Attributes|Acknowledgements|GettingStarted)Page\.tsx$/.test(
+			p.path,
+		),
+	);
+	const guideText = guidePages.map((p) => p.text).join('\n');
+	const gaps = [
+		{
+			label: 'mobile session (HTTP-only)',
+			ok:
+				/\/mobile\/subscriptions\/\{'?\{id\}'?\}\/session|\/session/.test(guideText) &&
+				/HTTP-only|no SDK (method|wrapper)|not wrapped/i.test(guideText),
+		},
+		{
+			label: 'mobile opt-out',
+			ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/opt-out/.test(guideText),
+		},
+		{
+			label: 'mobile opt-in',
+			ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/opt-in/.test(guideText),
+		},
+		{
+			label: 'mobile attributes',
+			ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/attributes/.test(guideText),
+		},
+	];
+	for (const {label, ok} of gaps) {
+		if (!ok) {
+			fail(`Guides must cover or cross-link ${label}`);
+		}
+	}
+	if (!/to="\/api-reference"|to='\/api-reference'/.test(guideText)) {
+		fail('Guides Mobile coverage must link to /api-reference for schemas');
+	}
+}
+
+// Guides slim: Notifications + Attributes keep workflow examples but point schemas at Reference.
+{
+	const notifications = pages.find((p) => /NotificationsPage\.tsx$/.test(p.path));
+	if (!notifications) {
+		fail('NotificationsPage.tsx missing');
+	} else {
+		if (
+			!notifications.text.includes('to="/api-reference"') &&
+			!notifications.text.includes("to='/api-reference'")
+		) {
+			fail('NotificationsPage must link /api-reference for full schemas');
+		}
+		// Slim: avoid a second full GET-message response dump once Reference exists.
+		const getMessageJsonBlocks = [
+			...notifications.text.matchAll(/language="json"\s*\n\s*code=\{`([\s\S]*?)`\}/g),
+		].map((m) => m[1]);
+		const heavyGetDump = getMessageJsonBlocks.some(
+			(b) =>
+				b.includes('status_summary') &&
+				b.includes('action_clicks') &&
+				b.includes('deliveries') &&
+				b.includes('attribution'),
+		);
+		if (heavyGetDump) {
+			fail(
+				'NotificationsPage should slim duplicated GET /messages response schema (link API Reference)',
+			);
+		}
+	}
+	const attributes = pages.find((p) => /AttributesPage\.tsx$/.test(p.path));
+	if (!attributes) {
+		fail('AttributesPage.tsx missing');
+	} else if (
+		!attributes.text.includes('to="/api-reference"') &&
+		!attributes.text.includes("to='/api-reference'")
+	) {
+		fail('AttributesPage must link /api-reference for schemas');
+	}
 }
 
 if (failed) process.exit(1);

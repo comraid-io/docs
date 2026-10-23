@@ -1,3 +1,4 @@
+import {Link} from 'react-router-dom';
 import {CodeBlock} from '@/components/CodeBlock';
 import {Callout, DocPage, H2, InlineCode, P, Ul} from '@/components/DocPage';
 import {API_BASE} from '@/lib/nav';
@@ -58,7 +59,7 @@ cr_app_...   # publishable mobile app id (safe to embed in apps)`}
 				<H2>Mobile app id</H2>
 				<P>
 					React Native apps initialize with{' '}
-					<InlineCode>ComRaid.initialize(COMRAID_APP_ID)</InlineCode>{' '}
+					<InlineCode>ComRaid.initialize({'{ appId: COMRAID_APP_ID }'})</InlineCode>{' '}
 					and send:
 				</P>
 				<CodeBlock
@@ -121,6 +122,33 @@ cr_app_...   # publishable mobile app id (safe to embed in apps)`}
 					New projects default to required verification. Existing projects stay
 					optional until an admin enables the toggle. Enable only after uploading
 					an active identity key — required mode fails closed without one.
+				</Callout>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Mobile session (HTTP-only)</H2>
+				<P>
+					<InlineCode>POST /mobile/subscriptions/{'{id}'}/session</InlineCode> (
+					<InlineCode>mobileSubscriptionSession</InlineCode>) records an SDK session:
+					increments <InlineCode>session_count</InlineCode>, refreshes{' '}
+					<InlineCode>last_seen_at</InlineCode>, and upserts first-class Properties
+					(locale, timezone, app/OS versions). It is distinct from Contact attributes.
+				</P>
+				<P>
+					There is <strong className="font-medium text-foreground">no SDK method</strong>{' '}
+					for session today — call it over HTTP with{' '}
+					<InlineCode>X-ComRaid-App-Id</InlineCode> and{' '}
+					<InlineCode>subscription_credential</InlineCode>. Do not invent wrappers in app
+					code docs. Request and response schemas are in the{' '}
+					<Link className="underline underline-offset-4" to="/api-reference">
+						API Reference
+					</Link>{' '}
+					(Mobile tag).
+				</P>
+				<Callout>
+					Session is HTTP-only until product work adds an SDK wrapper. Prefer the SDK for
+					register, login, logout, token rotation, opt-in/out, and attributes when your
+					platform ships those methods.
 				</Callout>
 			</section>
 

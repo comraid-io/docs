@@ -1,3 +1,4 @@
+import {Link} from 'react-router-dom';
 import {CodeBlock} from '@/components/CodeBlock';
 import {Callout, DocPage, H2, InlineCode, P, Ul} from '@/components/DocPage';
 import {API_BASE} from '@/lib/nav';
@@ -119,6 +120,17 @@ Authorization: Bearer cr_sk_...`}
 					the opt-out (opt in again). Skipped Deliveries use outcome{' '}
 					<InlineCode>skipped</InlineCode> when a Contact is Opted out.
 				</P>
+				<Callout>
+					From the device (App ID + subscription credential), use{' '}
+					<InlineCode>POST /mobile/subscriptions/{'{id}'}/opt-out</InlineCode> and{' '}
+					<InlineCode>POST /mobile/subscriptions/{'{id}'}/opt-in</InlineCode> — same Contact
+					Channel gate, different auth. SDKs wrap these as <InlineCode>optOut</InlineCode> /{' '}
+					<InlineCode>optIn</InlineCode>. Request bodies and responses are in the{' '}
+					<Link className="underline underline-offset-4" to="/api-reference">
+						API Reference
+					</Link>
+					.
+				</Callout>
 			</section>
 
 			<section className="space-y-3">

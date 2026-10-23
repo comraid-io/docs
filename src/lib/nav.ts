@@ -22,10 +22,15 @@ export const navSections: NavSection[] = [
 	},
 	{
 		title: 'SDKs',
-		items: [{title: 'React Native', href: '/sdks/react-native'}],
+		items: [
+			{title: 'Node', href: '/sdks/node'},
+			{title: 'Android', href: '/sdks/android'},
+			{title: 'iOS', href: '/sdks/ios'},
+			{title: 'React Native', href: '/sdks/react-native'},
+		],
 	},
 	{
-		title: 'API',
+		title: 'Guides',
 		items: [
 			{title: 'Contacts', href: '/contacts'},
 			{title: 'Contact attributes', href: '/attributes'},

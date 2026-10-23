@@ -1,3 +1,6 @@
+/* Scalar layers before Tailwind so site utilities win (Scalar React + TW v4 guide). */
+@layer scalar-base, scalar-theme, scalar-config, theme, base, components, utilities;
+
 @import 'tailwindcss';
 
 @custom-variant dark (&:is(.dark *));
@@ -38,6 +41,19 @@
 	--code: oklch(0.97 0 0);
 	--code-foreground: oklch(0.25 0 0);
 	--ring: oklch(0.65 0 0);
+
+	/* Map Scalar toward DocPage / Geist tokens (withDefaultFonts: false). */
+	--scalar-font: var(--font-sans);
+	--scalar-font-code: var(--font-mono);
+	--scalar-background-1: var(--background);
+	--scalar-background-2: var(--muted);
+	--scalar-background-3: var(--accent);
+	--scalar-background-accent: color-mix(in oklch, var(--ring) 12%, transparent);
+	--scalar-color-1: var(--foreground);
+	--scalar-color-2: var(--muted-foreground);
+	--scalar-color-3: var(--muted-foreground);
+	--scalar-color-accent: var(--ring);
+	--scalar-border-color: var(--border);
 }
 
 .dark {
@@ -56,6 +72,20 @@
 	--code: oklch(0.19 0 0);
 	--code-foreground: oklch(0.88 0 0);
 	--ring: oklch(0.55 0 0);
+}
+
+.api-reference-scalar {
+	--scalar-font: var(--font-sans);
+	--scalar-font-code: var(--font-mono);
+	--scalar-background-1: var(--background);
+	--scalar-background-2: var(--muted);
+	--scalar-background-3: var(--accent);
+	--scalar-background-accent: color-mix(in oklch, var(--ring) 12%, transparent);
+	--scalar-color-1: var(--foreground);
+	--scalar-color-2: var(--muted-foreground);
+	--scalar-color-3: var(--muted-foreground);
+	--scalar-color-accent: var(--ring);
+	--scalar-border-color: var(--border);
 }
 
 * {
