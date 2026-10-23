@@ -146,5 +146,82 @@ if (/Authorization: Bearer.*\/deliveries\/\{id\}\/(delivered|opened|received)/s.
 	}
 }
 
+// Android SDK page: Depth B method reference (ticket 11) — not a stub.
+{
+	const androidPage = pages.find((p) => /AndroidSdkPage\.tsx$/.test(p.path));
+	if (!androidPage) {
+		fail('AndroidSdkPage.tsx missing');
+	} else {
+		const t = androidPage.text;
+		if (/coming soon/i.test(t)) {
+			fail('AndroidSdkPage.tsx still stub (coming soon)');
+		}
+		for (const h2 of ['Install', 'Getting started', 'Method reference', 'Errors']) {
+			if (!t.includes(`<H2>${h2}</H2>`)) {
+				fail(`AndroidSdkPage.tsx must include H2 ${h2}`);
+			}
+		}
+		if (!/com\.comraid:comraid/.test(t)) {
+			fail('AndroidSdkPage.tsx must document Maven coordinate com.comraid:comraid');
+		}
+		if (!/mobileSubscriptionSession|HTTP-only|no SDK method/i.test(t)) {
+			fail('AndroidSdkPage.tsx must note mobileSubscriptionSession as HTTP-only / not wrapped');
+		}
+		const requiredMethods = [
+			'configure',
+			'capabilities',
+			'requestPermission',
+			'onRequestPermissionsResult',
+			'register',
+			'onPushTokenRefresh',
+			'login',
+			'logout',
+			'optOut',
+			'optIn',
+			'setDeviceProperties',
+			'setAttributes',
+			'acknowledgeDelivered',
+			'acknowledgeOpened',
+			'flushAcks',
+			'schedule',
+			'startTimer',
+			'cancel',
+			'pendingSchedules',
+		];
+		for (const method of requiredMethods) {
+			if (!t.includes(method)) {
+				fail(`AndroidSdkPage.tsx must document ${method}`);
+			}
+		}
+		for (const err of [
+			'NotConfigured',
+			'NotReady',
+			'InvalidSchedule',
+			'ExactAlarmUnavailable',
+			'ApiError',
+		]) {
+			if (!t.includes(err)) {
+				fail(`AndroidSdkPage.tsx Errors must cover ComRaidException.${err}`);
+			}
+		}
+		if (!/github\.com\/comraid-io\/comraid-android|docs\.comraid\.io\/sdks\/android/.test(t) &&
+			!/comraid-android/.test(t)) {
+			fail('AndroidSdkPage.tsx must cross-link the Android SDK README / package');
+		}
+		if (!t.includes('to="/acknowledgements"') && !t.includes("to='/acknowledgements'")) {
+			fail('AndroidSdkPage.tsx must link Acknowledgements guide');
+		}
+		if (!t.includes('to="/api-reference"') && !t.includes("to='/api-reference'")) {
+			fail('AndroidSdkPage.tsx must link API Reference for HTTP-only session');
+		}
+		if (!/external_user_id/.test(t)) {
+			fail('AndroidSdkPage.tsx must use external_user_id');
+		}
+		if (/\bexternal_id\b/.test(t)) {
+			fail('AndroidSdkPage.tsx must not use legacy external_id');
+		}
+	}
+}
+
 if (failed) process.exit(1);
 console.log('Copy consistency: OK.');
