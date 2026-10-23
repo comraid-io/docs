@@ -76,14 +76,53 @@ export function GettingStartedPage() {
 						per-Contact Contents use <InlineCode>POST /campaigns</InlineCode>.
 					</li>
 					<li>
-						Wire the React Native app with the publishable app id (
+						Wire the mobile or React Native app with a publishable app id (
+						see SDKs below) and delivery acknowledgements.
+					</li>
+				</Ul>
+			</section>
+
+			<section className="space-y-3">
+				<H2>SDKs</H2>
+				<P>
+					Pick a platform SDK to install and integrate:
+				</P>
+				<Ul>
+					<li>
+						<Link
+							className="font-medium text-foreground underline-offset-4 hover:underline"
+							to="/sdks/node"
+						>
+							Node
+						</Link>{' '}
+						(<InlineCode>@comraid/node</InlineCode>) — server-side API client
+					</li>
+					<li>
+						<Link
+							className="font-medium text-foreground underline-offset-4 hover:underline"
+							to="/sdks/android"
+						>
+							Android
+						</Link>{' '}
+						(<InlineCode>com.comraid:comraid</InlineCode>)
+					</li>
+					<li>
+						<Link
+							className="font-medium text-foreground underline-offset-4 hover:underline"
+							to="/sdks/ios"
+						>
+							iOS
+						</Link>{' '}
+						(Swift Package <InlineCode>ComRaid</InlineCode>)
+					</li>
+					<li>
 						<Link
 							className="font-medium text-foreground underline-offset-4 hover:underline"
 							to="/sdks/react-native"
 						>
-							React Native SDK
-						</Link>
-						) and delivery acknowledgements.
+							React Native
+						</Link>{' '}
+						(<InlineCode>@comraid/react-native</InlineCode>)
 					</li>
 				</Ul>
 			</section>
