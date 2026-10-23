@@ -118,8 +118,69 @@ if (existsSync(examplePath)) {
 }
 
 // Ack endpoints remain attribution-token auth (no API key claim for delivered/opened).
-if (/Authorization: Bearer.*\/deliveries\/\{id\}\/(delivered|opened|received)/s.test(allPageText)) {
-	fail('ack docs must not imply Bearer API keys on delivery acknowledgement routes');
+// Check per file — scanning concatenated pages false-positives when one page shows
+// Bearer auth and another lists delivery paths (e.g. Node Not wrapped).
+for (const file of scanned) {
+	if (/Authorization: Bearer.*\/deliveries\/\{id\}\/(delivered|opened|received)/s.test(file.text)) {
+		fail(`${file.path} must not imply Bearer API keys on delivery acknowledgement routes`);
+	}
+}
+
+// Node SDK page: Depth-B method reference (Install / Getting started / Method reference + Errors + Not wrapped).
+{
+	const nodePage = pages.find((p) => /NodeSdkPage\.tsx$/.test(p.path));
+	if (!nodePage) {
+		fail('NodeSdkPage.tsx missing');
+	} else {
+		const text = nodePage.text;
+		for (const h2 of ['Install', 'Getting started', 'Method reference']) {
+			if (!new RegExp(`<H2>${h2}</H2>`).test(text)) {
+				fail(`NodeSdkPage must include H2 "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'Not wrapped',
+			'Errors',
+			'comraid.request',
+			'push.send',
+			'push.broadcast',
+			'push.multiSend',
+			'messages.get',
+			'messages.cancel',
+			'contacts.create',
+			'contacts.upsert',
+			'attributes.upsert',
+			'segments.list',
+			'segments.create',
+			'segments.get',
+			'segments.update',
+			'segments.archive',
+			'segments.restore',
+			'createIdempotencyKey',
+			'FetchTransport',
+			'ComRaidError',
+			'ComRaidTimeoutError',
+			'to="/api-reference"',
+			'partial_complete',
+			'github.com/comraid-io/comraid-node',
+			'coming soon',
+		]) {
+			if (needle === 'coming soon') {
+				if (/coming soon/i.test(text)) {
+					fail('NodeSdkPage must not remain a stub (still says "coming soon")');
+				}
+				continue;
+			}
+			if (!text.includes(needle)) {
+				fail(`NodeSdkPage must document ${needle}`);
+			}
+		}
+		// Stub was ~35 lines; Depth-B method ref is hundreds of lines.
+		const lines = text.split('\n').length;
+		if (lines < 200) {
+			fail(`NodeSdkPage too short for Depth-B method reference (${lines} lines; need >= 200)`);
+		}
+	}
 }
 
 if (failed) process.exit(1);
