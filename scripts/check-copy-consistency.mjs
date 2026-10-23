@@ -420,5 +420,136 @@ for (const file of scanned) {
 	}
 }
 
+// H8: Rate Limits mobile table must list every Mobile OpenAPI operation (ticket 14).
+{
+	const ratePage = pages.find((p) => /RateLimitsPage\.tsx$/.test(p.path));
+	if (!ratePage) {
+		fail('RateLimitsPage.tsx missing');
+	} else if (existsSync(specPath)) {
+		const yaml = readFileSync(specPath, 'utf8');
+		const mobileOps = [];
+		let currentPath = null;
+		let inPaths = false;
+		for (const line of yaml.split('\n')) {
+			if (line === 'paths:') {
+				inPaths = true;
+				continue;
+			}
+			if (inPaths && /^[a-zA-Z]/.test(line) && !line.startsWith(' ')) break;
+			if (!inPaths) continue;
+			const pathMatch = line.match(/^  (\/[^\s:]+):/);
+			if (pathMatch) {
+				currentPath = pathMatch[1];
+				continue;
+			}
+			const methodMatch = line.match(/^    (get|post|put|patch|delete):/);
+			if (methodMatch && currentPath && currentPath.startsWith('/mobile/')) {
+				mobileOps.push({
+					method: methodMatch[1].toUpperCase(),
+					path: currentPath,
+				});
+			}
+		}
+		if (mobileOps.length < 9) {
+			fail(`expected >= 9 Mobile OpenAPI ops, found ${mobileOps.length}`);
+		}
+		for (const {method, path} of mobileOps) {
+			const pathNeedle = path.replace(/\{id\}/g, '{id}');
+			if (!ratePage.text.includes(pathNeedle)) {
+				fail(`RateLimitsPage must list Mobile path ${pathNeedle}`);
+			}
+			// Method appears near the path row (table uses ['METHOD', path, limit]).
+			const rowRe = new RegExp(
+				`\\[['"]${method}['"],\\s*\`\\$\\{API_BASE\\}${pathNeedle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`,
+			);
+			const rowReAlt = new RegExp(
+				`\\[['"]${method}['"].*${pathNeedle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
+				's',
+			);
+			if (!rowRe.test(ratePage.text) && !rowReAlt.test(ratePage.text)) {
+				fail(`RateLimitsPage must list ${method} ${pathNeedle}`);
+			}
+		}
+	}
+}
+
+// H7: Guides cover or cross-link Mobile session / opt-in / opt-out / mobile attributes.
+{
+	const guidePages = pages.filter((p) =>
+		/(Authentication|Endpoints|Attributes|Acknowledgements|GettingStarted)Page\.tsx$/.test(
+			p.path,
+		),
+	);
+	const guideText = guidePages.map((p) => p.text).join('\n');
+	const gaps = [
+		{
+			label: 'mobile session (HTTP-only)',
+			ok:
+				/\/mobile\/subscriptions\/\{'?\{id\}'?\}\/session|\/session/.test(guideText) &&
+				/HTTP-only|no SDK (method|wrapper)|not wrapped/i.test(guideText),
+		},
+		{
+			label: 'mobile opt-out',
+			ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/opt-out/.test(guideText),
+		},
+		{
+			label: 'mobile opt-in',
+			ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/opt-in/.test(guideText),
+		},
+		{
+			label: 'mobile attributes',
+			ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/attributes/.test(guideText),
+		},
+	];
+	for (const {label, ok} of gaps) {
+		if (!ok) {
+			fail(`Guides must cover or cross-link ${label}`);
+		}
+	}
+	if (!/to="\/api-reference"|to='\/api-reference'/.test(guideText)) {
+		fail('Guides Mobile coverage must link to /api-reference for schemas');
+	}
+}
+
+// Guides slim: Notifications + Attributes keep workflow examples but point schemas at Reference.
+{
+	const notifications = pages.find((p) => /NotificationsPage\.tsx$/.test(p.path));
+	if (!notifications) {
+		fail('NotificationsPage.tsx missing');
+	} else {
+		if (
+			!notifications.text.includes('to="/api-reference"') &&
+			!notifications.text.includes("to='/api-reference'")
+		) {
+			fail('NotificationsPage must link /api-reference for full schemas');
+		}
+		// Slim: avoid a second full GET-message response dump once Reference exists.
+		const getMessageJsonBlocks = [
+			...notifications.text.matchAll(/language="json"\s*\n\s*code=\{`([\s\S]*?)`\}/g),
+		].map((m) => m[1]);
+		const heavyGetDump = getMessageJsonBlocks.some(
+			(b) =>
+				b.includes('status_summary') &&
+				b.includes('action_clicks') &&
+				b.includes('deliveries') &&
+				b.includes('attribution'),
+		);
+		if (heavyGetDump) {
+			fail(
+				'NotificationsPage should slim duplicated GET /messages response schema (link API Reference)',
+			);
+		}
+	}
+	const attributes = pages.find((p) => /AttributesPage\.tsx$/.test(p.path));
+	if (!attributes) {
+		fail('AttributesPage.tsx missing');
+	} else if (
+		!attributes.text.includes('to="/api-reference"') &&
+		!attributes.text.includes("to='/api-reference'")
+	) {
+		fail('AttributesPage must link /api-reference for schemas');
+	}
+}
+
 if (failed) process.exit(1);
 console.log('Copy consistency: OK.');

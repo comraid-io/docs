@@ -45,10 +45,15 @@ export function RateLimitsPage() {
 							{[
 								['GET', `${API_BASE}/mobile/notification-categories`, '120 / min'],
 								['POST', `${API_BASE}/mobile/subscriptions`, '30 / min'],
+								['POST', `${API_BASE}/mobile/subscriptions/{id}/token`, '30 / min'],
+								['POST', `${API_BASE}/mobile/subscriptions/{id}/session`, '30 / min'],
 								['POST', `${API_BASE}/mobile/subscriptions/{id}/login`, '20 / min'],
 								['POST', `${API_BASE}/mobile/subscriptions/{id}/logout`, '30 / min'],
+								['POST', `${API_BASE}/mobile/subscriptions/{id}/opt-out`, '30 / min'],
+								['POST', `${API_BASE}/mobile/subscriptions/{id}/opt-in`, '30 / min'],
+								['PUT', `${API_BASE}/mobile/subscriptions/{id}/attributes`, '30 / min'],
 							].map(([method, path, limit]) => (
-								<tr key={path} className="border-b border-border last:border-0">
+								<tr key={`${method} ${path}`} className="border-b border-border last:border-0">
 									<td className="px-4 py-2.5 font-mono text-foreground">{method}</td>
 									<td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
 										{path}
@@ -60,8 +65,11 @@ export function RateLimitsPage() {
 					</table>
 				</div>
 				<Callout>
-					Product API key routes, dashboard session APIs, and delivery acknowledgements
-					are not covered by these mobile limits.
+					Token rotation and session share the subscribe bucket (30 / min). Login is
+					stricter (20 / min). Product API key routes, dashboard session APIs, and delivery
+					acknowledgements are not covered by these mobile limits. Full request and response
+					schemas for every Mobile operation live in the{' '}
+					<Link to="/api-reference">API Reference</Link>.
 				</Callout>
 			</section>
 

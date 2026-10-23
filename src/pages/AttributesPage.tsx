@@ -52,14 +52,14 @@ Content-Type: application/json
   }
 }`}
 				/>
-				<CodeBlock
-					language="json"
-					code={`{
-  "contact_id": "e11a3d2a-a5b2-4f8c-8f2a-45f8fb78a89d",
-  "external_user_id": "user_123",
-  "updated_attributes": ["plan", "plan_tier", "region", "favorite_category", "stage"]
-}`}
-				/>
+				<P>
+					Successful responses echo the Contact and which attribute keys changed. Full
+					response schemas live in the{' '}
+					<Link className="underline underline-offset-4" to="/api-reference">
+						API Reference
+					</Link>
+					.
+				</P>
 			</section>
 
 			<section className="space-y-3">
@@ -84,6 +84,23 @@ Content-Type: application/json
   }
 }`}
 				/>
+			</section>
+
+			<section className="space-y-3">
+				<H2>From the mobile app</H2>
+				<P>
+					Logged-in Subscriptions can upsert the same Contact attributes with{' '}
+					<InlineCode>PUT /mobile/subscriptions/{'{id}'}/attributes</InlineCode> (
+					<InlineCode>mobileSubscriptionUpsertAttributes</InlineCode>) using the App ID and{' '}
+					<InlineCode>subscription_credential</InlineCode>. Anonymous Subscriptions are
+					rejected — login first. JWT is not accepted on this call. Semantics match the
+					server attributes-only route above; SDKs expose this as{' '}
+					<InlineCode>setAttributes</InlineCode>. See the{' '}
+					<Link className="underline underline-offset-4" to="/api-reference">
+						API Reference
+					</Link>{' '}
+					for the Mobile request body.
+				</P>
 			</section>
 
 			<section className="space-y-3">
