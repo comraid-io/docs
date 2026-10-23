@@ -183,6 +183,30 @@ for (const file of scanned) {
 	}
 }
 
+// API Reference embeds Scalar over same-origin OpenAPI (CSP-safe fonts).
+{
+	const apiRef = pages.find((p) => /ApiReferencePage\.tsx$/.test(p.path));
+	if (!apiRef) {
+		fail('ApiReferencePage.tsx missing');
+	} else {
+		if (!/@scalar\/api-reference-react/.test(apiRef.text)) {
+			fail('ApiReferencePage must embed @scalar/api-reference-react');
+		}
+		if (!/url:\s*['"]\/openapi\.yaml['"]|url:\s*OPENAPI_SPEC_PATH/.test(apiRef.text)) {
+			fail('ApiReferencePage must load same-origin /openapi.yaml');
+		}
+		if (!/withDefaultFonts:\s*false/.test(apiRef.text)) {
+			fail('ApiReferencePage must set withDefaultFonts: false');
+		}
+		if (!/\/openapi\.yaml/.test(apiRef.text)) {
+			fail('ApiReferencePage must keep a /openapi.yaml link');
+		}
+		if (!/Guides/i.test(apiRef.text) || !/Reference/i.test(apiRef.text)) {
+			fail('ApiReferencePage intro must explain Reference vs Guides');
+		}
+	}
+}
+
 // Android SDK page: Depth B method reference (ticket 11) — not a stub.
 {
 	const androidPage = pages.find((p) => /AndroidSdkPage\.tsx$/.test(p.path));
