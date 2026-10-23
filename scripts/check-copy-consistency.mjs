@@ -122,5 +122,73 @@ if (/Authorization: Bearer.*\/deliveries\/\{id\}\/(delivered|opened|received)/s.
 	fail('ack docs must not imply Bearer API keys on delivery acknowledgement routes');
 }
 
+// iOS SDK page — Depth B surface from gap matrix §4 (ticket 12).
+{
+	const iosPage = pages.find((p) => /IosSdkPage\.tsx$/.test(p.path));
+	if (!iosPage) {
+		fail('IosSdkPage.tsx must exist');
+	} else {
+		const t = iosPage.text;
+		if (/coming soon/i.test(t)) {
+			fail('IosSdkPage.tsx must not remain a stub (remove "coming soon")');
+		}
+		for (const h2 of ['Install', 'Getting started', 'Method reference']) {
+			if (!new RegExp(`<H2>${h2}</H2>`).test(t)) {
+				fail(`IosSdkPage.tsx must include H2 "${h2}"`);
+			}
+		}
+		for (const method of [
+			'configure',
+			'setAPNsDeviceToken',
+			'requestPermission',
+			'register',
+			'onPushTokenRefresh',
+			'login',
+			'logout',
+			'optOut',
+			'optIn',
+			'setDeviceProperties',
+			'setAttributes',
+			'handleRemoteNotification',
+			'handleNotificationResponse',
+			'acknowledgeDelivered',
+			'acknowledgeOpened',
+			'flushAcks',
+			'capabilities',
+			'schedule',
+			'pendingSchedules',
+			'cancel',
+			'startTimer',
+			'pauseTimer',
+			'resumeTimer',
+			'cancelTimer',
+			'timers',
+			'RemoteNotificationDisplay',
+		]) {
+			if (!t.includes(method)) {
+				fail(`IosSdkPage.tsx must document ${method}`);
+			}
+		}
+		if (!/<H2>Errors<\/H2>/.test(t) && !/>Errors</.test(t)) {
+			fail('IosSdkPage.tsx must include an Errors subsection');
+		}
+		if (!/ComRaidError/.test(t)) {
+			fail('IosSdkPage.tsx must document ComRaidError');
+		}
+		if (!/Objective-C|ObjC|ComRaidObjCBridge/.test(t)) {
+			fail('IosSdkPage.tsx must note the Objective-C bridge subset');
+		}
+		if (!/mobileSubscriptionSession|\/session/.test(t) || !/HTTP-only|not wrapped|no.*SDK wrapper/i.test(t)) {
+			fail('IosSdkPage.tsx must document mobileSubscriptionSession as HTTP-only');
+		}
+		if (!/external_user_id/.test(t)) {
+			fail('IosSdkPage.tsx must use external_user_id');
+		}
+		if (!/github\.com\/comraid-io\/comraid-ios|comraid-ios\/README/.test(t)) {
+			fail('IosSdkPage.tsx must cross-link the iOS README');
+		}
+	}
+}
+
 if (failed) process.exit(1);
 console.log('Copy consistency: OK.');
