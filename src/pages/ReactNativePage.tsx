@@ -42,6 +42,22 @@ export function ReactNativePage() {
 			description="Thin TurboModule bridge over the ComRaid Android and Apple SDKs (@comraid/react-native): initialize with ConfigureOptions, register a Subscription, Login with external_user_id, and schedule local notifications."
 		>
 			<section className="space-y-3">
+				<P>
+					Canonical method reference lives on this page. The package README stays at
+					parity — see{' '}
+					<a
+						className="underline"
+						href="https://github.com/comraid-io/comraid-react-native/blob/main/README.md"
+						target="_blank"
+						rel="noreferrer"
+					>
+						comraid-react-native README
+					</a>
+					.
+				</P>
+			</section>
+
+			<section className="space-y-3">
 				<H2>Install</H2>
 				<P>
 					Install <InlineCode>@comraid/react-native</InlineCode>. Requires React Native

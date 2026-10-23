@@ -126,7 +126,7 @@ paths:
                 attributes:
                   type: object
                   additionalProperties: true
-                  description: Free-form messaging audience key/value pairs (prefer PUT /contacts/{external_user_id} with attributes)
+                  description: Free-form Customer-supplied Attribute key/value pairs (prefer PUT /contacts/{external_user_id} with attributes)
       responses:
         "200":
           description: Updated
@@ -331,7 +331,7 @@ paths:
   /messages/targeting/preview:
     post:
       tags: [Messages]
-      summary: Preview targeting audience
+      summary: Preview Broadcast targeting
       description: >
         Evaluates a Broadcast targeting selector without creating a message.
         `platforms` is preview-only and filters endpoint counts; it is not a
@@ -345,7 +345,7 @@ paths:
               $ref: "#/components/schemas/TargetingPreviewRequest"
             examples:
               builtinSegment:
-                summary: Built-in subscribed audience
+                summary: Built-in subscribed Segment
                 value:
                   segment_id: seg_sys_subscribed
                   platforms: [android, ios]
@@ -1435,7 +1435,7 @@ components:
         attributes:
           type: object
           additionalProperties: true
-          description: Free-form messaging audience key/value pairs
+          description: Free-form Customer-supplied Attribute key/value pairs
     MobileChannelOptOutResponse:
       type: object
       required: [subscription_id, contact_id, channel, opted_out]
@@ -1595,7 +1595,7 @@ components:
         Broadcast uses `targeting` with exactly one of `everyone`, `segment_id`, or
         `rules`. Do not put preview-only `platforms` on targeting — platform filters
         for sends live under `content.push.platforms`. Raw provider tokens are not
-        a public audience field.
+        a public targeting field.
       properties:
         channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         to:
@@ -1917,7 +1917,7 @@ components:
     TargetingSpec:
       type: object
       description: |
-        Broadcast audience selector for message create. Exactly one of `everyone`,
+        Broadcast targeting selector for message create. Exactly one of `everyone`,
         `segment_id`, or `rules` is required. External user ID lists belong on
         `to.external_user_ids` (Single send), not here. Does not include preview-only
         fields such as `platforms`.
@@ -1984,7 +1984,7 @@ components:
                   `endpoint.model`, `endpoint.sdk_version` (string ops);
                   `endpoint.session_count` (numeric comparisons);
                   `endpoint.last_seen`, `endpoint.first_seen` (RFC3339 comparisons).
-                  Builtin `seg_sys_dormant` is the not-recently-seen audience (never
+                  Builtin `seg_sys_dormant` is the not-recently-seen Dormant Segment (never
                   called Inactive; Inactive is Endpoint-only).
               value: {}
     MediaUploadResponse:

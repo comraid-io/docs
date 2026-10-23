@@ -109,7 +109,7 @@ export function AndroidSdkPage() {
 					<strong className="font-medium text-foreground">before</strong> permission / token
 					acquisition (Android 13+). Then request permission (or call{' '}
 					<InlineCode>register</InlineCode> when already granted) and{' '}
-					<InlineCode>login</InlineCode> to bind the device Subscription to a Contact.
+					<InlineCode>login</InlineCode> to bind the Subscription to a Contact.
 				</P>
 				<CodeBlock
 					language="kotlin"
@@ -323,7 +323,7 @@ val caps = ComRaid.capabilities(applicationContext)
 								{
 									name: 'jwt',
 									type: 'String?',
-									description: 'Optional verification token (jwt field).',
+									description: 'Optional Identity verification JWT (jwt field).',
 								},
 							]}
 						/>
