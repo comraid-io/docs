@@ -69,6 +69,15 @@ export function AttributionPage() {
 					</li>
 				</Ul>
 				<P>
+					First-class <InlineCode>content.push.deep_link</InlineCode> is delivered as{' '}
+					<InlineCode>cr_deep_link</InlineCode> in the same FCM/APNs data payload (alongside
+					attribution keys). Apps read it on open to navigate; ComRaid does not auto-route.
+					Other rich fields (<InlineCode>sound</InlineCode>, <InlineCode>subtitle</InlineCode>,{' '}
+					<InlineCode>badge</InlineCode>, <InlineCode>thread_id</InlineCode>) map to provider
+					presentation (APNs / FCM Android notification) rather than additional{' '}
+					<InlineCode>cr_*</InlineCode> keys.
+				</P>
+				<P>
 					See <Link to="/sdks/react-native">React Native SDK</Link> for displaying those buttons and{' '}
 					<Link to="/acknowledgements">Acknowledgements</Link> for recording which
 					button was tapped.

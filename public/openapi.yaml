@@ -753,6 +753,10 @@ paths:
         existing active token, ComRaid deactivates and unbinds the previous endpoint
         (last-writer-wins) and issues a new subscription_id plus credential.
         subscription_credential is returned only when newly issued.
+        Accepts Contact Properties (locale, timezone, language, country) and
+        Subscription Properties (app_version, sdk_version, device.os/os_version/model).
+        Create sets first_app_version and session_count=1; refresh updates current_*
+        Properties and preserves first_app_version (does not increment session_count).
       operationId: mobileRegisterSubscription
       security:
         - mobileAppId: []
@@ -864,6 +868,7 @@ paths:
         Identity-preserving token rotation. Requires subscription_credential.
         Keeps subscription_id, contact association, verification, and delivery history.
         Rejects the request when the new token is already owned by another active subscription.
+        Also refreshes Subscription and Contact Properties when provided (does not increment session_count).
       operationId: mobileReplaceSubscriptionToken
       security:
         - mobileAppId: []
@@ -897,6 +902,60 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /mobile/subscriptions/{id}/session:
+    post:
+      tags: [Mobile]
+      summary: Record an SDK session and refresh Properties
+      description: |
+        Increments Subscription `session_count`, advances `last_seen_at` / Contact
+        `last_active_at`, and upserts first-class Properties (timezone, locale, language,
+        country, app/OS versions). Distinct from customer Attributes.
+        Requires subscription_credential once one has been issued.
+      operationId: mobileSubscriptionSession
+      security:
+        - mobileAppId: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileSessionRequest"
+            example:
+              subscription_credential: high-entropy-secret
+              app_version: "2.0.0"
+              locale: en-US
+              timezone: America/New_York
+              language: en
+              country: US
+              device:
+                os: Android
+                os_version: "14"
+                model: Pixel 8
+      responses:
+        "200":
+          description: Session recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MobileSessionResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
           $ref: "#/components/responses/Error"
         "429":
           $ref: "#/components/responses/RateLimited"
@@ -1021,6 +1080,47 @@ paths:
           $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /mobile/subscriptions/{id}/attributes:
+    put:
+      tags: [Mobile]
+      summary: Upsert Contact Attributes for a logged-in Subscription
+      description: |
+        Upserts Attributes on the Subscription's Contact. Requires App ID auth and a valid
+        subscription credential. The Contact must be logged in (have an external_user_id);
+        anonymous Subscriptions are rejected. JWT is not accepted on this call — use Login first.
+        Same attribute upsert semantics as PUT /contacts/{external_user_id}/attributes.
+      operationId: mobileSubscriptionUpsertAttributes
+      security:
+        - mobileAppId: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileAttributesUpsertRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
         "429":
@@ -1160,15 +1260,38 @@ components:
           description: Required when provider is apns (or ios without an explicit fcm provider)
         app_version:
           type: string
-          description: Stored under metadata.app_version when provided
+          description: >
+            Subscription Property current_app_version (and first_app_version on create).
+            Also stored under metadata.app_version for legacy clients.
+        sdk_version:
+          type: string
+          description: Subscription Property sdk_version
+        locale:
+          type: string
+          description: Contact Property locale (BCP 47), e.g. en-US
+        timezone:
+          type: string
+          description: Contact Property timezone (IANA), e.g. America/New_York
+        language:
+          type: string
+          description: Contact Property language (ISO 639), e.g. en
+        country:
+          type: string
+          description: Contact Property country (ISO 3166-1 alpha-2), e.g. US
         device:
           type: object
           additionalProperties: true
-          description: Stored under metadata.device when provided
+          description: >
+            Device facts. Recognized keys os, os_version, model become Subscription
+            Properties; the whole object is also stored under metadata.device.
+          properties:
+            os: { type: string }
+            os_version: { type: string }
+            model: { type: string }
         metadata:
           type: object
           additionalProperties: true
-          description: Free-form metadata merged with device and app_version
+          description: Free-form metadata merged with device and app_version (not Properties)
         subscription_credential:
           type: string
           description: >
@@ -1187,15 +1310,49 @@ components:
           type: string
           enum: [sandbox, production]
         app_version: { type: string }
+        sdk_version: { type: string }
+        locale: { type: string }
+        timezone: { type: string }
+        language: { type: string }
+        country: { type: string }
         device:
           type: object
           additionalProperties: true
+          properties:
+            os: { type: string }
+            os_version: { type: string }
+            model: { type: string }
         metadata:
           type: object
           additionalProperties: true
         subscription_credential:
           type: string
           description: Required ownership credential for this subscription
+    MobileSessionRequest:
+      type: object
+      required: [subscription_credential]
+      properties:
+        subscription_credential: { type: string }
+        app_version: { type: string }
+        sdk_version: { type: string }
+        locale: { type: string }
+        timezone: { type: string }
+        language: { type: string }
+        country: { type: string }
+        device:
+          type: object
+          additionalProperties: true
+          properties:
+            os: { type: string }
+            os_version: { type: string }
+            model: { type: string }
+    MobileSessionResponse:
+      type: object
+      required: [subscription_id, session_count, last_seen_at]
+      properties:
+        subscription_id: { type: string, format: uuid }
+        session_count: { type: integer, minimum: 1 }
+        last_seen_at: { type: string, format: date-time }
     MobileReplaceTokenResponse:
       type: object
       required: [subscription_id, anonymous, platform, provider, verified, token_version]
@@ -1270,6 +1427,15 @@ components:
       properties:
         subscription_credential: { type: string }
         channel: { type: string, enum: [push], default: push }
+    MobileAttributesUpsertRequest:
+      type: object
+      required: [subscription_credential, attributes]
+      properties:
+        subscription_credential: { type: string }
+        attributes:
+          type: object
+          additionalProperties: true
+          description: Free-form messaging audience key/value pairs
     MobileChannelOptOutResponse:
       type: object
       required: [subscription_id, contact_id, channel, opted_out]
@@ -1321,24 +1487,28 @@ components:
       properties:
         external_user_id: { type: string }
         name: { type: string }
-        locale: { type: string }
-        timezone: { type: string }
+        locale: { type: string, description: Contact Property locale }
+        timezone: { type: string, description: Contact Property timezone (IANA) }
+        language: { type: string, description: Contact Property language }
+        country: { type: string, description: Contact Property country }
         metadata: { type: object, additionalProperties: true }
         attributes:
           type: object
           additionalProperties: true
-          description: Free-form messaging audience key/value pairs; keys auto-register as project attribute definitions
+          description: Customer-supplied Attributes (not SDK Properties); keys auto-register as project attribute definitions
     ContactUpsert:
       type: object
       properties:
         name: { type: string }
-        locale: { type: string }
-        timezone: { type: string }
+        locale: { type: string, description: Contact Property locale }
+        timezone: { type: string, description: Contact Property timezone (IANA) }
+        language: { type: string, description: Contact Property language }
+        country: { type: string, description: Contact Property country }
         metadata: { type: object, additionalProperties: true }
         attributes:
           type: object
           additionalProperties: true
-          description: Free-form messaging audience key/value pairs; omitted keys are left unchanged
+          description: Customer-supplied Attributes (not SDK Properties); omitted keys are left unchanged
     ContactResponse:
       type: object
       properties:
@@ -1421,10 +1591,11 @@ components:
       type: object
       required: [channel, content]
       description: >
-        Single send uses `to.external_user_ids`. Broadcast uses `targeting` with
-        exactly one of `everyone`, `segment_id`, or `rules`. Do not put preview-only
-        `platforms` on targeting — platform filters for sends live under
-        `content.push.platforms`.
+        Single send uses `to.external_user_ids` or `to.endpoint_ids` (exactly one).
+        Broadcast uses `targeting` with exactly one of `everyone`, `segment_id`, or
+        `rules`. Do not put preview-only `platforms` on targeting — platform filters
+        for sends live under `content.push.platforms`. Raw provider tokens are not
+        a public audience field.
       properties:
         channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         to:
@@ -1434,14 +1605,48 @@ components:
               type: array
               items: { type: string }
               description: Single send recipients (External user IDs). Same Content for each.
+            endpoint_ids:
+              type: array
+              items: { type: string, format: uuid }
+              description: >
+                Single send recipients as ComRaid Endpoint ids (anonymous or known Endpoints).
+                Mutually exclusive with external_user_ids. Unknown or foreign ids are rejected.
         targeting:
           $ref: "#/components/schemas/TargetingSpec"
         category: { type: string }
         type: { type: string }
         name: { type: string }
         priority: { type: string, enum: [high, normal] }
+        ttl:
+          type: integer
+          minimum: 0
+          maximum: 2419200
+          description: >
+            Time-to-live in seconds from send time (or from `send_at` when scheduled).
+            Default 86400 (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`.
+            Expired Messages are skipped by the worker.
+        collapse_key:
+          type: string
+          maxLength: 64
+          description: >
+            Collapse key so later sends with the same key replace earlier ones on device.
+            Mapped to FCM `collapse_key` and APNs `apns-collapse-id`.
         data: { type: object, additionalProperties: true }
-        send_at: { type: string, format: date-time, nullable: true }
+        send_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: >
+            Absolute UTC send time. Mutually exclusive with `send_at_local`.
+        send_at_local:
+          type: string
+          nullable: true
+          description: >
+            Local wall-clock datetime without timezone (e.g. `2026-10-22T09:00:00`).
+            Delivered when that clock time occurs in each recipient Contact's
+            `timezone` Property. Contacts without a timezone (or with an invalid
+            IANA name) fall back to UTC. Mutually exclusive with `send_at`.
+          example: "2026-10-22T09:00:00"
         content:
           type: object
           required: [push]
@@ -1458,6 +1663,35 @@ components:
                   description: >
                     Public HTTPS URL for rich push images. Upload via POST /media
                     or supply an existing CDN URL.
+                deep_link:
+                  type: string
+                  nullable: true
+                  description: >
+                    First-class deep link / launch URL delivered as `cr_deep_link` in
+                    the push data payload for both Android and iOS.
+                sound:
+                  type: string
+                  nullable: true
+                  description: >
+                    Custom notification sound resource name packaged in the app.
+                    When omitted, APNs uses `default`.
+                subtitle:
+                  type: string
+                  nullable: true
+                  description: iOS alert subtitle (ignored on Android system notifications).
+                badge:
+                  type: integer
+                  nullable: true
+                  minimum: 0
+                  description: >
+                    iOS app icon badge. On Android hybrid notifications, mapped to
+                    notification count when the launcher supports it.
+                thread_id:
+                  type: string
+                  nullable: true
+                  description: >
+                    iOS `thread-id` for notification grouping. On Android, mapped to
+                    the notification tag.
                 platforms:
                   type: array
                   items: { type: string, enum: [android, ios] }
@@ -1502,6 +1736,14 @@ components:
               type: { type: string }
               name: { type: string }
               priority: { type: string, enum: [high, normal] }
+              ttl:
+                type: integer
+                minimum: 0
+                maximum: 2419200
+                description: Per-recipient TTL in seconds (default 86400).
+              collapse_key:
+                type: string
+                maxLength: 64
               data: { type: object, additionalProperties: true }
               content:
                 type: object
@@ -1514,6 +1756,11 @@ components:
                       title: { type: string }
                       body: { type: string }
                       image_url: { type: string, nullable: true }
+                      deep_link: { type: string, nullable: true }
+                      sound: { type: string, nullable: true }
+                      subtitle: { type: string, nullable: true }
+                      badge: { type: integer, nullable: true, minimum: 0 }
+                      thread_id: { type: string, nullable: true }
                       platforms:
                         type: array
                         items: { type: string, enum: [android, ios] }
@@ -1580,17 +1827,42 @@ components:
       enum: [queued, processing, sent, delivered, opened, failed, skipped]
     MessageStatusSummary:
       type: object
+      description: >
+        Per-Message Delivery rollups. `sent` is Provider-accepted handoff only and
+        must not be treated as device receipt. `delivered` requires a device
+        acknowledgement (or equivalent). `opened` is open/action ACK.
+        `ctr` is opened ÷ delivered (0 when delivered is 0). `failure_reasons`
+        counts failed Deliveries by `error_code` (unknown when missing).
+        Time-series charts and per-attempt history are out of V1 for this summary.
       properties:
         status: { type: string }
         humanized_status: { type: string }
         queued: { type: integer }
         processing: { type: integer }
-        sent: { type: integer, description: Deliveries currently in status sent (Provider accepted) }
-        delivered: { type: integer }
-        opened: { type: integer }
+        sent:
+          type: integer
+          description: >
+            Deliveries currently in status sent (Provider accepted). Not device
+            receipt — do not infer delivered from sent.
+        delivered:
+          type: integer
+          description: Deliveries with device receipt (status delivered or opened, or delivered_at set)
+        opened:
+          type: integer
+          description: Deliveries with open/action acknowledgement
         failed: { type: integer }
         skipped: { type: integer }
         remaining: { type: integer }
+        ctr:
+          type: number
+          format: double
+          description: >
+            Click-through / open rate as opened ÷ delivered. Zero when delivered
+            is zero. Never uses sent in the denominator.
+        failure_reasons:
+          type: object
+          additionalProperties: { type: integer }
+          description: Counts of failed Deliveries keyed by error_code (unknown when blank)
         action_clicks: { type: object, additionalProperties: { type: integer } }
     DeliveryInspection:
       type: object
@@ -1633,11 +1905,13 @@ components:
       description: >
         Built-in system segment identifiers. Prefixed with `seg_sys_`. Cannot be
         updated or archived via segment CRUD; valid as `targeting.segment_id`.
+        `seg_sys_dormant` is Active Endpoints not seen recently (never called
+        Inactive; Inactive is Endpoint-only).
       enum:
         - seg_sys_subscribed
         - seg_sys_active
         - seg_sys_engaged
-        - seg_sys_inactive
+        - seg_sys_dormant
         - seg_sys_android
         - seg_sys_ios
     TargetingSpec:
@@ -1694,7 +1968,24 @@ components:
             properties:
               field: { type: string }
               key: { type: string }
-              op: { type: string }
+              op:
+                type: string
+                description: |
+                  Condition operator. For `contact_attribute`: `eq`, `neq`, `in`,
+                  `exists`, `not_exists`, and typed comparisons `gt`, `gte`, `lt`,
+                  `lte` (numbers use `number_value`; RFC3339 datetimes use
+                  `datetime_value`; other strings use `string_value`).
+                  Contact Properties: `contact.locale`, `contact.timezone`,
+                  `contact.language`, `contact.country` (string ops); `contact.last_active`,
+                  `contact.first_seen` (RFC3339 comparisons, plus `within` / `not_within`
+                  with a positive integer day count for relative windows).
+                  Subscription Properties on endpoints: `endpoint.current_app_version`,
+                  `endpoint.first_app_version`, `endpoint.os`, `endpoint.os_version`,
+                  `endpoint.model`, `endpoint.sdk_version` (string ops);
+                  `endpoint.session_count` (numeric comparisons);
+                  `endpoint.last_seen`, `endpoint.first_seen` (RFC3339 comparisons).
+                  Builtin `seg_sys_dormant` is the not-recently-seen audience (never
+                  called Inactive; Inactive is Endpoint-only).
               value: {}
     MediaUploadResponse:
       type: object
