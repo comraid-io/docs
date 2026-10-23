@@ -114,12 +114,29 @@ Notifications.setNotificationHandler({
 });
 
 Notifications.addNotificationResponseReceivedListener((response) => {
-  // navigate / deep-link
+  // Read cr_deep_link from notification data and navigate in-app
+  const data = response.notification.request.content.data;
+  const deepLink = typeof data?.cr_deep_link === 'string' ? data.cr_deep_link : undefined;
 });
 
 await ComRaid.login(user.id, jwt); // jwt required when Identity verification is on
 await ComRaid.logout();`}
 				/>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Rich fields / deep links</H2>
+				<P>
+					Send rich push Content (<InlineCode>deep_link</InlineCode>,{' '}
+					<InlineCode>sound</InlineCode>, <InlineCode>subtitle</InlineCode>,{' '}
+					<InlineCode>badge</InlineCode>, <InlineCode>thread_id</InlineCode>) via the public
+					API, <InlineCode>@comraid/node</InlineCode>, or the dashboard composer. On open, read{' '}
+					<InlineCode>cr_deep_link</InlineCode> from the native notification payload (FCM data /
+					APNs <InlineCode>userInfo</InlineCode>, or Expo notification{' '}
+					<InlineCode>data</InlineCode>) and route in your app. This package does not add
+					Message-send APIs or automatic URL opening — see platform SDK docs for receive-side
+					details.
+				</P>
 			</section>
 
 			<section className="space-y-3">
