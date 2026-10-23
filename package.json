@@ -16,6 +16,7 @@
     "check:all": "pnpm run check:openapi && pnpm run validate:openapi && pnpm run check:routes && pnpm run check:contracts && pnpm run check:copy"
   },
   "dependencies": {
+    "@scalar/api-reference-react": "^0.9.82",
     "@tailwindcss/vite": "^4.3.3",
     "clsx": "^2.1.1",
     "lucide-react": "^0.525.0",

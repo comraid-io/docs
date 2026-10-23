@@ -183,6 +183,30 @@ for (const file of scanned) {
 	}
 }
 
+// API Reference embeds Scalar over same-origin OpenAPI (CSP-safe fonts).
+{
+	const apiRef = pages.find((p) => /ApiReferencePage\.tsx$/.test(p.path));
+	if (!apiRef) {
+		fail('ApiReferencePage.tsx missing');
+	} else {
+		if (!/@scalar\/api-reference-react/.test(apiRef.text)) {
+			fail('ApiReferencePage must embed @scalar/api-reference-react');
+		}
+		if (!/url:\s*['"]\/openapi\.yaml['"]|url:\s*OPENAPI_SPEC_PATH/.test(apiRef.text)) {
+			fail('ApiReferencePage must load same-origin /openapi.yaml');
+		}
+		if (!/withDefaultFonts:\s*false/.test(apiRef.text)) {
+			fail('ApiReferencePage must set withDefaultFonts: false');
+		}
+		if (!/\/openapi\.yaml/.test(apiRef.text)) {
+			fail('ApiReferencePage must keep a /openapi.yaml link');
+		}
+		if (!/Guides/i.test(apiRef.text) || !/Reference/i.test(apiRef.text)) {
+			fail('ApiReferencePage intro must explain Reference vs Guides');
+		}
+	}
+}
+
 // Android SDK page: Depth B method reference (ticket 11) — not a stub.
 {
 	const androidPage = pages.find((p) => /AndroidSdkPage\.tsx$/.test(p.path));
@@ -262,63 +286,137 @@ for (const file of scanned) {
 
 // React Native SDK page: Install / Getting started / Method reference at Depth B
 // vs current @comraid/react-native (ConfigureOptions; no phantom registerPushToken /expo).
-const rnPage = pages.find((p) => /ReactNativePage\.tsx$/.test(p.path));
-if (!rnPage) {
-	fail('ReactNativePage.tsx missing');
-} else {
-	for (const h2 of ['Install', 'Getting started', 'Method reference']) {
-		if (!rnPage.text.includes(`<H2>${h2}</H2>`)) {
-			fail(`ReactNativePage must include H2 "${h2}"`);
+{
+	const rnPage = pages.find((p) => /ReactNativePage\.tsx$/.test(p.path));
+	if (!rnPage) {
+		fail('ReactNativePage.tsx missing');
+	} else {
+		for (const h2 of ['Install', 'Getting started', 'Method reference']) {
+			if (!rnPage.text.includes(`<H2>${h2}</H2>`)) {
+				fail(`ReactNativePage must include H2 "${h2}"`);
+			}
+		}
+		const phantoms = [
+			{re: /registerPushToken/, label: 'registerPushToken'},
+			{re: /@comraid\/react-native\/expo/, label: '@comraid/react-native/expo'},
+			{re: /ComRaidClient/, label: 'ComRaidClient'},
+			{re: /Notifications\.scheduleNotificationAsync/, label: 'Expo Notifications.scheduleNotificationAsync'},
+			{re: /initialize\(['"]cr_app_/, label: "string-form initialize('cr_app_…')"},
+			{re: /storage:\s*AsyncStorage/, label: 'storage: AsyncStorage initialize option'},
+		];
+		for (const {re, label} of phantoms) {
+			if (re.test(rnPage.text)) {
+				fail(`ReactNativePage still documents stale surface: ${label}`);
+			}
+		}
+		const required = [
+			'getCapabilities',
+			'requestNotificationPermission',
+			'optIn',
+			'optOut',
+			'setDeviceProperties',
+			'setAttributes',
+			'acknowledgeDelivered',
+			'acknowledgeOpened',
+			'flushAcks',
+			'ComRaid.schedule',
+			'startTimer',
+			'pendingSchedules',
+			'ConfigureOptions',
+			'apnsEnvironment',
+			'plugins',
+			'"@comraid/react-native"',
+		];
+		for (const needle of required) {
+			if (!rnPage.text.includes(needle)) {
+				fail(`ReactNativePage missing Depth-B surface: ${needle}`);
+			}
+		}
+		if (!rnPage.text.includes('<H2>Errors</H2>') && !rnPage.text.includes('<H3>Errors</H3>')) {
+			fail('ReactNativePage must include an Errors subsection');
 		}
 	}
-	const phantoms = [
-		{re: /registerPushToken/, label: 'registerPushToken'},
-		{re: /@comraid\/react-native\/expo/, label: '@comraid/react-native/expo'},
-		{re: /ComRaidClient/, label: 'ComRaidClient'},
-		{re: /Notifications\.scheduleNotificationAsync/, label: 'Expo Notifications.scheduleNotificationAsync'},
-		{re: /initialize\(['"]cr_app_/, label: "string-form initialize('cr_app_…')"},
-		{re: /storage:\s*AsyncStorage/, label: 'storage: AsyncStorage initialize option'},
-	];
-	for (const {re, label} of phantoms) {
-		if (re.test(rnPage.text)) {
-			fail(`ReactNativePage still documents stale surface: ${label}`);
+
+	const ackPage = pages.find((p) => /AcknowledgementsPage\.tsx$/.test(p.path));
+	if (ackPage) {
+		if (
+			/@comraid\/react-native\/expo/.test(ackPage.text) ||
+			/initialize\(['"]cr_app_/.test(ackPage.text) ||
+			/storage:\s*AsyncStorage/.test(ackPage.text)
+		) {
+			fail('AcknowledgementsPage RN sample still uses stale initialize / expo entry');
 		}
-	}
-	const required = [
-		'getCapabilities',
-		'requestNotificationPermission',
-		'optIn',
-		'optOut',
-		'setDeviceProperties',
-		'setAttributes',
-		'acknowledgeDelivered',
-		'acknowledgeOpened',
-		'flushAcks',
-		'ComRaid.schedule',
-		'startTimer',
-		'pendingSchedules',
-		'ConfigureOptions',
-		'apnsEnvironment',
-		'plugins',
-		'"@comraid/react-native"',
-	];
-	for (const needle of required) {
-		if (!rnPage.text.includes(needle)) {
-			fail(`ReactNativePage missing Depth-B surface: ${needle}`);
+		if (/ComRaidClient\.initialize/.test(ackPage.text)) {
+			fail('AcknowledgementsPage still references ComRaidClient.initialize');
 		}
-	}
-	if (!rnPage.text.includes('<H2>Errors</H2>') && !rnPage.text.includes('<H3>Errors</H3>')) {
-		fail('ReactNativePage must include an Errors subsection');
 	}
 }
 
-const ackPage = pages.find((p) => /AcknowledgementsPage\.tsx$/.test(p.path));
-if (ackPage) {
-	if (/@comraid\/react-native\/expo/.test(ackPage.text) || /initialize\(['"]cr_app_/.test(ackPage.text) || /storage:\s*AsyncStorage/.test(ackPage.text)) {
-		fail('AcknowledgementsPage RN sample still uses stale initialize / expo entry');
-	}
-	if (/ComRaidClient\.initialize/.test(ackPage.text)) {
-		fail('AcknowledgementsPage still references ComRaidClient.initialize');
+// iOS SDK page — Depth B surface from gap matrix §4 (ticket 12).
+{
+	const iosPage = pages.find((p) => /IosSdkPage\.tsx$/.test(p.path));
+	if (!iosPage) {
+		fail('IosSdkPage.tsx must exist');
+	} else {
+		const t = iosPage.text;
+		if (/coming soon/i.test(t)) {
+			fail('IosSdkPage.tsx must not remain a stub (remove "coming soon")');
+		}
+		for (const h2 of ['Install', 'Getting started', 'Method reference']) {
+			if (!new RegExp(`<H2>${h2}</H2>`).test(t)) {
+				fail(`IosSdkPage.tsx must include H2 "${h2}"`);
+			}
+		}
+		for (const method of [
+			'configure',
+			'setAPNsDeviceToken',
+			'requestPermission',
+			'register',
+			'onPushTokenRefresh',
+			'login',
+			'logout',
+			'optOut',
+			'optIn',
+			'setDeviceProperties',
+			'setAttributes',
+			'handleRemoteNotification',
+			'handleNotificationResponse',
+			'acknowledgeDelivered',
+			'acknowledgeOpened',
+			'flushAcks',
+			'capabilities',
+			'schedule',
+			'pendingSchedules',
+			'cancel',
+			'startTimer',
+			'pauseTimer',
+			'resumeTimer',
+			'cancelTimer',
+			'timers',
+			'RemoteNotificationDisplay',
+		]) {
+			if (!t.includes(method)) {
+				fail(`IosSdkPage.tsx must document ${method}`);
+			}
+		}
+		if (!/<H2>Errors<\/H2>/.test(t) && !/>Errors</.test(t)) {
+			fail('IosSdkPage.tsx must include an Errors subsection');
+		}
+		if (!/ComRaidError/.test(t)) {
+			fail('IosSdkPage.tsx must document ComRaidError');
+		}
+		if (!/Objective-C|ObjC|ComRaidObjCBridge/.test(t)) {
+			fail('IosSdkPage.tsx must note the Objective-C bridge subset');
+		}
+		if (!/mobileSubscriptionSession|\/session/.test(t) || !/HTTP-only|not wrapped|no.*SDK wrapper/i.test(t)) {
+			fail('IosSdkPage.tsx must document mobileSubscriptionSession as HTTP-only');
+		}
+		if (!/external_user_id/.test(t)) {
+			fail('IosSdkPage.tsx must use external_user_id');
+		}
+		if (!/github\.com\/comraid-io\/comraid-ios|comraid-ios\/README/.test(t)) {
+			fail('IosSdkPage.tsx must cross-link the iOS README');
+		}
 	}
 }
 
