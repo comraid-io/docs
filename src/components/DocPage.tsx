@@ -66,6 +66,18 @@ export function H2({children}: {children: ReactNode}) {
 	return <h2 className="scroll-mt-24 text-xl font-semibold tracking-tight">{children}</h2>;
 }
 
+export function H3({children}: {children: ReactNode}) {
+	return <h3 className="scroll-mt-24 text-lg font-semibold tracking-tight">{children}</h3>;
+}
+
+export function H4({children}: {children: ReactNode}) {
+	return (
+		<h4 className="scroll-mt-24 font-mono text-base font-semibold tracking-tight text-foreground">
+			{children}
+		</h4>
+	);
+}
+
 export function P({children}: {children: ReactNode}) {
 	return <p className="text-muted-foreground">{children}</p>;
 }
