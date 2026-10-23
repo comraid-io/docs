@@ -118,8 +118,146 @@ if (existsSync(examplePath)) {
 }
 
 // Ack endpoints remain attribution-token auth (no API key claim for delivered/opened).
-if (/Authorization: Bearer.*\/deliveries\/\{id\}\/(delivered|opened|received)/s.test(allPageText)) {
-	fail('ack docs must not imply Bearer API keys on delivery acknowledgement routes');
+// Check per file — scanning concatenated pages false-positives when one page shows
+// Bearer auth and another lists delivery paths (e.g. Node Not wrapped).
+for (const file of scanned) {
+	if (/Authorization: Bearer.*\/deliveries\/\{id\}\/(delivered|opened|received)/s.test(file.text)) {
+		fail(`${file.path} must not imply Bearer API keys on delivery acknowledgement routes`);
+	}
+}
+
+// Node SDK page: Depth-B method reference (Install / Getting started / Method reference + Errors + Not wrapped).
+{
+	const nodePage = pages.find((p) => /NodeSdkPage\.tsx$/.test(p.path));
+	if (!nodePage) {
+		fail('NodeSdkPage.tsx missing');
+	} else {
+		const text = nodePage.text;
+		for (const h2 of ['Install', 'Getting started', 'Method reference']) {
+			if (!new RegExp(`<H2>${h2}</H2>`).test(text)) {
+				fail(`NodeSdkPage must include H2 "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'Not wrapped',
+			'Errors',
+			'comraid.request',
+			'push.send',
+			'push.broadcast',
+			'push.multiSend',
+			'messages.get',
+			'messages.cancel',
+			'contacts.create',
+			'contacts.upsert',
+			'attributes.upsert',
+			'segments.list',
+			'segments.create',
+			'segments.get',
+			'segments.update',
+			'segments.archive',
+			'segments.restore',
+			'createIdempotencyKey',
+			'FetchTransport',
+			'ComRaidError',
+			'ComRaidTimeoutError',
+			'to="/api-reference"',
+			'partial_complete',
+			'github.com/comraid-io/comraid-node',
+			'coming soon',
+		]) {
+			if (needle === 'coming soon') {
+				if (/coming soon/i.test(text)) {
+					fail('NodeSdkPage must not remain a stub (still says "coming soon")');
+				}
+				continue;
+			}
+			if (!text.includes(needle)) {
+				fail(`NodeSdkPage must document ${needle}`);
+			}
+		}
+		// Stub was ~35 lines; Depth-B method ref is hundreds of lines.
+		const lines = text.split('\n').length;
+		if (lines < 200) {
+			fail(`NodeSdkPage too short for Depth-B method reference (${lines} lines; need >= 200)`);
+		}
+	}
+}
+
+// Android SDK page: Depth B method reference (ticket 11) — not a stub.
+{
+	const androidPage = pages.find((p) => /AndroidSdkPage\.tsx$/.test(p.path));
+	if (!androidPage) {
+		fail('AndroidSdkPage.tsx missing');
+	} else {
+		const t = androidPage.text;
+		if (/coming soon/i.test(t)) {
+			fail('AndroidSdkPage.tsx still stub (coming soon)');
+		}
+		for (const h2 of ['Install', 'Getting started', 'Method reference', 'Errors']) {
+			if (!t.includes(`<H2>${h2}</H2>`)) {
+				fail(`AndroidSdkPage.tsx must include H2 ${h2}`);
+			}
+		}
+		if (!/com\.comraid:comraid/.test(t)) {
+			fail('AndroidSdkPage.tsx must document Maven coordinate com.comraid:comraid');
+		}
+		if (!/mobileSubscriptionSession|HTTP-only|no SDK method/i.test(t)) {
+			fail('AndroidSdkPage.tsx must note mobileSubscriptionSession as HTTP-only / not wrapped');
+		}
+		const requiredMethods = [
+			'configure',
+			'capabilities',
+			'requestPermission',
+			'onRequestPermissionsResult',
+			'register',
+			'onPushTokenRefresh',
+			'login',
+			'logout',
+			'optOut',
+			'optIn',
+			'setDeviceProperties',
+			'setAttributes',
+			'acknowledgeDelivered',
+			'acknowledgeOpened',
+			'flushAcks',
+			'schedule',
+			'startTimer',
+			'cancel',
+			'pendingSchedules',
+		];
+		for (const method of requiredMethods) {
+			if (!t.includes(method)) {
+				fail(`AndroidSdkPage.tsx must document ${method}`);
+			}
+		}
+		for (const err of [
+			'NotConfigured',
+			'NotReady',
+			'InvalidSchedule',
+			'ExactAlarmUnavailable',
+			'ApiError',
+		]) {
+			if (!t.includes(err)) {
+				fail(`AndroidSdkPage.tsx Errors must cover ComRaidException.${err}`);
+			}
+		}
+		if (!/github\.com\/comraid-io\/comraid-android|docs\.comraid\.io\/sdks\/android/.test(t) &&
+			!/comraid-android/.test(t)) {
+			fail('AndroidSdkPage.tsx must cross-link the Android SDK README / package');
+		}
+		if (!t.includes('to="/acknowledgements"') && !t.includes("to='/acknowledgements'")) {
+			fail('AndroidSdkPage.tsx must link Acknowledgements guide');
+		}
+		if (!t.includes('to="/api-reference"') && !t.includes("to='/api-reference'")) {
+			fail('AndroidSdkPage.tsx must link API Reference for HTTP-only session');
+		}
+		if (!/external_user_id/.test(t)) {
+			fail('AndroidSdkPage.tsx must use external_user_id');
+		}
+		if (/\bexternal_id\b/.test(t)) {
+			fail('AndroidSdkPage.tsx must not use legacy external_id');
+		}
+	}
 }
 
 // React Native SDK page: Install / Getting started / Method reference at Depth B

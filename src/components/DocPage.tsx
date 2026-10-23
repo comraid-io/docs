@@ -74,6 +74,14 @@ export function H3({children}: {children: ReactNode}) {
 	);
 }
 
+export function H4({children}: {children: ReactNode}) {
+	return (
+		<h4 className="scroll-mt-24 font-mono text-base font-semibold tracking-tight text-foreground">
+			{children}
+		</h4>
+	);
+}
+
 export function P({children}: {children: ReactNode}) {
 	return <p className="text-muted-foreground">{children}</p>;
 }
