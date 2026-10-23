@@ -122,5 +122,67 @@ if (/Authorization: Bearer.*\/deliveries\/\{id\}\/(delivered|opened|received)/s.
 	fail('ack docs must not imply Bearer API keys on delivery acknowledgement routes');
 }
 
+// React Native SDK page: Install / Getting started / Method reference at Depth B
+// vs current @comraid/react-native (ConfigureOptions; no phantom registerPushToken /expo).
+const rnPage = pages.find((p) => /ReactNativePage\.tsx$/.test(p.path));
+if (!rnPage) {
+	fail('ReactNativePage.tsx missing');
+} else {
+	for (const h2 of ['Install', 'Getting started', 'Method reference']) {
+		if (!rnPage.text.includes(`<H2>${h2}</H2>`)) {
+			fail(`ReactNativePage must include H2 "${h2}"`);
+		}
+	}
+	const phantoms = [
+		{re: /registerPushToken/, label: 'registerPushToken'},
+		{re: /@comraid\/react-native\/expo/, label: '@comraid/react-native/expo'},
+		{re: /ComRaidClient/, label: 'ComRaidClient'},
+		{re: /Notifications\.scheduleNotificationAsync/, label: 'Expo Notifications.scheduleNotificationAsync'},
+		{re: /initialize\(['"]cr_app_/, label: "string-form initialize('cr_app_…')"},
+		{re: /storage:\s*AsyncStorage/, label: 'storage: AsyncStorage initialize option'},
+	];
+	for (const {re, label} of phantoms) {
+		if (re.test(rnPage.text)) {
+			fail(`ReactNativePage still documents stale surface: ${label}`);
+		}
+	}
+	const required = [
+		'getCapabilities',
+		'requestNotificationPermission',
+		'optIn',
+		'optOut',
+		'setDeviceProperties',
+		'setAttributes',
+		'acknowledgeDelivered',
+		'acknowledgeOpened',
+		'flushAcks',
+		'ComRaid.schedule',
+		'startTimer',
+		'pendingSchedules',
+		'ConfigureOptions',
+		'apnsEnvironment',
+		'plugins',
+		'"@comraid/react-native"',
+	];
+	for (const needle of required) {
+		if (!rnPage.text.includes(needle)) {
+			fail(`ReactNativePage missing Depth-B surface: ${needle}`);
+		}
+	}
+	if (!rnPage.text.includes('<H2>Errors</H2>') && !rnPage.text.includes('<H3>Errors</H3>')) {
+		fail('ReactNativePage must include an Errors subsection');
+	}
+}
+
+const ackPage = pages.find((p) => /AcknowledgementsPage\.tsx$/.test(p.path));
+if (ackPage) {
+	if (/@comraid\/react-native\/expo/.test(ackPage.text) || /initialize\(['"]cr_app_/.test(ackPage.text) || /storage:\s*AsyncStorage/.test(ackPage.text)) {
+		fail('AcknowledgementsPage RN sample still uses stale initialize / expo entry');
+	}
+	if (/ComRaidClient\.initialize/.test(ackPage.text)) {
+		fail('AcknowledgementsPage still references ComRaidClient.initialize');
+	}
+}
+
 if (failed) process.exit(1);
 console.log('Copy consistency: OK.');

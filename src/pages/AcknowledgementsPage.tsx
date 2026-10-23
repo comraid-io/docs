@@ -29,35 +29,32 @@ export function AcknowledgementsPage() {
 			<section className="space-y-3">
 				<H2>React Native</H2>
 				<P>
-					With <InlineCode>@comraid/react-native/expo</InlineCode>, call{' '}
-					<InlineCode>configureComRaidBackgroundAcks</InlineCode> +{' '}
-					<InlineCode>registerComRaidBackgroundTask</InlineCode> early in the
-					app entry, then <InlineCode>ComRaid.initialize</InlineCode>. Delivered
-					and opened ACKs use a durable queue (persist then flush) so cold starts
-					and transient network failures do not silently drop events. Keep using{' '}
-					<InlineCode>expo-notifications</InlineCode> for presentation and your
-					own tap handlers. See{' '}
-					<Link to="/sdks/react-native">React Native SDK</Link>.
+					With <InlineCode>@comraid/react-native</InlineCode>, call{' '}
+					<InlineCode>ComRaid.initialize</InlineCode> with{' '}
+					<InlineCode>ConfigureOptions</InlineCode>, then use{' '}
+					<InlineCode>acknowledgeDelivered</InlineCode> /{' '}
+					<InlineCode>acknowledgeOpened</InlineCode> (and{' '}
+					<InlineCode>flushAcks</InlineCode> if needed). Remote display and durable ACK enqueue
+					usually run inside the native FCM / APNs path; JS can also forward explicit ACKs.
+					See <Link to="/sdks/react-native">React Native SDK</Link>.
 				</P>
 				<CodeBlock
 					language="ts"
-					code={`import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  ComRaid,
-  configureComRaidBackgroundAcks,
-  registerComRaidBackgroundTask,
-} from '@comraid/react-native/expo';
+					code={`import { ComRaid } from '@comraid/react-native';
 
-configureComRaidBackgroundAcks({ storage: AsyncStorage });
-await registerComRaidBackgroundTask();
-await ComRaid.initialize('cr_app_...', { storage: AsyncStorage });
-// ACKs are automatic — Expo wiring posts to /deliveries/{id}/delivered and /opened`}
+await ComRaid.initialize({
+  appId: 'cr_app_...',
+  ios: { apnsEnvironment: 'sandbox' },
+});
+
+// After you extract cr_delivery_id / cr_attribution_token from the payload:
+await ComRaid.acknowledgeDelivered(deliveryId, attributionToken);
+await ComRaid.acknowledgeOpened(deliveryId, attributionToken, 'accept');
+await ComRaid.flushAcks();`}
 				/>
 				<Callout>
-					Durable retries help only after the OS invokes app code. They do not
-					promise killed-app receipt counts when the OS never wakes the app.
-					Queue defaults: max 100 events, 7-day retention, 20 flushes per run,
-					10s request timeout.
+					Native enqueue/flush helps only after the OS invokes app code. It does not promise
+					killed-app receipt counts when the OS never wakes the app.
 				</Callout>
 			</section>
 
@@ -140,8 +137,9 @@ Content-Type: application/json
 						key in the mobile binary.
 					</li>
 					<li>
-						Pass storage into <InlineCode>ComRaidClient.initialize</InlineCode> so the
-						token can be remembered across cold start when the open event omits fields.
+						On React Native, prefer <InlineCode>ComRaid.acknowledgeDelivered</InlineCode> /{' '}
+						<InlineCode>acknowledgeOpened</InlineCode> so the native durable queue can flush
+						retries across restarts.
 					</li>
 				</Ul>
 				<Callout>
