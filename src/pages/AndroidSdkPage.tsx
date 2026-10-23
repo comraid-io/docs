@@ -198,6 +198,19 @@ ComRaid.requestPermission(activity) { granted ->
 							.
 						</P>
 					</div>
+
+					<CodeBlock
+						language="kotlin"
+						code={`ComRaid.configure(
+  applicationContext,
+  ComRaidConfiguration(
+    appId = "cr_app_your_id",
+    smallIconResourceId = R.drawable.ic_notification,
+  ),
+)
+val caps = ComRaid.capabilities(applicationContext)
+// caps.notificationsEnabled, caps.exactAlarmsAvailable`}
+					/>
 				</div>
 
 				<div className="space-y-4">
