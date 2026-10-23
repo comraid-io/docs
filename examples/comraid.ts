@@ -4,37 +4,33 @@
  * Prefer the maintained SDK — do not copy-paste a standalone HTTP client:
  *
  *   npm install @comraid/react-native
- *   npx expo install expo-notifications expo-task-manager
- *   npm install @react-native-async-storage/async-storage
  *
- * Expo happy path (token register, category/channel sync, silent ACKs):
+ * Happy path (`ConfigureOptions` object — not a string app id):
  *
  * ```ts
- * import AsyncStorage from '@react-native-async-storage/async-storage';
- * import {
- *   ComRaid,
- *   configureComRaidBackgroundAcks,
- *   registerComRaidBackgroundTask,
- * } from '@comraid/react-native/expo';
+ * import { ComRaid } from '@comraid/react-native';
  *
- * configureComRaidBackgroundAcks({ storage: AsyncStorage });
- * await registerComRaidBackgroundTask();
- * await ComRaid.initialize('cr_app_...', {
- *   storage: AsyncStorage,
- *   // Optional iOS: apnsEnvironment: 'sandbox' | 'production'
+ * await ComRaid.initialize({
+ *   appId: 'cr_app_...',
+ *   android: { smallIconResourceName: 'ic_notification' },
+ *   ios: { apnsEnvironment: 'sandbox' },
  * });
- * await ComRaid.login(user.id, jwt); // jwt required when Identity verification is on
+ *
+ * await ComRaid.requestNotificationPermission();
+ * await ComRaid.register();
+ * await ComRaid.login(user.id, jwt); // jwt when Identity verification is on
+ *
+ * await ComRaid.acknowledgeDelivered(deliveryId, attributionToken);
+ * await ComRaid.acknowledgeOpened(deliveryId, attributionToken, 'accept');
  * ```
  *
- * Payload helpers (also re-exported from `@comraid/react-native`):
+ * Local schedule (prefer ComRaid over Expo Notifications.scheduleNotificationAsync):
  *
  * ```ts
- * import {
- *   extractDeliveryAttribution,
- *   extractPushActions,
- *   extractPushDisplay,
- *   COMRAID_IOS_ACTIONS_CATEGORY,
- * } from '@comraid/react-native';
+ * await ComRaid.schedule({
+ *   notification: { id: 'reminder-1', title: 'Reminder', body: 'Check in.' },
+ *   triggerAt: Date.now() + 60_000,
+ * });
  * ```
  *
  * Backend product APIs (contacts, messages, campaigns, media upload) use secret
@@ -42,36 +38,6 @@
  *
  * Delivery acknowledgements use only `cr_attribution_token` from the push payload
  * (or the SDK ACK queue). Docs: /sdks/react-native
- *
- * Token ownership: store `subscription_credential` from the first register response.
- * Rotate the push token with POST /mobile/subscriptions/{id}/token (SDK handles this
- * when the device token changes). Presenting the same FCM/APNs token without ownership
- * deactivates the previous endpoint (last-writer-wins).
  */
 
-export {
-	ComRaidClient,
-	extractDeliveryAttribution,
-	extractPushActions,
-	extractPushDisplay,
-	normalizeNotificationData,
-	ATTRIBUTION_STORAGE_PREFIX,
-	COMRAID_IOS_ACTIONS_CATEGORY,
-	DEFAULT_API_BASE_URL,
-	SUBSCRIPTION_STORAGE_KEY,
-	type AndroidCategory,
-	type AsyncStorageLike,
-	type ComRaidClientOptions,
-	type DeliveryAttribution,
-	type LoginOptions,
-	type PushAction,
-	type RegisterPushTokenInput,
-} from '@comraid/react-native';
-
-export {
-	ComRaid,
-	configureComRaidBackgroundAcks,
-	registerComRaidBackgroundTask,
-	ensureAndroidChannels,
-	attachSilentAckInterceptors,
-} from '@comraid/react-native/expo';
+export {};

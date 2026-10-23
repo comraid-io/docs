@@ -1,377 +1,545 @@
 import {Link} from 'react-router-dom';
 import {CodeBlock} from '@/components/CodeBlock';
-import {Callout, DocPage, H2, InlineCode, P, Ul} from '@/components/DocPage';
-import {API_BASE} from '@/lib/nav';
+import {Callout, DocPage, H2, H3, InlineCode, P, Ul} from '@/components/DocPage';
+
+function ParamTable({
+	rows,
+}: {
+	rows: Array<[string, string, string, string]>;
+}) {
+	return (
+		<div className="overflow-x-auto rounded-xl border border-border">
+			<table className="w-full min-w-[36rem] text-left text-sm">
+				<thead className="border-b border-border bg-muted/40 text-muted-foreground">
+					<tr>
+						<th className="px-4 py-2.5 font-medium">Parameter</th>
+						<th className="px-4 py-2.5 font-medium">Type</th>
+						<th className="px-4 py-2.5 font-medium">Required</th>
+						<th className="px-4 py-2.5 font-medium">Description</th>
+					</tr>
+				</thead>
+				<tbody className="text-muted-foreground">
+					{rows.map(([name, type, required, description]) => (
+						<tr key={name} className="border-b border-border last:border-0">
+							<td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
+								{name}
+							</td>
+							<td className="px-4 py-2.5 font-mono text-xs sm:text-sm">{type}</td>
+							<td className="px-4 py-2.5">{required}</td>
+							<td className="px-4 py-2.5">{description}</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
+}
 
 export function ReactNativePage() {
 	return (
 		<DocPage
 			title="React Native SDK"
-			description="Integrate ComRaid push with Expo: install @comraid/react-native and expo-notifications, call initialize and login, and keep presentation and app events in Expo."
+			description="Thin TurboModule bridge over the ComRaid Android and Apple SDKs (@comraid/react-native): initialize with ConfigureOptions, register a Subscription, Login with external_user_id, and schedule local notifications."
 		>
 			<section className="space-y-3">
-				<H2>Overview</H2>
+				<H2>Install</H2>
 				<P>
-					Install <InlineCode>expo-notifications</InlineCode> and{' '}
-					<InlineCode>@comraid/react-native</InlineCode> separately.
-					ComRaid owns <InlineCode>initialize</InlineCode>,{' '}
-					<InlineCode>login</InlineCode>, and{' '}
-					<InlineCode>logout</InlineCode> (plus silent delivered/opened
-					ACKs). Use Expo APIs directly for foreground presentation and
-					your own receive/tap handlers.
+					Install <InlineCode>@comraid/react-native</InlineCode>. Requires React Native
+					New Architecture with Codegen, React Native 0.79+, iOS 15+, and Android API 24+.
+					Host apps supply Firebase Messaging (Android) and APNs (iOS). Expo apps need a
+					development or production build — Expo Go cannot load this native module.
+				</P>
+				<CodeBlock language="bash" code={`npm install @comraid/react-native`} />
+				<P>
+					For Expo, add the config plugin under <InlineCode>expo.plugins</InlineCode>. App
+					ID is still passed at runtime via <InlineCode>initialize</InlineCode>. See{' '}
+					<Link to="/fcm-setup">FCM setup</Link> and platform SDK pages for provider wiring.
+				</P>
+				<CodeBlock
+					language="json"
+					code={`{
+  "expo": {
+    "plugins": [
+      [
+        "@comraid/react-native",
+        {
+          "android": {
+            "defaultChannelId": "general",
+            "defaultChannelName": "General",
+            "smallIconResourceName": "ic_notification"
+          },
+          "ios": {
+            "storageSuiteName": "com.example.app.comraid",
+            "apnsEnvironment": "sandbox"
+          }
+        }
+      ]
+    ]
+  }
+}`}
+				/>
+				<Ul>
+					<li>
+						Writes Android meta-data for default channel / small icon (
+						<InlineCode>com.comraid.*</InlineCode>)
+					</li>
+					<li>
+						Declares <InlineCode>POST_NOTIFICATIONS</InlineCode>
+					</li>
+					<li>
+						Registers <InlineCode>com.comraid.android.internal.ComraidMessagingService</InlineCode>{' '}
+						for FCM (disable with <InlineCode>android.includeMessagingService: false</InlineCode>{' '}
+						if the host subclasses it)
+					</li>
+					<li>
+						Adds iOS <InlineCode>UIBackgroundModes</InlineCode>{' '}
+						<InlineCode>remote-notification</InlineCode>
+					</li>
+					<li>
+						Optionally sets <InlineCode>aps-environment</InlineCode> when{' '}
+						<InlineCode>ios.apnsEnvironment</InlineCode> is{' '}
+						<InlineCode>sandbox</InlineCode> or <InlineCode>production</InlineCode>
+					</li>
+				</Ul>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Getting started</H2>
+				<P>
+					Use a publishable <InlineCode>cr_app_…</InlineCode> id from Push → Push settings →
+					Platforms. Vocabulary: <strong className="font-medium text-foreground">Subscription</strong>,{' '}
+					<InlineCode>external_user_id</InlineCode>, Identity verification{' '}
+					<strong className="font-medium text-foreground">JWT</strong> (
+					<InlineCode>login(externalUserId, jwt)</InlineCode>), Contact{' '}
+					<strong className="font-medium text-foreground">Attributes</strong>, Subscription{' '}
+					<strong className="font-medium text-foreground">Properties</strong>. Server-side sends
+					use <strong className="font-medium text-foreground">Message</strong> /{' '}
+					<strong className="font-medium text-foreground">Notification</strong>,{' '}
+					<strong className="font-medium text-foreground">Campaign</strong>, Single send,
+					Broadcast, and Multi-send — not this mobile package.
 				</P>
 				<Callout>
-					<code>ComRaid.login(externalUserId, jwt)</code> upserts a contact and
-					binds the current subscription. When the project requires Identity
-					verification, pass a short-lived RS256 JWT from your backend. Store the
-					subscription credential returned at registration (prefer a secure store
-					when available).
+					Logout means Inactive (Endpoint state). Opt-out is Contact × Channel and independent
+					of Inactive — not a OneSignal-style subscription-only mute. There is no JS HTTP
+					client for mobile routes (ADR 0004); identity and HTTP live in the native SDKs.
 				</Callout>
-			</section>
-
-			<section className="space-y-3">
-				<H2>Install</H2>
-				<CodeBlock
-					language="bash"
-					code={`npx expo install expo-notifications
-npm install @comraid/react-native
-# optional — background ACKs when the app is killed
-npx expo install expo-task-manager`}
-				/>
-			</section>
-
-			<section className="space-y-3">
-				<H2>Quick start (Expo)</H2>
-				<P>
-					Use a publishable <InlineCode>cr_app_...</InlineCode> id from
-					Push → Push settings → Platforms. Configure{' '}
-					<strong className="font-medium text-foreground">
-						Android — FCM
-					</strong>{' '}
-					and{' '}
-					<strong className="font-medium text-foreground">
-						iOS — APNs
-					</strong>{' '}
-					there. Never use Expo Push tokens.
-				</P>
-				<Ul>
-					<li>
-						<strong className="font-medium text-foreground">
-							Android (Expo)
-						</strong>
-						: <InlineCode>getDevicePushTokenAsync</InlineCode>{' '}
-						returns an FCM registration token; the SDK registers{' '}
-						<InlineCode>provider: &quot;fcm&quot;</InlineCode>.
-					</li>
-					<li>
-						<strong className="font-medium text-foreground">
-							iOS (Expo)
-						</strong>
-						: returns a native APNs device token; the SDK registers{' '}
-						<InlineCode>provider: &quot;apns&quot;</InlineCode> with{' '}
-						<InlineCode>apns_environment</InlineCode> (
-						sandbox in <InlineCode>__DEV__</InlineCode>, production
-						otherwise — override via{' '}
-						<InlineCode>initialize(..., {'{ apnsEnvironment }'})</InlineCode>
-						).
-					</li>
-					<li>
-						<strong className="font-medium text-foreground">
-							iOS (Firebase)
-						</strong>
-						: register a Firebase registration token with{' '}
-						<InlineCode>provider: &quot;fcm&quot;</InlineCode> and{' '}
-						<InlineCode>platform: &quot;ios&quot;</InlineCode>.
-					</li>
-				</Ul>
 				<CodeBlock
 					language="ts"
-					code={`import * as Notifications from 'expo-notifications';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  ComRaid,
-  configureComRaidBackgroundAcks,
-  registerComRaidBackgroundTask,
-} from '@comraid/react-native/expo';
+					code={`import { ComRaid } from '@comraid/react-native';
 
-// Early in the app entry (before React mounts) — durable ACKs without initialize
-configureComRaidBackgroundAcks({ storage: AsyncStorage });
-await registerComRaidBackgroundTask();
-
-await ComRaid.initialize('cr_app_...', {
-  storage: AsyncStorage,
-  // Optional: apnsEnvironment: 'sandbox' | 'production'
+await ComRaid.initialize({
+  appId: 'cr_app_your_id',
+  // apiBaseURL: 'http://localhost:8080',
+  android: {
+    smallIconResourceName: 'ic_notification',
+  },
+  ios: {
+    apnsEnvironment: 'sandbox', // or 'production'
+  },
 });
 
-// You own presentation + app events:
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+const caps = await ComRaid.getCapabilities();
+const granted = await ComRaid.requestNotificationPermission();
+// Android registers on grant. On iOS, forward the APNs token in native AppDelegate
+// via ComraidBridge.setAPNsDeviceToken, then:
+await ComRaid.register();
 
-Notifications.addNotificationResponseReceivedListener((response) => {
-  // Read cr_deep_link from notification data and navigate in-app
-  const data = response.notification.request.content.data;
-  const deepLink = typeof data?.cr_deep_link === 'string' ? data.cr_deep_link : undefined;
-});
+await ComRaid.login('user_123');
+await ComRaid.login('user_123', jwtFromYourBackend); // Identity verification JWT
 
-await ComRaid.login(user.id, jwt); // jwt required when Identity verification is on
-await ComRaid.logout();`}
+await ComRaid.setDeviceProperties({ appVersion: '1.2.0', model: 'Pixel 8' });
+await ComRaid.setAttributes({ plan: 'premium' });
+
+await ComRaid.logout(); // Subscription becomes Inactive
+await ComRaid.optOut(); // Contact Opted out of push (all Subscriptions)
+await ComRaid.optIn();`}
 				/>
 			</section>
 
 			<section className="space-y-3">
-				<H2>Rich fields / deep links</H2>
+				<H2>Method reference</H2>
 				<P>
-					Send rich push Content (<InlineCode>deep_link</InlineCode>,{' '}
-					<InlineCode>sound</InlineCode>, <InlineCode>subtitle</InlineCode>,{' '}
-					<InlineCode>badge</InlineCode>, <InlineCode>thread_id</InlineCode>) via the public
-					API, <InlineCode>@comraid/node</InlineCode>, or the dashboard composer. On open, read{' '}
-					<InlineCode>cr_deep_link</InlineCode> from the native notification payload (FCM data /
-					APNs <InlineCode>userInfo</InlineCode>, or Expo notification{' '}
-					<InlineCode>data</InlineCode>) and route in your app. This package does not add
-					Message-send APIs or automatic URL opening — see platform SDK docs for receive-side
-					details.
+					Public surface is <InlineCode>ComRaid</InlineCode> from{' '}
+					<InlineCode>@comraid/react-native</InlineCode> (TurboModule{' '}
+					<InlineCode>NativeComraid</InlineCode>). Grouped by lifecycle. Examples are clustered
+					per group, not per method.
 				</P>
-			</section>
 
-			<section className="space-y-3">
-				<H2>Manual client</H2>
+				<H3>Configure</H3>
 				<P>
-					Low-level helpers are also in{' '}
-					<InlineCode>docs/examples/comraid.ts</InlineCode> if you are
-					not using the Expo entrypoint.
+					<InlineCode>initialize(options: ConfigureOptions): Promise&lt;void&gt;</InlineCode> —
+					stores settings on the native SDKs. Does not register a Subscription — call{' '}
+					<InlineCode>requestNotificationPermission</InlineCode> /{' '}
+					<InlineCode>register</InlineCode> after permission is granted.
+				</P>
+				<ParamTable
+					rows={[
+						['options.appId', 'string', 'yes', 'Publishable App ID (cr_app_…)'],
+						['options.apiBaseURL', 'string', 'no', 'API base; native default https://api.comraid.io'],
+						['options.android.defaultChannelId', 'string', 'no', 'Android notification channel id'],
+						['options.android.defaultChannelName', 'string', 'no', 'Android notification channel name'],
+						[
+							'options.android.smallIconResourceName',
+							'string',
+							'no',
+							'Drawable resource name for the small icon',
+						],
+						[
+							'options.ios.apnsEnvironment',
+							"'sandbox' | 'production'",
+							'yes on iOS',
+							'APNs environment',
+						],
+						['options.ios.storageSuiteName', 'string', 'no', 'Optional iOS storage suite'],
+					]}
+				/>
+				<P>
+					<strong className="font-medium text-foreground">Returns:</strong>{' '}
+					<InlineCode>Promise&lt;void&gt;</InlineCode>
+				</P>
+				<P>
+					<InlineCode>configure(options: ConfigureOptions): Promise&lt;void&gt;</InlineCode> —
+					deprecated alias of <InlineCode>initialize</InlineCode>. Prefer{' '}
+					<InlineCode>initialize</InlineCode>.
 				</P>
 				<CodeBlock
 					language="ts"
-					code={`import { ComRaidClient } from '@comraid/react-native';
-
-const comraid = ComRaidClient.initialize('cr_app_...');
-await comraid.registerPushToken({
-  token: fcmToken,
-  platform: 'android',
-  appVersion: '1.2.3',
-});
-await comraid.login(user.id, jwt); // jwt required when Identity verification is on
-await comraid.logout();`}
+					code={`await ComRaid.initialize({
+  appId: 'cr_app_your_id',
+  apiBaseURL: 'http://localhost:8080',
+  android: { smallIconResourceName: 'ic_notification' },
+  ios: { apnsEnvironment: 'sandbox' },
+});`}
 				/>
-			</section>
 
-			<section className="space-y-3">
-				<H2>App HTTP endpoints</H2>
+				<H3>Capabilities and permission</H3>
 				<P>
-					The React Native package calls these routes. Path prefix{' '}
-					<InlineCode>/mobile/*</InlineCode> is the API surface name;
-					auth is the publishable app id header.
+					<InlineCode>getCapabilities(): Promise&lt;Capabilities&gt;</InlineCode> — reads
+					platform notification / exact-alarm capability from the native SDK.
+				</P>
+				<P>
+					<strong className="font-medium text-foreground">Returns:</strong>{' '}
+					<InlineCode>Promise&lt;Capabilities&gt;</InlineCode> —{' '}
+					<InlineCode>platform</InlineCode>, <InlineCode>notificationsEnabled</InlineCode>,{' '}
+					<InlineCode>authorizationStatus</InlineCode>,{' '}
+					<InlineCode>exactAlarmsAvailable</InlineCode>
+				</P>
+				<P>
+					<InlineCode>requestNotificationPermission(): Promise&lt;boolean&gt;</InlineCode> —
+					requests OS notification permission. On Android, a grant typically registers the
+					Subscription; on iOS, still call <InlineCode>register()</InlineCode> after the APNs
+					token is forwarded natively.
+				</P>
+				<P>
+					<strong className="font-medium text-foreground">Returns:</strong>{' '}
+					<InlineCode>Promise&lt;boolean&gt;</InlineCode> — whether permission was granted
+				</P>
+				<P>
+					<InlineCode>register(): Promise&lt;void&gt;</InlineCode> — registers (or refreshes)
+					the push Subscription with the current device token.
 				</P>
 				<CodeBlock
-					language="http"
-					code={`X-ComRaid-App-Id: cr_app_...
-
-GET  ${API_BASE}/mobile/notification-categories?platform=android
-POST ${API_BASE}/mobile/subscriptions
-POST ${API_BASE}/mobile/subscriptions/{id}/login
-POST ${API_BASE}/mobile/subscriptions/{id}/logout`}
+					language="ts"
+					code={`const caps = await ComRaid.getCapabilities();
+if (!caps.notificationsEnabled) {
+  await ComRaid.requestNotificationPermission();
+}
+await ComRaid.register();`}
 				/>
-				<Ul>
-					<li>
-						Category sync supports <InlineCode>ETag</InlineCode> /{' '}
-						<InlineCode>If-None-Match</InlineCode> (
-						<InlineCode>304</InlineCode>).
-					</li>
-					<li>
-						Anonymous registrations keep{' '}
-						<InlineCode>contact_id</InlineCode> null until login.
-						Anonymous devices never receive user-targeted
-						notifications.
-					</li>
-					<li>
-						Login body is{' '}
-						<InlineCode>
-							{'{ "external_user_id": "user_123", "subscription_credential": "…", "jwt": "…" }'}
-						</InlineCode>
-						. Project comes from the app id header. Omit{' '}
-						<InlineCode>jwt</InlineCode> only when the project allows optional
-						Identity verification.
-					</li>
-					<li>
-						Logout clears <InlineCode>contact_id</InlineCode> on the
-						current subscription only.
-					</li>
-					<li>
-						In the dashboard, open Contacts → Devices to inspect anonymous and
-						identified subscriptions (tokens are never shown). After login or
-						logout, the same device row reflects association changes.
-					</li>
-					<li>
-						These endpoints are rate-limited per project and client IP.
-						See <Link to="/rate-limits">Rate Limits</Link> for defaults,{' '}
-						<InlineCode>429</InlineCode> responses, and env overrides.
-					</li>
-				</Ul>
-			</section>
 
-			<section className="space-y-3">
-				<H2>Android channels</H2>
+				<H3>Identity</H3>
 				<P>
-					On Android, <InlineCode>ComRaid.initialize</InlineCode> creates
-					notification channels <strong className="font-medium text-foreground">before</strong>{' '}
-					permission and token acquisition (required on Android 13+). When
-					category sync is enabled it fetches project categories; if sync fails,
-					returns nothing usable, or is disabled, a local{' '}
-					<InlineCode>general</InlineCode> channel is still created. Channel
-					creation failures abort initialization rather than continuing in the
-					broken order.
+					<InlineCode>
+						login(externalUserId: string, jwt?: string): Promise&lt;void&gt;
+					</InlineCode>{' '}
+					— associates the Subscription with a Contact (<InlineCode>external_user_id</InlineCode>
+					). Optional Identity verification JWT.
 				</P>
-			</section>
-
-			<section className="space-y-3">
-				<H2>Token rotation</H2>
+				<ParamTable
+					rows={[
+						['externalUserId', 'string', 'yes', 'Contact external_user_id (non-empty)'],
+						['jwt', 'string', 'no', 'Identity verification JWT from your backend'],
+					]}
+				/>
 				<P>
-					When a stored subscription credential exists, push-token refreshes call{' '}
-					<InlineCode>POST /mobile/subscriptions/{'{id}'}/token</InlineCode> so the
-					same subscription id, contact binding, and verification state are
-					preserved across different provider tokens. Cold start without stored
-					credentials still uses <InlineCode>POST /mobile/subscriptions</InlineCode>.
+					<InlineCode>logout(): Promise&lt;void&gt;</InlineCode> — clears Login. Subscription
+					becomes <strong className="font-medium text-foreground">Inactive</strong>; stored
+					credential may still allow Contact-level opt-in/out.
 				</P>
-			</section>
-
-			<section className="space-y-3">
-				<H2>Delivery acknowledgements</H2>
 				<P>
-					Configure{' '}
-					<InlineCode>configureComRaidBackgroundAcks</InlineCode> early and
-					register the background task so cold-start / killed-app events can be
-					queued without waiting for <InlineCode>ComRaid.initialize</InlineCode>.
-					Durable storage requires getAllKeys (supported by standard AsyncStorage). Events are stored individually to preserve concurrent writes; Retry-After deadlines persist across restarts. Foreground silent listeners use the same durable queue when storage is
-					available (bounded retries for network / 429 / 5xx; terminal 4xx are
-					dropped). Auth remains the per-delivery{' '}
+					<InlineCode>optOut(): Promise&lt;void&gt;</InlineCode> — opts the Contact out of the
+					push Channel (all Subscriptions for that Contact).
+				</P>
+				<P>
+					<InlineCode>optIn(): Promise&lt;void&gt;</InlineCode> — opts the Contact back into the
+					push Channel.
+				</P>
+				<CodeBlock
+					language="ts"
+					code={`await ComRaid.login('user_123', jwtFromYourBackend);
+await ComRaid.logout();
+await ComRaid.optOut();
+await ComRaid.optIn();`}
+				/>
+
+				<H3>Properties and Attributes</H3>
+				<P>
+					<InlineCode>
+						setDeviceProperties(properties: DeviceProperties): Promise&lt;void&gt;
+					</InlineCode>{' '}
+					— persists Subscription device Properties for the next register / token refresh.
+				</P>
+				<ParamTable
+					rows={[
+						['properties.appVersion', 'string', 'no', 'App version string'],
+						['properties.model', 'string', 'no', 'Device model'],
+						['properties.osVersion', 'string', 'no', 'OS version string'],
+						['properties.extras', 'Record<string, unknown>', 'no', 'Additional plain-object fields'],
+					]}
+				/>
+				<P>
+					<InlineCode>
+						setAttributes(attributes: ContactAttributes): Promise&lt;void&gt;
+					</InlineCode>{' '}
+					— upserts Contact Attributes for the logged-in <InlineCode>external_user_id</InlineCode>
+					. Requires Login. Values are <InlineCode>string | number | boolean | null</InlineCode>.
+					See <Link to="/attributes">Attributes</Link>.
+				</P>
+				<ParamTable
+					rows={[
+						[
+							'attributes',
+							'ContactAttributes',
+							'yes',
+							'Non-empty plain object of attribute keys',
+						],
+					]}
+				/>
+				<CodeBlock
+					language="ts"
+					code={`await ComRaid.setDeviceProperties({
+  appVersion: '1.2.0',
+  model: 'Pixel 8',
+  osVersion: '14',
+  extras: { carrier: 'demo' },
+});
+await ComRaid.setAttributes({ plan: 'premium', seats: 3 });`}
+				/>
+
+				<H3>Delivery ACKs</H3>
+				<P>
+					Remote display and durable ACK enqueue usually run inside the native FCM / APNs path.
+					JS can also forward explicit ACKs. Auth remains the per-delivery{' '}
 					<InlineCode>cr_attribution_token</InlineCode>. See{' '}
 					<Link to="/acknowledgements">Acknowledgements</Link>.
 				</P>
+				<P>
+					<InlineCode>
+						acknowledgeDelivered(deliveryId: string, attributionToken: string):
+						Promise&lt;boolean&gt;
+					</InlineCode>{' '}
+					— enqueue + flush a delivered ACK. Returns <InlineCode>false</InlineCode> when ids are
+					blank.
+				</P>
+				<P>
+					<InlineCode>
+						acknowledgeOpened(deliveryId: string, attributionToken: string, actionId?:
+						string): Promise&lt;boolean&gt;
+					</InlineCode>{' '}
+					— enqueue + flush an opened ACK (optional action button id).
+				</P>
+				<P>
+					<InlineCode>flushAcks(): Promise&lt;void&gt;</InlineCode> — flushes any durable ACK
+					backlog.
+				</P>
 				<CodeBlock
 					language="ts"
-					code={`// Automatic with Expo initialize — keep using Expo for your own handlers:
-Notifications.addNotificationReceivedListener((n) => { /* optional UX */ });
-Notifications.addNotificationResponseReceivedListener((r) => { /* navigate */ });`}
+					code={`await ComRaid.acknowledgeDelivered(deliveryId, attributionToken);
+await ComRaid.acknowledgeOpened(deliveryId, attributionToken, 'accept');
+await ComRaid.flushAcks();`}
 				/>
+
+				<H3>Local schedule and timers</H3>
+				<P>
+					Local notifications only — not server Message / Campaign sends. Prefer ComRaid
+					schedule APIs over Expo local notification helpers when using this package.
+				</P>
+				<P>
+					<InlineCode>
+						schedule(options: ScheduleOptions): Promise&lt;ScheduleResult&gt;
+					</InlineCode>{' '}
+					— schedules a local notification at a future trigger time.
+				</P>
+				<ParamTable
+					rows={[
+						[
+							'options.notification',
+							'NotificationContent',
+							'yes',
+							'id, title, body; optional string-only data',
+						],
+						['options.triggerAt', 'Date | number', 'yes', 'Future Date or Unix time in milliseconds'],
+						["options.precision", "'inexact' | 'exact'", 'no', "Default 'inexact'"],
+						[
+							'options.fallbackPolicy',
+							"'fail' | 'useInexact'",
+							'no',
+							"Default 'fail' when exact is unavailable",
+						],
+					]}
+				/>
+				<P>
+					<strong className="font-medium text-foreground">Returns:</strong>{' '}
+					<InlineCode>Promise&lt;ScheduleResult&gt;</InlineCode> — <InlineCode>id</InlineCode>,{' '}
+					<InlineCode>requestedPrecision</InlineCode>, <InlineCode>appliedPrecision</InlineCode>,{' '}
+					<InlineCode>triggerAt</InlineCode>, optional <InlineCode>fallbackReason</InlineCode>
+				</P>
+				<P>
+					<InlineCode>
+						startTimer(options: TimerOptions): Promise&lt;ScheduleResult&gt;
+					</InlineCode>{' '}
+					— schedules a local notification after <InlineCode>durationMs</InlineCode> from now.
+				</P>
+				<ParamTable
+					rows={[
+						['options.notification', 'NotificationContent', 'yes', 'Same as schedule'],
+						['options.durationMs', 'number', 'yes', 'Positive duration in milliseconds'],
+						["options.precision", "'inexact' | 'exact'", 'no', "Default 'inexact'"],
+						["options.fallbackPolicy", "'fail' | 'useInexact'", 'no', "Default 'fail'"],
+					]}
+				/>
+				<P>
+					<InlineCode>cancel(id: string): Promise&lt;void&gt;</InlineCode> — cancels a pending
+					local schedule by notification id.
+				</P>
+				<P>
+					<InlineCode>pendingSchedules(): Promise&lt;PendingSchedule[]&gt;</InlineCode> — lists
+					pending local schedules.
+				</P>
+				<CodeBlock
+					language="ts"
+					code={`const scheduled = await ComRaid.schedule({
+  notification: {
+    id: 'reminder-1',
+    title: 'Reminder',
+    body: 'Time to check in.',
+    data: { screen: 'home' },
+  },
+  triggerAt: Date.now() + 60_000,
+  precision: 'inexact',
+});
+
+const timer = await ComRaid.startTimer({
+  notification: {
+    id: 'focus-1',
+    title: 'Focus complete',
+    body: 'Your timer has finished.',
+  },
+  durationMs: 25 * 60 * 1000,
+});
+
+const pending = await ComRaid.pendingSchedules();
+await ComRaid.cancel(scheduled.id);
+await ComRaid.cancel(timer.id);`}
+				/>
+				<P>Exact alarms are platform opt-in (host permissions / policy). Defaults are inexact.</P>
 			</section>
 
 			<section className="space-y-3">
-				<H2>Action buttons</H2>
-				<P>
-					Create notifications with up to three{' '}
-					<InlineCode>content.push.actions</InlineCode> (
-					<InlineCode>{'{ id, text }'}</InlineCode>). When actions are
-					present, ComRaid sends a{' '}
-					<strong className="font-medium text-foreground">
-						data-oriented
-					</strong>{' '}
-					Android payload (no system-tray notification block) plus an
-					APNs alert with category{' '}
-					<InlineCode>comraid.actions</InlineCode>.
-				</P>
-				<Ul>
-					<li>
-						<strong className="font-medium text-foreground">
-							Android
-						</strong>
-						: without local display of{' '}
-						<InlineCode>cr_title</InlineCode>,{' '}
-						<InlineCode>cr_body</InlineCode>, and{' '}
-						<InlineCode>cr_actions</InlineCode>, users may see{' '}
-						<strong className="font-medium text-foreground">
-							no tray notification
-						</strong>{' '}
-						— not a visible push with buttons missing. Apps that omit
-						handlers are effectively silent for action sends.
-					</li>
-					<li>
-						<strong className="font-medium text-foreground">
-							iOS
-						</strong>
-						: the APNs alert can still appear. Buttons require the{' '}
-						<InlineCode>comraid.actions</InlineCode> category.
-						Dynamic per-send labels need the app to update that
-						category while it is running; do not assume new labels
-						when the app is not running.
-					</li>
-					<li>
-						Parse actions with{' '}
-						<InlineCode>extractPushActions(data)</InlineCode> and
-						display fields with{' '}
-						<InlineCode>extractPushDisplay(data)</InlineCode> from{' '}
-						<InlineCode>@comraid/react-native</InlineCode>.
-					</li>
-					<li>
-						Body/action taps are ACKed automatically after{' '}
-						<InlineCode>ComRaid.initialize</InlineCode>; use Expo
-						response listeners for your own navigation. See{' '}
-						<Link to="/acknowledgements">Acknowledgements</Link> for
-						background / terminated limits.
-					</li>
-					<li>
-						Dashboard notification detail shows per-button click
-						counts from opened acks with{' '}
-						<InlineCode>action_id</InlineCode>.
-					</li>
-				</Ul>
-				<P>
-					Illustrative Expo pattern (foreground / when your receive
-					listener runs). Preserve the full data payload so attribution
-					keys stay intact. Background and terminated behavior need
-					device validation — treat this as a starting template, not a
-					guarantee.
-				</P>
-				<CodeBlock
-					language="ts"
-					code={`import * as Notifications from 'expo-notifications';
-import {
-  extractPushActions,
-  extractPushDisplay,
-  COMRAID_IOS_ACTIONS_CATEGORY,
-} from '@comraid/react-native';
+				<H2>Errors</H2>
+				<P>This package does not export a dedicated ComRaidError type. Failures surface as:</P>
+				<div className="overflow-x-auto rounded-xl border border-border">
+					<table className="w-full min-w-[28rem] text-left text-sm">
+						<thead className="border-b border-border bg-muted/40 text-muted-foreground">
+							<tr>
+								<th className="px-4 py-2.5 font-medium">Kind</th>
+								<th className="px-4 py-2.5 font-medium">When</th>
+							</tr>
+						</thead>
+						<tbody className="text-muted-foreground">
+							<tr className="border-b border-border">
+								<td className="px-4 py-2.5 font-mono text-foreground">Error</td>
+								<td className="px-4 py-2.5">
+									Native module not linked (e.g. Expo Go / missing rebuild)
+								</td>
+							</tr>
+							<tr className="border-b border-border">
+								<td className="px-4 py-2.5 font-mono text-foreground">TypeError</td>
+								<td className="px-4 py-2.5">
+									Invalid JS arguments (<InlineCode>appId</InlineCode>, empty{' '}
+									<InlineCode>externalUserId</InlineCode>, empty attributes, past{' '}
+									<InlineCode>triggerAt</InlineCode>, non-positive{' '}
+									<InlineCode>durationMs</InlineCode>, non-string{' '}
+									<InlineCode>notification.data</InlineCode> values, etc.)
+								</td>
+							</tr>
+							<tr>
+								<td className="px-4 py-2.5 font-mono text-foreground">
+									Native promise rejection
+								</td>
+								<td className="px-4 py-2.5">
+									Platform / network / native SDK failures forwarded from Android / iOS
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
 
-// After ComRaid.initialize — ACKs are automatic on the Expo path.
-// This listener owns local display for action-bearing Android data messages.
-Notifications.addNotificationReceivedListener(async (notification) => {
-  const data = notification.request.content.data as Record<string, unknown>;
-  const actions = extractPushActions(data);
-  if (actions.length === 0) return;
+			<section className="space-y-3">
+				<H2>Not in this SDK</H2>
+				<div className="overflow-x-auto rounded-xl border border-border">
+					<table className="w-full min-w-[28rem] text-left text-sm">
+						<thead className="border-b border-border bg-muted/40 text-muted-foreground">
+							<tr>
+								<th className="px-4 py-2.5 font-medium">Surface</th>
+								<th className="px-4 py-2.5 font-medium">Reason</th>
+							</tr>
+						</thead>
+						<tbody className="text-muted-foreground">
+							<tr className="border-b border-border">
+								<td className="px-4 py-2.5">
+									Message / Campaign send (<InlineCode>/messages</InlineCode>,{' '}
+									<InlineCode>/campaigns</InlineCode>)
+								</td>
+								<td className="px-4 py-2.5">
+									Mobile SDKs own Subscriptions and delivery — use the public API or{' '}
+									<Link to="/sdks/node">@comraid/node</Link>
+								</td>
+							</tr>
+							<tr className="border-b border-border">
+								<td className="px-4 py-2.5">
+									<InlineCode>POST …/session</InlineCode> (
+									<InlineCode>mobileSubscriptionSession</InlineCode>)
+								</td>
+								<td className="px-4 py-2.5">
+									HTTP-only until a product/SDK wrapper lands — see{' '}
+									<Link to="/api-reference">API Reference</Link>
+								</td>
+							</tr>
+							<tr>
+								<td className="px-4 py-2.5">iOS-only timer pause / resume / list APIs</td>
+								<td className="px-4 py-2.5">
+									Not bridged on the TurboModule (
+									<InlineCode>schedule</InlineCode> / <InlineCode>startTimer</InlineCode> /{' '}
+									<InlineCode>cancel</InlineCode> / <InlineCode>pendingSchedules</InlineCode>{' '}
+									only)
+								</td>
+							</tr>
+						</tbody>
+					</table>
+				</div>
+			</section>
 
-  const { title, body } = extractPushDisplay(data);
-  await Notifications.setNotificationCategoryAsync(
-    COMRAID_IOS_ACTIONS_CATEGORY,
-    actions.map((a) => ({
-      identifier: a.id,
-      buttonTitle: a.text,
-      options: { opensAppToForeground: true },
-    }))
-  );
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: title || undefined,
-      body: body || undefined,
-      data, // keep cr_* attribution keys
-      categoryIdentifier: COMRAID_IOS_ACTIONS_CATEGORY,
-    },
-    trigger: null,
-  });
-});
-
-Notifications.addNotificationResponseReceivedListener((response) => {
-  // navigate using response.actionIdentifier / response.notification.request.content.data
-});`}
-				/>
+			<section className="space-y-3">
+				<H2>Deep links</H2>
 				<P>
-					See <Link to="/notifications">Notifications</Link> for the
-					create payload and{' '}
-					<Link to="/acknowledgements">Acknowledgements</Link> for the
-					opened + <InlineCode>action_id</InlineCode> API.
+					This package does not add a second push stack or Message-send APIs. Rich fields are
+					sent via the public API / <InlineCode>@comraid/node</InlineCode> / dashboard. On open,
+					read <InlineCode>cr_deep_link</InlineCode> from the native notification payload (FCM
+					data / APNs <InlineCode>userInfo</InlineCode>, or Expo{' '}
+					<InlineCode>notification.request.content.data</InlineCode>) and route in your app —
+					see <Link to="/attribution">Attribution</Link> and the Android / iOS SDK pages.
 				</P>
 			</section>
 		</DocPage>

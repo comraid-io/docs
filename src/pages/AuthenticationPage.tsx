@@ -58,7 +58,7 @@ cr_app_...   # publishable mobile app id (safe to embed in apps)`}
 				<H2>Mobile app id</H2>
 				<P>
 					React Native apps initialize with{' '}
-					<InlineCode>ComRaid.initialize(COMRAID_APP_ID)</InlineCode>{' '}
+					<InlineCode>ComRaid.initialize({'{ appId: COMRAID_APP_ID }'})</InlineCode>{' '}
 					and send:
 				</P>
 				<CodeBlock
