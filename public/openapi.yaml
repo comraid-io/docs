@@ -1947,6 +1947,12 @@ components:
               description: >
                 Preview-only filter for endpoint platform counts. Not accepted on
                 message create targeting; use content.push.platforms instead.
+            category:
+              type: string
+              description: >
+                Optional Notification Category slug. When set, preview counts exclude
+                Contacts with that Category preference disabled (same offerability
+                filter as Broadcast create). Omitted → Active + not Opted out only.
     TargetingPreviewResponse:
       type: object
       required: [contacts, active_endpoints, android_endpoints, ios_endpoints]

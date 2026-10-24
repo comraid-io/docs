@@ -341,7 +341,10 @@ Authorization: Bearer cr_sk_...`}
 					resolves to. Send the same selector you would use on create:{' '}
 					<InlineCode>everyone</InlineCode>, <InlineCode>segment_id</InlineCode>, or{' '}
 					<InlineCode>rules</InlineCode> (optionally filtered by{' '}
-					<InlineCode>platforms</InlineCode>).
+					<InlineCode>platforms</InlineCode>). Pass optional{' '}
+					<InlineCode>category</InlineCode> so counts exclude Contacts with that
+					Category preference disabled (same offerability filter as Broadcast create).
+					Omit <InlineCode>category</InlineCode> for Active + not Opted out only.
 				</P>
 				<CodeBlock
 					language="http"
@@ -351,7 +354,8 @@ Content-Type: application/json
 
 {
   "segment_id": "b2f4c1a0-3d5e-4a71-9c2b-8e0f1d2a3b4c",
-  "platforms": ["android", "ios"]
+  "platforms": ["android", "ios"],
+  "category": "marketing"
 }`}
 				/>
 				<P>
