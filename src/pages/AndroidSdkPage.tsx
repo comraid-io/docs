@@ -63,7 +63,10 @@ export function AndroidSdkPage() {
 					<InlineCode>mobileSubscriptionSession</InlineCode> exists in the Mobile OpenAPI
 					but has <strong className="font-medium text-foreground">no SDK method</strong> —
 					call it over HTTP directly until a wrapper lands. See{' '}
-					<Link className="underline" to="/api-reference">
+					<Link
+						className="underline"
+						to="/api-reference#tag/mobile/POST/mobile/subscriptions/{id}/session"
+					>
 						API Reference
 					</Link>
 					.

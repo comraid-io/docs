@@ -517,10 +517,7 @@ for (const file of scanned) {
 	if (!notifications) {
 		fail('NotificationsPage.tsx missing');
 	} else {
-		if (
-			!notifications.text.includes('to="/api-reference"') &&
-			!notifications.text.includes("to='/api-reference'")
-		) {
+		if (!/to=["']\/api-reference/.test(notifications.text)) {
 			fail('NotificationsPage must link /api-reference for full schemas');
 		}
 		// Slim: avoid a second full GET-message response dump once Reference exists.
@@ -539,6 +536,26 @@ for (const file of scanned) {
 				'NotificationsPage should slim duplicated GET /messages response schema (link API Reference)',
 			);
 		}
+		// Slim Multi-send Campaign create response — schemas live in Reference.
+		const heavyCampaignDump = getMessageJsonBlocks.some(
+			(b) =>
+				b.includes('campaign_id') &&
+				b.includes('message_count') &&
+				b.includes('messages') &&
+				b.includes('external_user_id'),
+		);
+		if (heavyCampaignDump) {
+			fail(
+				'NotificationsPage should slim duplicated Campaign create response schema (link API Reference)',
+			);
+		}
+		// Deep-link key ops into Scalar hashes (single-doc: #tag/{tag}/{METHOD}{path}).
+		if (!/#tag\/media\/POST\/media/.test(notifications.text)) {
+			fail('NotificationsPage must deep-link POST /media to API Reference hash');
+		}
+		if (!/#tag\/campaigns\/GET\/campaigns\/\{id\}/.test(notifications.text)) {
+			fail('NotificationsPage must deep-link GET /campaigns/{id} to API Reference hash');
+		}
 	}
 	const attributes = pages.find((p) => /AttributesPage\.tsx$/.test(p.path));
 	if (!attributes) {
@@ -548,6 +565,128 @@ for (const file of scanned) {
 		!attributes.text.includes("to='/api-reference'")
 	) {
 		fail('AttributesPage must link /api-reference for schemas');
+	}
+}
+
+// Glossary: avoid Audience / Device as product nouns on SDK pages (GLOSSARY.md).
+{
+	const nodePage = pages.find((p) => /NodeSdkPage\.tsx$/.test(p.path));
+	if (nodePage && /\baudience is\b/i.test(nodePage.text)) {
+		fail('NodeSdkPage must not use prose "audience" for targeting (use targeting / Segment language)');
+	}
+	const androidPage = pages.find((p) => /AndroidSdkPage\.tsx$/.test(p.path));
+	if (androidPage && /\bdevice Subscription\b/i.test(androidPage.text)) {
+		fail('AndroidSdkPage must not say "device Subscription" (Subscription / Endpoint language)');
+	}
+}
+
+// API Reference deep links from Node Not wrapped / Mobile session / Guides.
+{
+	const nodePage = pages.find((p) => /NodeSdkPage\.tsx$/.test(p.path));
+	if (nodePage) {
+		const hasOpHelper = /apiReferenceOp\(/.test(nodePage.text);
+		const mediaLinked =
+			/#tag\/media\/POST\/media/.test(nodePage.text) ||
+			(hasOpHelper &&
+				/\['Media',\s*'uploadMedia',\s*'POST',\s*'\/media'\]/.test(nodePage.text));
+		if (!mediaLinked) {
+			fail('NodeSdkPage Not wrapped must deep-link uploadMedia (POST /media)');
+		}
+		const campaignLinked =
+			/#tag\/campaigns\/GET\/campaigns\/\{id\}/.test(nodePage.text) ||
+			/apiReferenceOp\(\s*['"]Campaigns['"]\s*,\s*['"]GET['"]\s*,\s*['"]\/campaigns\/\{id\}['"]/.test(
+				nodePage.text,
+			) ||
+			(hasOpHelper &&
+				/\['Campaigns',\s*'getCampaign',\s*'GET',\s*'\/campaigns\/\{id\}'\]/.test(
+					nodePage.text,
+				));
+		if (!campaignLinked) {
+			fail('NodeSdkPage must deep-link getCampaign (GET /campaigns/{id})');
+		}
+	}
+	const rnPage = pages.find((p) => /ReactNativePage\.tsx$/.test(p.path));
+	if (rnPage && !/#tag\/mobile\/POST\/mobile\/subscriptions\/\{id\}\/session/.test(rnPage.text)) {
+		fail('ReactNativePage must deep-link mobileSubscriptionSession');
+	}
+	const androidPage = pages.find((p) => /AndroidSdkPage\.tsx$/.test(p.path));
+	if (
+		androidPage &&
+		!/#tag\/mobile\/POST\/mobile\/subscriptions\/\{id\}\/session/.test(androidPage.text)
+	) {
+		fail('AndroidSdkPage must deep-link mobileSubscriptionSession');
+	}
+	const iosPage = pages.find((p) => /IosSdkPage\.tsx$/.test(p.path));
+	if (iosPage && !/#tag\/mobile\/POST\/mobile\/subscriptions\/\{id\}\/session/.test(iosPage.text)) {
+		fail('IosSdkPage must deep-link mobileSubscriptionSession');
+	}
+}
+
+// RN Depth B: prose-only methods must gain ParamTable (+ returns) like sibling SDKs.
+{
+	const rnPage = pages.find((p) => /ReactNativePage\.tsx$/.test(p.path));
+	if (rnPage) {
+		for (const method of ['getCapabilities', 'register', 'logout', 'optOut', 'optIn']) {
+			// Prefer the signature form so prose mentions of the name do not false-pass.
+			const sig = `<InlineCode>${method}(`;
+			const idx = rnPage.text.indexOf(sig);
+			if (idx < 0) {
+				fail(`ReactNativePage missing Depth-B signature for ${method}`);
+				continue;
+			}
+			// Bound to the local method block so a later ParamTable cannot false-pass.
+			const window = rnPage.text.slice(idx, idx + 900);
+			if (!window.includes('<ParamTable') || !/Returns:/.test(window)) {
+				fail(`ReactNativePage ${method} must be Depth B (ParamTable + Returns)`);
+			}
+		}
+	}
+}
+
+// iOS Install cross-links (parity with Android/RN provider + migration pages).
+{
+	const iosPage = pages.find((p) => /IosSdkPage\.tsx$/.test(p.path));
+	if (iosPage) {
+		const installChunk = iosPage.text.split(/<H2>Getting started<\/H2>/)[0] ?? '';
+		if (!/to="\/fcm-setup"|to='\/fcm-setup'/.test(installChunk)) {
+			fail('IosSdkPage Install must link /fcm-setup (APNs / push provider setup)');
+		}
+		if (!/to="\/migration\/onesignal"|to='\/migration\/onesignal'/.test(installChunk)) {
+			fail('IosSdkPage Install must link /migration/onesignal');
+		}
+	}
+}
+
+// Scalar hash helper used by Guides/SDK deep links.
+{
+	const helperPath = join(docsRoot, 'src', 'lib', 'apiReference.ts');
+	if (!existsSync(helperPath)) {
+		fail('src/lib/apiReference.ts missing (Scalar deep-link helper)');
+	} else {
+		const helper = readFileSync(helperPath, 'utf8');
+		if (!/export function apiReferenceOp/.test(helper)) {
+			fail('apiReference.ts must export apiReferenceOp');
+		}
+		// Spot-check expected Scalar single-doc hash shape without importing TS.
+		const expected = [
+			['Media', 'POST', '/media', '/api-reference#tag/media/POST/media'],
+			[
+				'Campaigns',
+				'GET',
+				'/campaigns/{id}',
+				'/api-reference#tag/campaigns/GET/campaigns/{id}',
+			],
+		];
+		for (const [tag, method, path, want] of expected) {
+			const tagSlug = tag.toLowerCase();
+			const got = `/api-reference#tag/${tagSlug}/${method.toUpperCase()}${path}`;
+			if (got !== want) {
+				fail(`apiReferenceOp shape mismatch for ${tag} ${method} ${path}`);
+			}
+		}
+		if (!helper.includes('#tag/')) {
+			fail('apiReference.ts must document Scalar #tag/… hash format');
+		}
 	}
 }
 

@@ -2,6 +2,7 @@ import type {ReactNode} from 'react';
 import {Link} from 'react-router-dom';
 import {CodeBlock} from '@/components/CodeBlock';
 import {Callout, DocPage, H2, InlineCode, P, Ul} from '@/components/DocPage';
+import {apiReferenceOp} from '@/lib/apiReference';
 
 function H3({children}: {children: ReactNode}) {
 	return (
@@ -1066,89 +1067,114 @@ try {
 							</tr>
 						</thead>
 						<tbody className="text-muted-foreground">
-							{[
-								['Ops', 'healthz', 'GET /healthz'],
-								['Ops', 'readyz', 'GET /readyz'],
+							{(
 								[
-									'Contacts',
-									'listContactPreferences',
-									'GET /contacts/{external_user_id}/preferences',
-								],
-								[
-									'Contacts',
-									'upsertContactPreferences',
-									'PUT /contacts/{external_user_id}/preferences',
-								],
-								[
-									'Contacts',
-									'listContactOptOuts',
-									'GET /contacts/{external_user_id}/opt-outs',
-								],
-								[
-									'Contacts',
-									'putContactChannelOptOut',
-									'PUT /contacts/{external_user_id}/opt-outs/{channel}',
-								],
-								[
-									'Endpoints',
-									'registerEndpoint',
-									'POST /contacts/{external_user_id}/endpoints',
-								],
-								['Endpoints', 'deactivateEndpoint', 'DELETE /endpoints/{endpoint_id}'],
-								['Messages', 'previewTargeting', 'POST /messages/targeting/preview'],
-								['Media', 'uploadMedia', 'POST /media'],
-								['Campaigns', 'getCampaign', 'GET /campaigns/{id}'],
-								['Deliveries', 'markDeliveryDelivered', 'POST /deliveries/{id}/delivered'],
-								['Deliveries', 'markDeliveryOpened', 'POST /deliveries/{id}/opened'],
-								[
-									'Mobile',
-									'mobileListCategories',
-									'GET /mobile/notification-categories',
-								],
-								['Mobile', 'mobileRegisterSubscription', 'POST /mobile/subscriptions'],
-								[
-									'Mobile',
-									'mobileSubscriptionLogin',
-									'POST /mobile/subscriptions/{id}/login',
-								],
-								[
-									'Mobile',
-									'mobileReplaceSubscriptionToken',
-									'POST /mobile/subscriptions/{id}/token',
-								],
-								[
-									'Mobile',
-									'mobileSubscriptionSession',
-									'POST /mobile/subscriptions/{id}/session',
-								],
-								[
-									'Mobile',
-									'mobileSubscriptionLogout',
-									'POST /mobile/subscriptions/{id}/logout',
-								],
-								[
-									'Mobile',
-									'mobileSubscriptionOptOut',
-									'POST /mobile/subscriptions/{id}/opt-out',
-								],
-								[
-									'Mobile',
-									'mobileSubscriptionOptIn',
-									'POST /mobile/subscriptions/{id}/opt-in',
-								],
-								[
-									'Mobile',
-									'mobileSubscriptionUpsertAttributes',
-									'PUT /mobile/subscriptions/{id}/attributes',
-								],
-							].map(([tag, op, path]) => (
+									['Ops', 'healthz', 'GET', '/healthz'],
+									['Ops', 'readyz', 'GET', '/readyz'],
+									[
+										'Contacts',
+										'listContactPreferences',
+										'GET',
+										'/contacts/{external_user_id}/preferences',
+									],
+									[
+										'Contacts',
+										'upsertContactPreferences',
+										'PUT',
+										'/contacts/{external_user_id}/preferences',
+									],
+									[
+										'Contacts',
+										'listContactOptOuts',
+										'GET',
+										'/contacts/{external_user_id}/opt-outs',
+									],
+									[
+										'Contacts',
+										'putContactChannelOptOut',
+										'PUT',
+										'/contacts/{external_user_id}/opt-outs/{channel}',
+									],
+									[
+										'Endpoints',
+										'registerEndpoint',
+										'POST',
+										'/contacts/{external_user_id}/endpoints',
+									],
+									['Endpoints', 'deactivateEndpoint', 'DELETE', '/endpoints/{endpoint_id}'],
+									['Messages', 'previewTargeting', 'POST', '/messages/targeting/preview'],
+									['Media', 'uploadMedia', 'POST', '/media'],
+									['Campaigns', 'getCampaign', 'GET', '/campaigns/{id}'],
+									[
+										'Deliveries',
+										'markDeliveryDelivered',
+										'POST',
+										'/deliveries/{id}/delivered',
+									],
+									['Deliveries', 'markDeliveryOpened', 'POST', '/deliveries/{id}/opened'],
+									[
+										'Mobile',
+										'mobileListCategories',
+										'GET',
+										'/mobile/notification-categories',
+									],
+									['Mobile', 'mobileRegisterSubscription', 'POST', '/mobile/subscriptions'],
+									[
+										'Mobile',
+										'mobileSubscriptionLogin',
+										'POST',
+										'/mobile/subscriptions/{id}/login',
+									],
+									[
+										'Mobile',
+										'mobileReplaceSubscriptionToken',
+										'POST',
+										'/mobile/subscriptions/{id}/token',
+									],
+									[
+										'Mobile',
+										'mobileSubscriptionSession',
+										'POST',
+										'/mobile/subscriptions/{id}/session',
+									],
+									[
+										'Mobile',
+										'mobileSubscriptionLogout',
+										'POST',
+										'/mobile/subscriptions/{id}/logout',
+									],
+									[
+										'Mobile',
+										'mobileSubscriptionOptOut',
+										'POST',
+										'/mobile/subscriptions/{id}/opt-out',
+									],
+									[
+										'Mobile',
+										'mobileSubscriptionOptIn',
+										'POST',
+										'/mobile/subscriptions/{id}/opt-in',
+									],
+									[
+										'Mobile',
+										'mobileSubscriptionUpsertAttributes',
+										'PUT',
+										'/mobile/subscriptions/{id}/attributes',
+									],
+								] as const
+							).map(([tag, op, method, path]) => (
 								<tr key={op} className="border-b border-border last:border-0">
 									<td className="px-4 py-2.5">{tag}</td>
 									<td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
 										{op}
 									</td>
 									<td className="px-4 py-2.5 font-mono text-xs text-foreground sm:text-sm">
-										{path}
+										<Link
+											to={apiReferenceOp(tag, method, path)}
+											className="underline underline-offset-2"
+										>
+											{method} {path}
+										</Link>
 									</td>
 								</tr>
 							))}
@@ -1169,7 +1195,10 @@ try {
 				</H3>
 				<P>
 					Example: fetch a Campaign that Multi-send created — schemas in the{' '}
-					<Link to="/api-reference" className="font-medium text-foreground underline underline-offset-2">
+					<Link
+						to={apiReferenceOp('Campaigns', 'GET', '/campaigns/{id}')}
+						className="font-medium text-foreground underline underline-offset-2"
+					>
 						API Reference
 					</Link>
 					.

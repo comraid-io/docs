@@ -233,6 +233,9 @@ await ComRaid.optIn();`}
 					<InlineCode>getCapabilities(): Promise&lt;Capabilities&gt;</InlineCode> — reads
 					platform notification / exact-alarm capability from the native SDK.
 				</P>
+				<ParamTable
+					rows={[['—', '—', '—', 'No parameters']]}
+				/>
 				<P>
 					<strong className="font-medium text-foreground">Returns:</strong>{' '}
 					<InlineCode>Promise&lt;Capabilities&gt;</InlineCode> —{' '}
@@ -246,6 +249,9 @@ await ComRaid.optIn();`}
 					Subscription; on iOS, still call <InlineCode>register()</InlineCode> after the APNs
 					token is forwarded natively.
 				</P>
+				<ParamTable
+					rows={[['—', '—', '—', 'No parameters']]}
+				/>
 				<P>
 					<strong className="font-medium text-foreground">Returns:</strong>{' '}
 					<InlineCode>Promise&lt;boolean&gt;</InlineCode> — whether permission was granted
@@ -253,6 +259,13 @@ await ComRaid.optIn();`}
 				<P>
 					<InlineCode>register(): Promise&lt;void&gt;</InlineCode> — registers (or refreshes)
 					the push Subscription with the current device token.
+				</P>
+				<ParamTable
+					rows={[['—', '—', '—', 'No parameters']]}
+				/>
+				<P>
+					<strong className="font-medium text-foreground">Returns:</strong>{' '}
+					<InlineCode>Promise&lt;void&gt;</InlineCode>
 				</P>
 				<CodeBlock
 					language="ts"
@@ -278,17 +291,42 @@ await ComRaid.register();`}
 					]}
 				/>
 				<P>
+					<strong className="font-medium text-foreground">Returns:</strong>{' '}
+					<InlineCode>Promise&lt;void&gt;</InlineCode>
+				</P>
+				<P>
 					<InlineCode>logout(): Promise&lt;void&gt;</InlineCode> — clears Login. Subscription
 					becomes <strong className="font-medium text-foreground">Inactive</strong>; stored
 					credential may still allow Contact-level opt-in/out.
+				</P>
+				<ParamTable
+					rows={[['—', '—', '—', 'No parameters']]}
+				/>
+				<P>
+					<strong className="font-medium text-foreground">Returns:</strong>{' '}
+					<InlineCode>Promise&lt;void&gt;</InlineCode>
 				</P>
 				<P>
 					<InlineCode>optOut(): Promise&lt;void&gt;</InlineCode> — opts the Contact out of the
 					push Channel (all Subscriptions for that Contact).
 				</P>
+				<ParamTable
+					rows={[['—', '—', '—', 'No parameters']]}
+				/>
+				<P>
+					<strong className="font-medium text-foreground">Returns:</strong>{' '}
+					<InlineCode>Promise&lt;void&gt;</InlineCode>
+				</P>
 				<P>
 					<InlineCode>optIn(): Promise&lt;void&gt;</InlineCode> — opts the Contact back into the
 					push Channel.
+				</P>
+				<ParamTable
+					rows={[['—', '—', '—', 'No parameters']]}
+				/>
+				<P>
+					<strong className="font-medium text-foreground">Returns:</strong>{' '}
+					<InlineCode>Promise&lt;void&gt;</InlineCode>
 				</P>
 				<CodeBlock
 					language="ts"
@@ -530,7 +568,9 @@ await ComRaid.cancel(timer.id);`}
 								</td>
 								<td className="px-4 py-2.5">
 									HTTP-only until a product/SDK wrapper lands — see{' '}
-									<Link to="/api-reference">API Reference</Link>
+									<Link to="/api-reference#tag/mobile/POST/mobile/subscriptions/{id}/session">
+										API Reference
+									</Link>
 								</td>
 							</tr>
 							<tr>

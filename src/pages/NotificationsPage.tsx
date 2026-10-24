@@ -98,8 +98,14 @@ Content-Type: application/json
 					<li>
 						<InlineCode>image_url</InlineCode> must be a publicly reachable HTTP(S)
 						URL (devices fetch it). Upload via{' '}
-						<InlineCode>POST /media</InlineCode> (API key) or the dashboard composer,
-						or host the file yourself and paste the URL.
+						<Link
+							className="underline underline-offset-4"
+							to="/api-reference#tag/media/POST/media"
+						>
+							<InlineCode>POST /media</InlineCode>
+						</Link>{' '}
+						(API key) or the dashboard composer, or host the file yourself and paste the
+						URL.
 					</li>
 					<li>
 						Optional <InlineCode>actions</InlineCode> (max 3): stable{' '}
@@ -148,9 +154,9 @@ Content-Type: application/json
 }`}
 				/>
 				<P>
-					Built-in audiences use <InlineCode>seg_sys_*</InlineCode> ids (for example{' '}
+					Built-in Segments use <InlineCode>seg_sys_*</InlineCode> ids (for example{' '}
 					<InlineCode>seg_sys_subscribed</InlineCode> for all Contacts with an Active
-					push Endpoint). Saved segments use UUIDs. Preview-only{' '}
+					push Endpoint). Saved Segments use UUIDs. Preview-only{' '}
 					<InlineCode>platforms</InlineCode> belongs on{' '}
 					<InlineCode>POST /messages/targeting/preview</InlineCode>, not inside
 					create <InlineCode>targeting</InlineCode> — send platform filters under{' '}
@@ -235,32 +241,25 @@ Content-Type: application/json
   ]
 }`}
 				/>
-				<CodeBlock
-					language="json"
-					code={`{
-  "campaign_id": "0a1b2c3d-4e5f-6789-abcd-ef0123456789",
-  "channel": "push",
-  "status": "queued",
-  "message_count": 2,
-  "messages": [
-    {
-      "message_id": "11111111-1111-4111-8111-111111111111",
-      "external_user_id": "user_a",
-      "status": "queued",
-      "delivery_count": 1
-    },
-    {
-      "message_id": "22222222-2222-4222-8222-222222222222",
-      "external_user_id": "user_b",
-      "status": "queued",
-      "delivery_count": 1
-    }
-  ]
-}`}
-				/>
 				<P>
-					Inspect with <InlineCode>GET /campaigns/{'{id}'}</InlineCode>. Child Messages use
-					the same outcome vocabulary as Single send and Broadcast.
+					A successful create returns <InlineCode>202 Accepted</InlineCode> with{' '}
+					<InlineCode>campaign_id</InlineCode>, rollup <InlineCode>status</InlineCode>,{' '}
+					<InlineCode>message_count</InlineCode>, and per-recipient child Message rows.
+					Full create and poll schemas are in the{' '}
+					<Link
+						className="underline underline-offset-4"
+						to="/api-reference#tag/campaigns/POST/campaigns"
+					>
+						API Reference
+					</Link>
+					. Inspect later with{' '}
+					<Link
+						className="underline underline-offset-4"
+						to="/api-reference#tag/campaigns/GET/campaigns/{id}"
+					>
+						<InlineCode>GET /campaigns/{'{id}'}</InlineCode>
+					</Link>
+					. Child Messages use the same outcome vocabulary as Single send and Broadcast.
 				</P>
 			</section>
 
@@ -272,7 +271,10 @@ Content-Type: application/json
 					<InlineCode>message_id</InlineCode>, rollup <InlineCode>status</InlineCode>,{' '}
 					<InlineCode>delivery_count</InlineCode>, and per-recipient rows. Full create and
 					poll schemas are in the{' '}
-					<Link className="underline underline-offset-4" to="/api-reference">
+					<Link
+						className="underline underline-offset-4"
+						to="/api-reference#tag/messages/POST/messages"
+					>
 						API Reference
 					</Link>
 					.
@@ -301,7 +303,10 @@ Authorization: Bearer cr_sk_...`}
 					per Delivery). Per-row <InlineCode>action_id</InlineCode> appears after an opened
 					ack with that id — see <Link to="/acknowledgements">Acknowledgements</Link>. Browse
 					the full schema under Messages in the{' '}
-					<Link className="underline underline-offset-4" to="/api-reference">
+					<Link
+						className="underline underline-offset-4"
+						to="/api-reference#tag/messages/GET/messages/{id}"
+					>
 						API Reference
 					</Link>
 					.
@@ -352,7 +357,10 @@ Content-Type: application/json
 				<P>
 					The preview response returns contact and active-endpoint counts (optionally split by
 					platform). See the{' '}
-					<Link className="underline underline-offset-4" to="/api-reference">
+					<Link
+						className="underline underline-offset-4"
+						to="/api-reference#tag/messages/POST/messages/targeting/preview"
+					>
 						API Reference
 					</Link>{' '}
 					for the exact schema.

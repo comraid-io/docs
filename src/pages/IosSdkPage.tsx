@@ -106,6 +106,22 @@ export function IosSdkPage() {
 					<strong className="font-medium text-foreground">CocoaPods:</strong>
 				</P>
 				<CodeBlock language="ruby" code={`pod 'ComRaid'`} />
+				<P>
+					Configure APNs (or FCM-for-iOS) credentials under Push → Push settings → Platforms.
+					Related:{' '}
+					<Link className="underline" to="/fcm-setup">
+						Push provider setup
+					</Link>
+					,{' '}
+					<Link className="underline" to="/migration/onesignal">
+						Migrate from OneSignal
+					</Link>
+					,{' '}
+					<Link className="underline" to="/notifications">
+						Notifications
+					</Link>
+					.
+				</P>
 			</section>
 
 			<section className="space-y-3">
@@ -780,8 +796,11 @@ try ComRaid.shared.cancelTimer(id: "focus-1")`}
 					<InlineCode>POST /mobile/subscriptions/{'{id}'}/session</InlineCode>) has{' '}
 					<strong className="font-medium text-foreground">no</strong> iOS SDK wrapper.
 					Call it via the Mobile HTTP API /{' '}
-					<Link to="/api-reference">API Reference</Link> until product work adds an SDK
-					method — do not invent a client method from this page.
+					<Link to="/api-reference#tag/mobile/POST/mobile/subscriptions/{id}/session">
+						API Reference
+					</Link>{' '}
+					until product work adds an SDK method — do not invent a client method from this
+					page.
 				</P>
 				<Ul>
 					<li>
