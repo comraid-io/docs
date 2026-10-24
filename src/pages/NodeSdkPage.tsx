@@ -478,7 +478,7 @@ request<TResponse>(options: RequestOptions): Promise<TResponse>`}
 									param: 'input.data',
 									type: 'Record<string, unknown>',
 									required: 'no',
-									description: 'Custom data payload.',
+									description: 'Custom data object.',
 								},
 								{
 									param: 'input.send_at',
@@ -512,7 +512,7 @@ request<TResponse>(options: RequestOptions): Promise<TResponse>`}
 							<InlineCode>createMessage</InlineCode> (Broadcast)
 						</H4>
 						<P>
-							Same optional fields as <InlineCode>send</InlineCode>, except audience is{' '}
+							Same optional fields as <InlineCode>send</InlineCode>, except Broadcast uses{' '}
 							<InlineCode>targeting</InlineCode> instead of <InlineCode>to</InlineCode>.
 						</P>
 						<ParamTable
