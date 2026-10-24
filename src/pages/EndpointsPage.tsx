@@ -121,12 +121,15 @@ Authorization: Bearer cr_sk_...`}
 					<InlineCode>skipped</InlineCode> when a Contact is Opted out.
 				</P>
 				<Callout>
-					From the device (App ID + subscription credential), use{' '}
+					From the app (App ID + Subscription credential), use{' '}
 					<InlineCode>POST /mobile/subscriptions/{'{id}'}/opt-out</InlineCode> and{' '}
 					<InlineCode>POST /mobile/subscriptions/{'{id}'}/opt-in</InlineCode> — same Contact
 					Channel gate, different auth. SDKs wrap these as <InlineCode>optOut</InlineCode> /{' '}
 					<InlineCode>optIn</InlineCode>. Request bodies and responses are in the{' '}
-					<Link className="underline underline-offset-4" to="/api-reference">
+					<Link
+						className="underline underline-offset-4"
+						to="/api-reference#tag/mobile/POST/mobile/subscriptions/{id}/opt-out"
+					>
 						API Reference
 					</Link>
 					.
