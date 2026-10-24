@@ -63,7 +63,10 @@ export function AndroidSdkPage() {
 					<InlineCode>mobileSubscriptionSession</InlineCode> exists in the Mobile OpenAPI
 					but has <strong className="font-medium text-foreground">no SDK method</strong> —
 					call it over HTTP directly until a wrapper lands. See{' '}
-					<Link className="underline" to="/api-reference">
+					<Link
+						className="underline"
+						to="/api-reference#tag/mobile/POST/mobile/subscriptions/{id}/session"
+					>
 						API Reference
 					</Link>
 					.
@@ -109,7 +112,7 @@ export function AndroidSdkPage() {
 					<strong className="font-medium text-foreground">before</strong> permission / token
 					acquisition (Android 13+). Then request permission (or call{' '}
 					<InlineCode>register</InlineCode> when already granted) and{' '}
-					<InlineCode>login</InlineCode> to bind the device Subscription to a Contact.
+					<InlineCode>login</InlineCode> to bind the Subscription to a Contact.
 				</P>
 				<CodeBlock
 					language="kotlin"
