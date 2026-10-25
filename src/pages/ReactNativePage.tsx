@@ -188,6 +188,51 @@ await ComRaid.logout(); // Subscription becomes Inactive`}
 			</section>
 
 			<section className="space-y-3">
+				<H2>SubscribeBanner</H2>
+				<P>
+					After <InlineCode>initialize</InlineCode>, use the first-party{' '}
+					<InlineCode>SubscribeBanner</InlineCode> React component for OS notification
+					permission → register a <strong className="font-medium text-foreground">Subscription</strong>{' '}
+					→ optional <strong className="font-medium text-foreground">Login</strong> with an{' '}
+					<strong className="font-medium text-foreground">External user ID</strong> (and Identity
+					verification <InlineCode>jwt</InlineCode> when your Project requires it). Omit identity
+					props to leave an <strong className="font-medium text-foreground">Anonymous contact</strong>{' '}
+					after register. The banner never drives Channel Opted out — it does not call{' '}
+					<InlineCode>optIn</InlineCode> / <InlineCode>optOut</InlineCode>.
+				</P>
+				<P>
+					Secondary dismiss only notifies your app via <InlineCode>onDismiss</InlineCode>; the SDK
+					does not persist snooze / re-prompt intervals. Denied permission shows recovery copy and
+					an optional <InlineCode>onPermissionDenied</InlineCode> host callback (opening OS Settings
+					is your job if you want it).
+				</P>
+				<CodeBlock
+					language="tsx"
+					code={`import { useState } from 'react';
+import { ComRaid, SubscribeBanner } from '@comraid/react-native';
+
+await ComRaid.initialize({
+  appId: 'cr_app_your_id',
+  ios: { apnsEnvironment: 'sandbox' },
+});
+
+function Prompt() {
+  const [visible, setVisible] = useState(true);
+  if (!visible) return null;
+  return (
+    <SubscribeBanner
+      externalUserId="user_123" // omit for Anonymous contact after register
+      // jwt={jwtFromYourBackend}
+      onDismiss={() => setVisible(false)}
+      onSuccess={() => setVisible(false)}
+      onError={(err) => console.warn(err)}
+    />
+  );
+}`}
+				/>
+			</section>
+
+			<section className="space-y-3">
 				<H2>Receive and present</H2>
 				<P>
 					JS APIs match RNFirebase messaging names. Data-only Notifications never auto-draw;
