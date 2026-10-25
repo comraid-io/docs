@@ -775,13 +775,13 @@ try ComRaid.shared.cancelTimer(id: "focus-1")`}
 					<strong className="font-medium text-foreground">subset</strong> of the Swift
 					API for React Native / ObjC hosts: configure, APNs token, permission, register,
 					login/logout, opt-in/out, capabilities, schedule/cancel/pendingSchedules,{' '}
-					<InlineCode>startTimer</InlineCode>, Attributes, and ACK helpers.
+					<InlineCode>startTimer</InlineCode>,{' '}
+					<InlineCode>setDeviceProperties</InlineCode>, Attributes, and ACK helpers.
 				</P>
 				<P>
 					It does <strong className="font-medium text-foreground">not</strong> mirror full
 					Swift parity (for example timer pause/resume/list,{' '}
 					<InlineCode>onPushTokenRefresh</InlineCode>,{' '}
-					<InlineCode>setDeviceProperties</InlineCode>,{' '}
 					<InlineCode>handleRemoteNotification</InlineCode> /{' '}
 					<InlineCode>handleNotificationResponse</InlineCode>, or{' '}
 					<InlineCode>RemoteNotificationDisplay</InlineCode>). Prefer the Swift{' '}
