@@ -312,8 +312,6 @@ for (const file of scanned) {
 		const required = [
 			'getCapabilities',
 			'requestNotificationPermission',
-			'optIn',
-			'optOut',
 			'setDeviceProperties',
 			'setAttributes',
 			'acknowledgeDelivered',
@@ -331,6 +329,17 @@ for (const file of scanned) {
 			if (!rnPage.text.includes(needle)) {
 				fail(`ReactNativePage missing Depth-B surface: ${needle}`);
 			}
+		}
+		// Soft-hide Channel optIn/optOut from V1 RN method tables / quickstarts
+		// (APIs remain callable on the TurboModule; do not re-advertise here).
+		if (/ComRaid\.optIn\s*\(/.test(rnPage.text) || /ComRaid\.optOut\s*\(/.test(rnPage.text)) {
+			fail('ReactNativePage must not advertise ComRaid.optIn/optOut in examples');
+		}
+		if (
+			/<InlineCode>optIn\(/.test(rnPage.text) ||
+			/<InlineCode>optOut\(/.test(rnPage.text)
+		) {
+			fail('ReactNativePage must not document optIn/optOut method signatures');
 		}
 		if (!rnPage.text.includes('<H2>Errors</H2>') && !rnPage.text.includes('<H3>Errors</H3>')) {
 			fail('ReactNativePage must include an Errors subsection');
@@ -626,7 +635,7 @@ for (const file of scanned) {
 {
 	const rnPage = pages.find((p) => /ReactNativePage\.tsx$/.test(p.path));
 	if (rnPage) {
-		for (const method of ['getCapabilities', 'register', 'logout', 'optOut', 'optIn']) {
+		for (const method of ['getCapabilities', 'register', 'logout']) {
 			// Prefer the signature form so prose mentions of the name do not false-pass.
 			const sig = `<InlineCode>${method}(`;
 			const idx = rnPage.text.indexOf(sig);
