@@ -177,9 +177,7 @@ await ComRaid.login('user_123', jwtFromYourBackend); // Identity verification JW
 await ComRaid.setDeviceProperties({ appVersion: '1.2.0', model: 'Pixel 8' });
 await ComRaid.setAttributes({ plan: 'premium' });
 
-await ComRaid.logout(); // Subscription becomes Inactive
-await ComRaid.optOut(); // Contact Opted out of push (all Subscriptions)
-await ComRaid.optIn();`}
+await ComRaid.logout(); // Subscription becomes Inactive`}
 				/>
 				<Callout>
 					Migrating from <InlineCode>@react-native-firebase/messaging</InlineCode> or Notifee?
@@ -187,6 +185,51 @@ await ComRaid.optIn();`}
 					do not run two messaging services). Data-only Content:{' '}
 					<Link to="/notifications">Notifications</Link>.
 				</Callout>
+			</section>
+
+			<section className="space-y-3">
+				<H2>SubscribeBanner</H2>
+				<P>
+					After <InlineCode>initialize</InlineCode>, use the first-party{' '}
+					<InlineCode>SubscribeBanner</InlineCode> React component for OS notification
+					permission → register a <strong className="font-medium text-foreground">Subscription</strong>{' '}
+					→ optional <strong className="font-medium text-foreground">Login</strong> with an{' '}
+					<strong className="font-medium text-foreground">External user ID</strong> (and Identity
+					verification <InlineCode>jwt</InlineCode> when your Project requires it). Omit identity
+					props to leave an <strong className="font-medium text-foreground">Anonymous contact</strong>{' '}
+					after register. The banner never drives Channel Opted out — it does not call{' '}
+					<InlineCode>optIn</InlineCode> / <InlineCode>optOut</InlineCode>.
+				</P>
+				<P>
+					Secondary dismiss only notifies your app via <InlineCode>onDismiss</InlineCode>; the SDK
+					does not persist snooze / re-prompt intervals. Denied permission shows recovery copy and
+					an optional <InlineCode>onPermissionDenied</InlineCode> host callback (opening OS Settings
+					is your job if you want it).
+				</P>
+				<CodeBlock
+					language="tsx"
+					code={`import { useState } from 'react';
+import { ComRaid, SubscribeBanner } from '@comraid/react-native';
+
+await ComRaid.initialize({
+  appId: 'cr_app_your_id',
+  ios: { apnsEnvironment: 'sandbox' },
+});
+
+function Prompt() {
+  const [visible, setVisible] = useState(true);
+  if (!visible) return null;
+  return (
+    <SubscribeBanner
+      externalUserId="user_123" // omit for Anonymous contact after register
+      // jwt={jwtFromYourBackend}
+      onDismiss={() => setVisible(false)}
+      onSuccess={() => setVisible(false)}
+      onError={(err) => console.warn(err)}
+    />
+  );
+}`}
+				/>
 			</section>
 
 			<section className="space-y-3">
@@ -353,30 +396,7 @@ await ComRaid.register();`}
 				</P>
 				<P>
 					<InlineCode>logout(): Promise&lt;void&gt;</InlineCode> — clears Login. Subscription
-					becomes <strong className="font-medium text-foreground">Inactive</strong>; stored
-					credential may still allow Contact-level opt-in/out.
-				</P>
-				<ParamTable
-					rows={[['—', '—', '—', 'No parameters']]}
-				/>
-				<P>
-					<strong className="font-medium text-foreground">Returns:</strong>{' '}
-					<InlineCode>Promise&lt;void&gt;</InlineCode>
-				</P>
-				<P>
-					<InlineCode>optOut(): Promise&lt;void&gt;</InlineCode> — opts the Contact out of the
-					push Channel (all Subscriptions for that Contact).
-				</P>
-				<ParamTable
-					rows={[['—', '—', '—', 'No parameters']]}
-				/>
-				<P>
-					<strong className="font-medium text-foreground">Returns:</strong>{' '}
-					<InlineCode>Promise&lt;void&gt;</InlineCode>
-				</P>
-				<P>
-					<InlineCode>optIn(): Promise&lt;void&gt;</InlineCode> — opts the Contact back into the
-					push Channel.
+					becomes <strong className="font-medium text-foreground">Inactive</strong>.
 				</P>
 				<ParamTable
 					rows={[['—', '—', '—', 'No parameters']]}
@@ -388,9 +408,7 @@ await ComRaid.register();`}
 				<CodeBlock
 					language="ts"
 					code={`await ComRaid.login('user_123', jwtFromYourBackend);
-await ComRaid.logout();
-await ComRaid.optOut();
-await ComRaid.optIn();`}
+await ComRaid.logout();`}
 				/>
 
 				<H3>Properties and Attributes</H3>
