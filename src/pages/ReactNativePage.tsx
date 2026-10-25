@@ -177,9 +177,7 @@ await ComRaid.login('user_123', jwtFromYourBackend); // Identity verification JW
 await ComRaid.setDeviceProperties({ appVersion: '1.2.0', model: 'Pixel 8' });
 await ComRaid.setAttributes({ plan: 'premium' });
 
-await ComRaid.logout(); // Subscription becomes Inactive
-await ComRaid.optOut(); // Contact Opted out of push (all Subscriptions)
-await ComRaid.optIn();`}
+await ComRaid.logout(); // Subscription becomes Inactive`}
 				/>
 				<Callout>
 					Migrating from <InlineCode>@react-native-firebase/messaging</InlineCode> or Notifee?
@@ -353,30 +351,7 @@ await ComRaid.register();`}
 				</P>
 				<P>
 					<InlineCode>logout(): Promise&lt;void&gt;</InlineCode> — clears Login. Subscription
-					becomes <strong className="font-medium text-foreground">Inactive</strong>; stored
-					credential may still allow Contact-level opt-in/out.
-				</P>
-				<ParamTable
-					rows={[['—', '—', '—', 'No parameters']]}
-				/>
-				<P>
-					<strong className="font-medium text-foreground">Returns:</strong>{' '}
-					<InlineCode>Promise&lt;void&gt;</InlineCode>
-				</P>
-				<P>
-					<InlineCode>optOut(): Promise&lt;void&gt;</InlineCode> — opts the Contact out of the
-					push Channel (all Subscriptions for that Contact).
-				</P>
-				<ParamTable
-					rows={[['—', '—', '—', 'No parameters']]}
-				/>
-				<P>
-					<strong className="font-medium text-foreground">Returns:</strong>{' '}
-					<InlineCode>Promise&lt;void&gt;</InlineCode>
-				</P>
-				<P>
-					<InlineCode>optIn(): Promise&lt;void&gt;</InlineCode> — opts the Contact back into the
-					push Channel.
+					becomes <strong className="font-medium text-foreground">Inactive</strong>.
 				</P>
 				<ParamTable
 					rows={[['—', '—', '—', 'No parameters']]}
@@ -388,9 +363,7 @@ await ComRaid.register();`}
 				<CodeBlock
 					language="ts"
 					code={`await ComRaid.login('user_123', jwtFromYourBackend);
-await ComRaid.logout();
-await ComRaid.optOut();
-await ComRaid.optIn();`}
+await ComRaid.logout();`}
 				/>
 
 				<H3>Properties and Attributes</H3>
