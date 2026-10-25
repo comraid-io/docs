@@ -110,14 +110,79 @@ Content-Type: application/json
 					<li>
 						Optional <InlineCode>actions</InlineCode> (max 3): stable{' '}
 						<InlineCode>id</InlineCode> + label <InlineCode>text</InlineCode>{' '}
-						(optional Android <InlineCode>icon</InlineCode>). When present,
-						Android is data-only (no system-tray notification) — without
-						app-owned local display, users may see nothing. iOS still gets an
-						APNs alert; buttons need the{' '}
-						<InlineCode>comraid.actions</InlineCode> category. See{' '}
-						<Link to="/sdks/react-native">React Native SDK</Link>. Omit or use
-						an empty array for today’s hybrid notification+data sends without
-						buttons.
+						(optional Android <InlineCode>icon</InlineCode>). Without{' '}
+						<InlineCode>data_only</InlineCode>, actions still use today’s hybrid
+						path (Android data-oriented; APNs may still alert). Prefer explicit{' '}
+						<InlineCode>data_only: true</InlineCode> when the OS must not draw.
+						See <Link to="/sdks/react-native">React Native SDK</Link> and{' '}
+						<Link to="/migration/rnfirebase">Migrate from RNFirebase</Link>.
+					</li>
+				</Ul>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Data-only Notifications</H2>
+				<P>
+					Set <InlineCode>content.push.data_only: true</InlineCode> for a{' '}
+					<strong className="font-medium text-foreground">Data-only Notification</strong>
+					: the Provider omits system tray UI (no FCM <InlineCode>notification</InlineCode>{' '}
+					block / no APNs alert). Optional <InlineCode>title</InlineCode>,{' '}
+					<InlineCode>body</InlineCode>, and <InlineCode>actions</InlineCode> are app or SDK
+					hints (for example <InlineCode>presentNotification</InlineCode>). Top-level Message{' '}
+					<InlineCode>data</InlineCode> must be a non-empty object. When{' '}
+					<InlineCode>data_only</InlineCode> is false or omitted, <InlineCode>title</InlineCode>{' '}
+					and <InlineCode>body</InlineCode> remain required. Same rules for Single send,
+					Broadcast, and Multi-send child Content. API /{' '}
+					<Link to="/sdks/node">@comraid/node</Link> only — no dashboard toggle.
+				</P>
+				<CodeBlock
+					language="http"
+					code={`POST ${API_BASE}/messages
+Authorization: Bearer cr_sk_...
+Idempotency-Key: acme_rematch_m100
+Content-Type: application/json
+
+{
+  "channel": "push",
+  "to": {
+    "external_user_ids": ["player_42"]
+  },
+  "data": {
+    "type": "rematch",
+    "match_id": "m_100"
+  },
+  "content": {
+    "push": {
+      "data_only": true,
+      "title": "Rematch?",
+      "body": "Player_7 wants to play again.",
+      "platforms": ["android", "ios"],
+      "actions": [
+        { "id": "accept", "text": "Accept" },
+        { "id": "reject", "text": "Reject" }
+      ]
+    }
+  }
+}`}
+				/>
+				<Ul>
+					<li>
+						Delivered is recorded on device/SDK receive ACK; opened is not implied by
+						receive (CTR stays meaningful).
+					</li>
+					<li>
+						Android force-stopped apps and iOS background delivery are best-effort —
+						see <Link to="/migration/rnfirebase">Migrate from RNFirebase</Link>.
+					</li>
+					<li>
+						Schemas:{' '}
+						<Link
+							className="underline underline-offset-4"
+							to="/api-reference#tag/messages/POST/messages"
+						>
+							API Reference
+						</Link>
+						.
 					</li>
 				</Ul>
 			</section>

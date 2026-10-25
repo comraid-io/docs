@@ -17,6 +17,7 @@ import {ErrorsPage} from '@/pages/ErrorsPage';
 import {FcmSetupPage} from '@/pages/FcmSetupPage';
 import {GettingStartedPage} from '@/pages/GettingStartedPage';
 import {MigrationOnesignalPage} from '@/pages/MigrationOnesignalPage';
+import {MigrationRnfirebasePage} from '@/pages/MigrationRnfirebasePage';
 import {AndroidSdkPage} from '@/pages/AndroidSdkPage';
 import {IosSdkPage} from '@/pages/IosSdkPage';
 import {NodeSdkPage} from '@/pages/NodeSdkPage';
@@ -40,6 +41,10 @@ export function App() {
 						<Route
 							path="migration/onesignal"
 							element={<MigrationOnesignalPage />}
+						/>
+						<Route
+							path="migration/rnfirebase"
+							element={<MigrationRnfirebasePage />}
 						/>
 						<Route path="sdks/node" element={<NodeSdkPage />} />
 						<Route path="sdks/android" element={<AndroidSdkPage />} />
