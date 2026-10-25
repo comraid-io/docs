@@ -1653,8 +1653,19 @@ components:
           properties:
             push:
               type: object
-              required: [title, body]
+              description: >
+                Push Content. When `data_only` is false or omitted, `title` and `body`
+                are required. When `data_only` is true, top-level Message `data` must be
+                a non-empty object; `title`/`body` are optional app hints and actions
+                remain allowed. The Provider does not present system tray UI for data-only.
               properties:
+                data_only:
+                  type: boolean
+                  default: false
+                  description: >
+                    When true, deliver a Data-only Notification: no FCM notification block
+                    / APNs alert; optional title, body, and actions are app/SDK hints.
+                    Requires non-empty Message `data`.
                 title: { type: string }
                 body: { type: string }
                 image_url:
@@ -1751,8 +1762,17 @@ components:
                 properties:
                   push:
                     type: object
-                    required: [title, body]
+                    description: >
+                      Per-recipient Push Content. Same `data_only` rules as Message create:
+                      title/body required unless `data_only` is true (then recipient `data`
+                      must be a non-empty object).
                     properties:
+                      data_only:
+                        type: boolean
+                        default: false
+                        description: >
+                          When true, Data-only Notification for this recipient; no system
+                          tray UI from the Provider. Requires non-empty recipient `data`.
                       title: { type: string }
                       body: { type: string }
                       image_url: { type: string, nullable: true }

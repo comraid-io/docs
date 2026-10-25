@@ -18,6 +18,10 @@ export const navSections: NavSection[] = [
 			{title: 'Authentication', href: '/authentication'},
 			{title: 'Push providers', href: '/fcm-setup'},
 			{title: 'Migrate from OneSignal', href: '/migration/onesignal'},
+			{
+				title: 'Migrate from RNFirebase',
+				href: '/migration/rnfirebase',
+			},
 		],
 	},
 	{

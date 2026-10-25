@@ -39,7 +39,7 @@ export function ReactNativePage() {
 	return (
 		<DocPage
 			title="React Native SDK"
-			description="Thin TurboModule bridge over the ComRaid Android and Apple SDKs (@comraid/react-native): initialize with ConfigureOptions, register a Subscription, Login with external_user_id, and schedule local notifications."
+			description="Thin TurboModule bridge over the ComRaid Android and Apple SDKs (@comraid/react-native): initialize, register, Login, RNFirebase-shaped receive events, presentNotification, and local schedules."
 		>
 			<section className="space-y-3">
 				<P>
@@ -75,6 +75,9 @@ export function ReactNativePage() {
 					language="json"
 					code={`{
   "expo": {
+    "android": {
+      "googleServicesFile": "./google-services.json"
+    },
     "plugins": [
       [
         "@comraid/react-native",
@@ -82,7 +85,8 @@ export function ReactNativePage() {
           "android": {
             "defaultChannelId": "general",
             "defaultChannelName": "General",
-            "smallIconResourceName": "ic_notification"
+            "smallIconResourceName": "ic_notification",
+            "notificationColor": "#111827"
           },
           "ios": {
             "storageSuiteName": "com.example.app.comraid",
@@ -96,7 +100,11 @@ export function ReactNativePage() {
 				/>
 				<Ul>
 					<li>
-						Writes Android meta-data for default channel / small icon (
+						Applies Google Services and host <InlineCode>firebase-messaging</InlineCode> from{' '}
+						<InlineCode>android.googleServicesFile</InlineCode> (Expo config or plugin option)
+					</li>
+					<li>
+						Writes Android meta-data for default channel / small icon / color (
 						<InlineCode>com.comraid.*</InlineCode>)
 					</li>
 					<li>
@@ -106,6 +114,9 @@ export function ReactNativePage() {
 						Registers <InlineCode>com.comraid.android.internal.ComraidMessagingService</InlineCode>{' '}
 						for FCM (disable with <InlineCode>android.includeMessagingService: false</InlineCode>{' '}
 						if the host subclasses it)
+					</li>
+					<li>
+						Wires iOS APNs token + notification delegate without hand-edited AppDelegate
 					</li>
 					<li>
 						Adds iOS <InlineCode>UIBackgroundModes</InlineCode>{' '}
@@ -170,6 +181,46 @@ await ComRaid.logout(); // Subscription becomes Inactive
 await ComRaid.optOut(); // Contact Opted out of push (all Subscriptions)
 await ComRaid.optIn();`}
 				/>
+				<Callout>
+					Migrating from <InlineCode>@react-native-firebase/messaging</InlineCode> or Notifee?
+					See <Link to="/migration/rnfirebase">Migrate from RNFirebase</Link> (migrate-only —
+					do not run two messaging services). Data-only Content:{' '}
+					<Link to="/notifications">Notifications</Link>.
+				</Callout>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Receive and present</H2>
+				<P>
+					JS APIs match RNFirebase messaging names. Data-only Notifications never auto-draw;
+					call <InlineCode>presentNotification</InlineCode> to promote to the tray (action taps
+					auto-ACK opened). Register the background handler from the app entry file before other
+					setup.
+				</P>
+				<CodeBlock
+					language="ts"
+					code={`import { ComRaid } from '@comraid/react-native';
+
+// index.js / entry — before AppRegistry
+ComRaid.setBackgroundMessageHandler(async (message) => {
+  // data-only or background receive
+});
+
+ComRaid.onMessage((message) => {
+  // foreground; sender data keys in message.data
+});
+
+ComRaid.onNotificationOpenedApp((message) => {
+  // background → tap (message.actionId when an action was pressed)
+});
+
+const initial = await ComRaid.getInitialNotification();
+
+const token = await ComRaid.getToken(); // Provider FCM/APNs token
+ComRaid.onTokenRefresh((token) => {});
+
+await ComRaid.presentNotification(message); // optional local tray + actions`}
+				/>
 			</section>
 
 			<section className="space-y-3">
@@ -192,6 +243,12 @@ await ComRaid.optIn();`}
 					rows={[
 						['options.appId', 'string', 'yes', 'Publishable App ID (cr_app_…)'],
 						['options.apiBaseURL', 'string', 'no', 'API base; native default https://api.comraid.io'],
+						[
+							'options.displayForegroundNotifications',
+							'boolean',
+							'no',
+							'Default true: SDK shows non–data-only alerts in the foreground. Set false to handle alerts only via onMessage',
+						],
 						['options.android.defaultChannelId', 'string', 'no', 'Android notification channel id'],
 						['options.android.defaultChannelName', 'string', 'no', 'Android notification channel name'],
 						[
