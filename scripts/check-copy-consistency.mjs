@@ -324,6 +324,7 @@ for (const file of scanned) {
 			'apnsEnvironment',
 			'plugins',
 			'"@comraid/react-native"',
+			'SubscribeBanner',
 		];
 		for (const needle of required) {
 			if (!rnPage.text.includes(needle)) {
@@ -340,6 +341,9 @@ for (const file of scanned) {
 			/<InlineCode>optOut\(/.test(rnPage.text)
 		) {
 			fail('ReactNativePage must not document optIn/optOut method signatures');
+		}
+		if (/\bOptInBanner\b/.test(rnPage.text) || /<OptIn[\s/>]/.test(rnPage.text)) {
+			fail('ReactNativePage must not name SubscribeBanner as OptIn');
 		}
 		if (!rnPage.text.includes('<H2>Errors</H2>') && !rnPage.text.includes('<H3>Errors</H3>')) {
 			fail('ReactNativePage must include an Errors subsection');
