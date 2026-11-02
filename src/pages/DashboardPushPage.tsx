@@ -149,8 +149,8 @@ export function DashboardPushPage() {
 				</Ul>
 				<P>
 					Provider acceptance is not the same as device receipt or open — those need
-					app acknowledgements. Cancel works for <InlineCode>queued</InlineCode>,{' '}
-					<InlineCode>scheduled</InlineCode>, and <InlineCode>processing</InlineCode>{' '}
+					app acknowledgements. Cancel works for <InlineCode>scheduled</InlineCode>{' '}
+					and <InlineCode>processing</InlineCode>{' '}
 					— same semantics as{' '}
 					<Link
 						className="font-medium text-foreground underline-offset-4 hover:underline"
