@@ -3,7 +3,8 @@
  * Copy-consistency: key public docs claims must match OpenAPI / product conventions.
  *
  * Glossary alignment: docs use external_user_id, /messages, /campaigns, cr_sk_,
- * and delivery outcomes sent/delivered/opened/failed/skipped/partial_complete.
+ * delivery outcomes sent/delivered/opened/failed/skipped, and the six Message statuses
+ * scheduled/preparing/processing/completed/failed/cancelled.
  * Notification remains the push-facing guide title; the API path is /messages.
  */
 
@@ -60,7 +61,7 @@ const legacyPatterns = [
 		allowPath: /MigrationOnesignalPage\.tsx$/,
 	},
 	{re: /provider_accepted/, label: 'provider_accepted (customer term is sent)'},
-	{re: /partial_failed/, label: 'partial_failed (use partial_complete)'},
+	{re: /partial_(?:failed|complete)\b/, label: 'partial Message status (use completed with failure counts)'},
 	{re: /\/deliveries\/\{id\}\/received/, label: '/deliveries/{id}/received (use /delivered)'},
 	{
 		// API resource path — allow the docs guide route to="/notifications".
@@ -92,7 +93,7 @@ if (!/Single send/.test(allPageText) || !/Broadcast/.test(allPageText) || !/Mult
 if (!/\/campaigns/.test(allPageText)) {
 	fail('docs must document /campaigns (Multi-send)');
 }
-for (const term of ['sent', 'delivered', 'opened', 'failed', 'skipped', 'partial_complete']) {
+for (const term of ['sent', 'delivered', 'opened', 'failed', 'skipped', 'preparing', 'completed']) {
 	if (!allPageText.includes(term)) {
 		fail(`docs must use delivery/message outcome "${term}"`);
 	}
@@ -161,7 +162,7 @@ for (const file of scanned) {
 			'ComRaidError',
 			'ComRaidTimeoutError',
 			'to="/api-reference"',
-			'partial_complete',
+			'completed',
 			'github.com/comraid-io/comraid-node',
 			'coming soon',
 		]) {

@@ -609,8 +609,11 @@ request<TResponse>(options: RequestOptions): Promise<TResponse>`}
 							]}
 						/>
 						<Returns>
-							<InlineCode>Promise&lt;MessageDetail&gt;</InlineCode> — includes rollup statuses
-							such as <InlineCode>partial_complete</InlineCode>. Delivery outcomes include{' '}
+							<InlineCode>Promise&lt;MessageDetail&gt;</InlineCode> — Message status is one of{' '}
+							<InlineCode>scheduled</InlineCode>, <InlineCode>preparing</InlineCode>,{' '}
+							<InlineCode>processing</InlineCode>, <InlineCode>completed</InlineCode>,{' '}
+							<InlineCode>failed</InlineCode>, or <InlineCode>cancelled</InlineCode>. Delivery
+							outcomes include{' '}
 							<InlineCode>sent</InlineCode>, <InlineCode>delivered</InlineCode>,{' '}
 							<InlineCode>opened</InlineCode>, <InlineCode>failed</InlineCode>, and{' '}
 							<InlineCode>skipped</InlineCode>.

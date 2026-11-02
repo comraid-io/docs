@@ -381,8 +381,7 @@ Authorization: Bearer cr_sk_...`}
 			<section className="space-y-3">
 				<H2>Cancel</H2>
 				<P>
-					Cancel a Message that is still{' '}
-					<InlineCode>queued</InlineCode>, <InlineCode>scheduled</InlineCode>, or{' '}
+					Cancel a Message that is still <InlineCode>scheduled</InlineCode> or{' '}
 					<InlineCode>processing</InlineCode>. Unstarted Deliveries become{' '}
 					<InlineCode>skipped</InlineCode>. Deliveries already accepted by the Provider are
 					not recalled.
@@ -440,14 +439,17 @@ Content-Type: application/json
 				<H2>Lifecycle and outcomes</H2>
 				<Ul>
 					<li>
-						Create → <InlineCode>queued</InlineCode> or{' '}
+						Create → <InlineCode>processing</InlineCode> or{' '}
 						<InlineCode>scheduled</InlineCode> → inspect with GET → optional cancel.
 					</li>
 					<li>
-						Message statuses: <InlineCode>queued</InlineCode>,{' '}
-						<InlineCode>scheduled</InlineCode>, <InlineCode>processing</InlineCode>,{' '}
-						<InlineCode>completed</InlineCode>, <InlineCode>partial_complete</InlineCode>,{' '}
-						<InlineCode>failed</InlineCode>, <InlineCode>cancelled</InlineCode>.
+						Message statuses: <InlineCode>scheduled</InlineCode>,{' '}
+						<InlineCode>preparing</InlineCode> (resolving recipients),{' '}
+						<InlineCode>processing</InlineCode> (sending), <InlineCode>completed</InlineCode>,{' '}
+						<InlineCode>failed</InlineCode>, <InlineCode>cancelled</InlineCode>. A finished
+						Message with at least one successful Delivery is <InlineCode>completed</InlineCode>{' '}
+						and reports failed and skipped counts; one that reached nobody is{' '}
+						<InlineCode>failed</InlineCode>.
 					</li>
 					<li>
 						Delivery outcomes: <InlineCode>queued</InlineCode>,{' '}
