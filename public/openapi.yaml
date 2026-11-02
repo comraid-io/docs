@@ -1849,11 +1849,13 @@ components:
       type: object
       description: >
         Per-Message Delivery rollups. `sent` is Provider-accepted handoff only and
-        must not be treated as device receipt. `delivered` requires a device
-        acknowledgement (or equivalent). `opened` is open/action ACK.
-        `ctr` is opened ÷ delivered (0 when delivered is 0). `failure_reasons`
-        counts failed Deliveries by `error_code` (unknown when missing).
-        Time-series charts and per-attempt history are out of V1 for this summary.
+        must not be treated as device receipt. `delivered` counts Deliveries with
+        `received_at` set (API field `delivered_at`) or `opened_at` set, so an
+        open without a prior delivered ACK still counts as reached. `opened` is
+        open/action ACK. `ctr` is opened ÷ delivered (0 when delivered is 0) and
+        therefore never exceeds 100%. `failure_reasons` counts failed Deliveries
+        by `error_code` (unknown when missing). Time-series charts and
+        per-attempt history are out of V1 for this summary.
       properties:
         status: { type: string }
         humanized_status: { type: string }
@@ -1866,7 +1868,9 @@ components:
             receipt — do not infer delivered from sent.
         delivered:
           type: integer
-          description: Deliveries with device receipt (status delivered or opened, or delivered_at set)
+          description: >
+            Deliveries with a delivered timestamp or an opened timestamp
+            (opened-without-delivered still counts, so CTR cannot exceed 100%).
         opened:
           type: integer
           description: Deliveries with open/action acknowledgement
