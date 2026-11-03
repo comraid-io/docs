@@ -6,3 +6,10 @@ dist/
 .env.local
 *.tsbuildinfo
 .worktrees/
+
+# Fumadocs / Next
+.source
+.next/
+out/
+next-env.d.ts
+

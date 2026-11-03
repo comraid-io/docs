@@ -1,0 +1,9 @@
+{
+  "title": "Get Started",
+  "pages": [
+    "authentication",
+    "push-providers",
+    "migrate-from-onesignal",
+    "migrate-from-rnfirebase"
+  ]
+}

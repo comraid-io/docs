@@ -1,0 +1,11 @@
+{
+  "title": "Guides",
+  "pages": [
+    "contacts",
+    "contact-attributes",
+    "endpoints",
+    "notifications",
+    "segments",
+    "acknowledgements"
+  ]
+}

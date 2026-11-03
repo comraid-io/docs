@@ -29,22 +29,33 @@ FORCE_OPENAPI_SYNC=1 pnpm run sync:openapi
 pnpm run check:openapi
 ```
 
-`pnpm run build` runs `check:openapi` then `sync:openapi`. Sync overwrites a stale
-public file when it still matches the last sync stamp, but refuses when public was
-edited independently (unless `FORCE_OPENAPI_SYNC=1`).
+`pnpm run sync:openapi` overwrites a stale public file when it still matches the last
+sync stamp, but refuses when public was edited independently (unless
+`FORCE_OPENAPI_SYNC=1`). Standalone CI builds (no sibling server) keep the checked-in
+public file.
 
-Standalone CI builds (no sibling server) keep the checked-in public file.
+## Develop (Fumadocs + Next)
 
-## Develop
+Primary local preview is the Fumadocs + Next shell (no Vite or Scalar required):
 
 ```bash
 pnpm install
-pnpm run sync:openapi
 pnpm run dev
+```
+
+Open http://localhost:3000. MDX lives under `content/docs/`. Stub IA routes are gated by
+`pnpm run check:stubs`.
+
+Legacy Vite SPA (temporary, until cutover):
+
+```bash
+pnpm run sync:openapi
+pnpm run dev:vite
 ```
 
 ## Build
 
 ```bash
-pnpm run build
+pnpm run build          # check:stubs + next build
+pnpm run build:vite     # legacy Vite production build + quality gates
 ```
