@@ -10,10 +10,7 @@ export function DocsLayout() {
 
 	return (
 		<div className="min-h-screen bg-background text-foreground">
-			<header
-				className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur"
-				data-scalar-scroll-header
-			>
+			<header className="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur">
 				<div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6">
 					<button
 						type="button"

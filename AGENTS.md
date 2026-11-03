@@ -20,13 +20,14 @@ Canonical map: [`../planning/agent-docs/adr/0011-public-product-surface-hostname
 ## OpenAPI
 
 - Authoritative contract: ComRaid server `src/openapi/openapi.yaml`
-- Site copy: `public/openapi.yaml`
-- Sync with `pnpm run sync:openapi` (discovers `../server/src` in the workspace, or `COMRAID_SERVER_ROOT`)
+- Site copy: `public/openapi.yaml` (public URL `/openapi.yaml`)
+- Sync with `pnpm run sync:openapi` (discovers sibling `server/src` from docs or docs worktrees, or `COMRAID_SERVER_ROOT`)
+- API Reference: Fumadocs OpenAPI under `/reference/api/...` (no Scalar)
 - Do not invent API shapes that disagree with the server OpenAPI
 
 ## Stack
 
-Vite + React + Tailwind CSS v4. Keep docs copy consistent with [`../planning/GLOSSARY.md`](../planning/GLOSSARY.md): **Member**, **Endpoint**, **Subscription**, **Message** (`/messages`), **Campaign** (`/campaigns` for Multi-send), **Notification** (push-facing name), **Single send**, **Broadcast**, **Multi-send**, and `external_user_id`. Delivery outcomes: sent, delivered, skipped, failed; Message statuses: scheduled, preparing, processing, completed, failed, cancelled. Identity verification uses a **JWT** (Login field `jwt`). Unversioned public API paths. The guide route `/notifications` is the push docs page; the API path is `/messages`.
+Fumadocs + Next.js (shipping) with a temporary legacy Vite SPA. Keep docs copy consistent with [`../planning/GLOSSARY.md`](../planning/GLOSSARY.md): **Member**, **Endpoint**, **Subscription**, **Message** (`/messages`), **Campaign** (`/campaigns` for Multi-send), **Notification** (push-facing name), **Single send**, **Broadcast**, **Multi-send**, and `external_user_id`. Delivery outcomes: sent, delivered, skipped, failed; Message statuses: scheduled, preparing, processing, completed, failed, cancelled. Identity verification uses a **JWT** (Login field `jwt`). Unversioned public API paths. The guide route `/notifications` is the push docs page; the API path is `/messages`.
 
 ## Checks
 
