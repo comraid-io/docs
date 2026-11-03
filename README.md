@@ -4,9 +4,13 @@ Customer-facing documentation site for [docs.comraid.io](https://docs.comraid.io
 
 Public hosts: Website https://comraid.io · Dashboard https://app.comraid.io · Docs https://docs.comraid.io · API https://api.comraid.io (unversioned paths: `/messages`, `/campaigns`, …). Canonical map: planning ADR 0011.
 
-Vocabulary follows the workspace [`GLOSSARY.md`](../GLOSSARY.md): **Member**, **Endpoint**, **Subscription**, **Message**, **Notification** (push-facing guide name), **Campaign**, **Single send**, **Broadcast**, **Multi-send**, and `external_user_id`. The guide route `/notifications` is the push docs page; the API path is `/messages`.
+Vocabulary follows the workspace [`GLOSSARY.md`](../GLOSSARY.md): **Member**, **Endpoint**, **Subscription**, **Message**, **Notification** (push-facing guide name), **Campaign**, **Single send**, **Broadcast**, **Multi-send**, and `external_user_id`. The guide route `/guides/notifications` is the push docs page; the API path is `/messages`.
 
 This is the standalone `comraid-io/docs` repository. The ComRaid API/server lives in the sibling `server` repo under the local workspace (`../server`).
+
+## Stack
+
+**Fumadocs + Next.js.** Author MDX under `content/docs/`. The API Reference is generated with Fumadocs OpenAPI (no Scalar). There is no Vite SPA in the shipping path.
 
 ## OpenAPI source of truth
 
@@ -34,9 +38,7 @@ sync stamp, but refuses when public was edited independently (unless
 `FORCE_OPENAPI_SYNC=1`). Standalone CI builds (no sibling server) keep the checked-in
 public file.
 
-## Develop (Fumadocs + Next)
-
-Primary local preview is the Fumadocs + Next app (API Reference via Fumadocs OpenAPI):
+## Develop
 
 ```bash
 pnpm install
@@ -45,20 +47,11 @@ pnpm run dev
 ```
 
 Open http://localhost:3000. MDX lives under `content/docs/`. Generated operation pages live
-under `/reference/api/{tag}/{operationId}`. Quality gates (`pnpm run check:all`) cover OpenAPI
-sync/validate, router coverage, contract examples, MDX copy/glossary consistency, OpenAPI
-Reference operation coverage, and stub IA routes.
+under `/reference/api/{tag}/{operationId}`.
 
-Legacy Vite SPA (temporary, until cutover):
+## Checks and build
 
 ```bash
-pnpm run sync:openapi
-pnpm run dev:vite
-```
-
-## Build
-
-```bash
+pnpm run check:all      # OpenAPI, routes, contracts, copy, reference coverage, stubs, shipping path
 pnpm run build          # check:all + sync:openapi + next build
-pnpm run build:vite     # legacy Vite production build (OpenAPI gates only)
 ```
