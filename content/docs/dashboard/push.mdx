@@ -3,4 +3,37 @@ title: Push
 description: Compose and send Notifications in the Dashboard.
 ---
 
-Stub: Dashboard push.
+Configure FCM, compose Notifications, inspect deliveries, and cancel unstarted sends.
+
+## FCM setup
+
+Under **Push → Push settings → Platforms**, enter Firebase service-account fields (project id, client email, private key). Use **Test credentials** after save to authenticate the saved service account with Google (auth-only). Send a real test push with **Send test** in the composer to a **Test device** (mark Endpoints as Test devices from [Contacts and segments](/dashboard/audience)). Full steps: [Push providers](/get-started/push-providers).
+
+The same Push settings page also has Categories, Identity verification, and Notification attribution — see [Keys and App ID](/dashboard/keys).
+
+## Compose
+
+- Choose a system targeting set (including **All eligible contacts**) or a custom Segment. Broad sends require an explicit acknowledgement. Details: [Contacts and segments](/dashboard/audience).
+- Preview Contact and active-Endpoint counts before send.
+- **Send test** picks from the Project’s Test devices list and sends the draft synchronously. The outcome (accepted, invalid token, or credential/config error) shows inline. Test sends write no Message or Delivery rows and do not move metrics; they ignore Opted out and communication preferences.
+- Optional schedule, platforms, priority, category, and image.
+- Optional custom data as key/value pairs (sent as the Notification `data` object, max 4KB). Leave empty to omit. Do not use keys with the `cr_` prefix — ComRaid injects attribution fields at send time.
+- Optional action buttons (up to 3): stable id + label. Android action sends omit the system notification — without app display of `cr_actions`, users may see nothing. iOS alerts can still show; buttons need the `comraid.actions` category. See [React Native SDK](/sdks/react-native). Dashboard preview is illustrative. Detail shows per-button click counts after opened acks with `action_id`.
+- Images: use **Select image** to upload JPEG/PNG (≤1MB) to project media storage, or paste a publicly reachable HTTP(S) URL. Use **Remove image** to clear the selection.
+
+For Single send (explicit `external_user_id` lists), use `POST /messages` with `to.external_user_ids`. Broadcast targets a Segment (or system set) as one Message. For per-Contact contents use `POST /campaigns` (Multi-send). Message lifecycle statuses include `scheduled`, `preparing`, `processing`, `completed`, `failed`, and `cancelled`. Delivery outcomes are sent, delivered, opened, failed, and skipped.
+
+How and when guidance: [Notifications](/guides/notifications).
+
+## Detail, failures, and cancel
+
+Overview Errors (last 24 hours) counts failed deliveries with a `failed_at` timestamp. Click the Errors number to open Push filtered to the affected Notifications (including partial failures), then open a Notification’s Failures table for provider codes and messages.
+
+Open a Notification for status summary and paged per-device delivery inspection (status and platform filters). Whole-Notification totals stay on the summary strip; a page of delivery IDs is not the complete set. The Failures section lists `error_code` and `error_message` when present (also paged). The public API get-Message response still returns the full `deliveries` array for API clients.
+
+- `invalid_token` — FCM permanently rejected the device token; the Endpoint is deactivated. Paste a fresh token and re-register.
+- `endpoint_inactive` — Endpoint already inactive before send.
+- `preference_disabled` — Contact opted out of that category for push.
+- `provider_error` — transient or other provider failure after retries.
+
+Provider acceptance is not the same as device receipt or open — those need app acknowledgements. Cancel works for `scheduled` and `processing` — same semantics as `POST /messages/{id}/cancel`.

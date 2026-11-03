@@ -749,5 +749,218 @@ for (const file of scanned) {
 	}
 }
 
+// --- Depth-B: Dashboard + narrative Reference (ticket 10) ---
+
+{
+	const overview = pageBySuffix(pages, 'dashboard/index.mdx');
+	if (!overview) {
+		fail('content/docs/dashboard/index.mdx missing');
+	} else if (!overview.stub) {
+		const t = overview.text;
+		for (const h2 of ['Who uses it', 'Navigation', 'Roles']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`dashboard/index.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of ['admin', 'operator', '/dashboard/auth', '/dashboard/push', '/dashboard/audience', '/dashboard/keys']) {
+			if (!t.includes(needle)) {
+				fail(`dashboard/index.mdx must cover ${needle}`);
+			}
+		}
+	}
+}
+
+{
+	const auth = pageBySuffix(pages, 'dashboard/auth.mdx');
+	if (!auth) {
+		fail('content/docs/dashboard/auth.mdx missing');
+	} else if (!auth.stub) {
+		const t = auth.text;
+		for (const h2 of ['Accounts', 'Invites', 'Organizations and projects']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`dashboard/auth.mdx must include heading "${h2}"`);
+			}
+		}
+		if (!/invite/i.test(t) || !/CSRF|HTTP-only cookie|session cookie/i.test(t)) {
+			fail('dashboard/auth.mdx must document invites and session/CSRF auth');
+		}
+	}
+}
+
+{
+	const push = pageBySuffix(pages, 'dashboard/push.mdx');
+	if (!push) {
+		fail('content/docs/dashboard/push.mdx missing');
+	} else if (!push.stub) {
+		const t = push.text;
+		for (const h2 of ['FCM setup', 'Compose', 'Detail, failures, and cancel']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`dashboard/push.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'Single send',
+			'Multi-send',
+			'/messages',
+			'/campaigns',
+			'external_user_id',
+			'/get-started/push-providers',
+			'/guides/notifications',
+			'scheduled',
+			'processing',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`dashboard/push.mdx must document ${needle}`);
+			}
+		}
+		if (/\bexternal_id\b/.test(t)) {
+			fail('dashboard/push.mdx must not use legacy external_id');
+		}
+	}
+}
+
+{
+	const audience = pageBySuffix(pages, 'dashboard/audience.mdx');
+	if (!audience) {
+		fail('content/docs/dashboard/audience.mdx missing');
+	} else if (!audience.stub) {
+		const t = audience.text;
+		for (const h2 of ['Contacts', 'Test devices', 'Devices', 'Segments']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`dashboard/audience.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'external_user_id',
+			'/guides/contacts',
+			'/guides/endpoints',
+			'/guides/segments',
+			'/get-started/migrate-from-onesignal',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`dashboard/audience.mdx must document ${needle}`);
+			}
+		}
+		if (/\bexternal_id\b/.test(t)) {
+			fail('dashboard/audience.mdx must not use legacy external_id');
+		}
+	}
+}
+
+{
+	const keys = pageBySuffix(pages, 'dashboard/keys.mdx');
+	if (!keys) {
+		fail('content/docs/dashboard/keys.mdx missing');
+	} else if (!keys.stub) {
+		const t = keys.text;
+		for (const h2 of ['API keys', 'Mobile app id', 'Notification categories', 'Identity verification']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`dashboard/keys.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'cr_sk_',
+			'cr_app_',
+			'X-ComRaid-App-Id',
+			'/mobile/',
+			'/get-started/authentication',
+			'/reference/notification-attribution',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`dashboard/keys.mdx must document ${needle}`);
+			}
+		}
+		if (!/never in the browser|not in the browser|backend-only|server secrets/i.test(t)) {
+			fail('dashboard/keys.mdx must warn that API keys stay off the browser / backend-only');
+		}
+		if (!/publishable|public mobile/i.test(t)) {
+			fail('dashboard/keys.mdx must describe App ID as publishable / public for mobile');
+		}
+	}
+}
+
+{
+	const errors = pageBySuffix(pages, 'reference/errors.mdx');
+	if (!errors) {
+		fail('content/docs/reference/errors.mdx missing');
+	} else if (!errors.stub) {
+		const t = errors.text;
+		for (const h2 of ['Error shape', 'Status codes', 'Common codes']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`reference/errors.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'"code"',
+			'429',
+			'rate_limited',
+			'Retry-After',
+			'/reference/rate-limits',
+			'contact_not_found',
+			'idempotency_conflict',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`reference/errors.mdx must document ${needle}`);
+			}
+		}
+	}
+}
+
+{
+	const rate = pageBySuffix(pages, 'reference/rate-limits.mdx');
+	if (!rate) {
+		fail('content/docs/reference/rate-limits.mdx missing');
+	} else if (!rate.stub) {
+		const t = rate.text;
+		for (const h2 of ['Overview', 'Mobile endpoints', 'Over-limit response']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`reference/rate-limits.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'X-ComRaid-App-Id',
+			'rate_limited',
+			'Retry-After',
+			'/reference/api',
+			'/reference/errors',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`reference/rate-limits.mdx must document ${needle}`);
+			}
+		}
+	}
+}
+
+{
+	const attribution = pageBySuffix(pages, 'reference/notification-attribution.mdx');
+	if (!attribution) {
+		fail('content/docs/reference/notification-attribution.mdx missing');
+	} else if (!attribution.stub) {
+		const t = attribution.text;
+		for (const h2 of [
+			'Not the same as contact attributes',
+			'Injected payload keys',
+			'Product-owned conversions',
+		]) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`reference/notification-attribution.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'cr_message_id',
+			'cr_delivery_id',
+			'cr_attribution_token',
+			'cr_message_recipient_id',
+			'/guides/contact-attributes',
+			'/guides/acknowledgements',
+			'/deliveries/',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`reference/notification-attribution.mdx must document ${needle}`);
+			}
+		}
+	}
+}
+
 if (failed) process.exit(1);
 console.log('Copy consistency: OK.');

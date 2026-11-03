@@ -3,4 +3,23 @@ title: Auth and workspace
 description: Members, orgs, and projects in the Dashboard.
 ---
 
-Stub: Dashboard auth and workspace.
+Sign up, verify email, accept invites, and switch organizations and projects.
+
+## Accounts
+
+- Sign up creates an account only. After email verification and login, users with no organization complete onboarding to name their organization and first project.
+- Email verification is required before login when mail is configured.
+- Without Resend, the API prints verification and invite links on stdout (for example `dev: email verification link`). Prefer configuring Resend locally the same way as production.
+- Password reset is not available in v1 — use a new invite from an org admin.
+
+## Invites
+
+Admins invite Members from organization settings. The accept link opens `/invite?token=…` on the Dashboard. After accept, a session cookie is set and the Member can open projects they belong to.
+
+## Organizations and projects
+
+- Switch org/project from the workspace selector after login.
+- Admins create and delete projects, set org timezone, and manage Members.
+- Deleting a project marks it deleted so it no longer appears in the workspace selector — treat it as destructive for operators even though rows are soft-deleted.
+
+Session auth uses an HTTP-only cookie plus a CSRF header on writes.
