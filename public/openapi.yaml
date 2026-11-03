@@ -1630,11 +1630,10 @@ components:
       type: object
       required: [channel, content]
       description: >
-        Single send uses `to.external_user_ids` or `to.endpoint_ids` (exactly one).
-        Broadcast uses `targeting` with exactly one of `everyone`, `segment_id`, or
-        `rules`. Do not put preview-only `platforms` on targeting — platform filters
-        for sends live under `content.push.platforms`. Raw provider tokens are not
-        a public targeting field.
+        Single send uses `to.external_user_ids`. Broadcast uses `targeting` with exactly
+        one of `everyone`, `segment_id`, or `rules`. Do not put preview-only `platforms`
+        on targeting — platform filters for sends live under `content.push.platforms`.
+        Raw provider tokens are not a public targeting field. `to.endpoint_ids` is rejected.
       properties:
         channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         to:
@@ -1644,12 +1643,6 @@ components:
               type: array
               items: { type: string }
               description: Single send recipients (External user IDs). Same Content for each.
-            endpoint_ids:
-              type: array
-              items: { type: string, format: uuid }
-              description: >
-                Single send recipients as ComRaid Endpoint ids (anonymous or known Endpoints).
-                Mutually exclusive with external_user_ids. Unknown or foreign ids are rejected.
         targeting:
           $ref: "#/components/schemas/TargetingSpec"
         category: { type: string }
