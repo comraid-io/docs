@@ -6,6 +6,7 @@ dist/
 .env.local
 *.tsbuildinfo
 .worktrees/
+.pnpm-store/
 
 # Fumadocs / Next
 .source
