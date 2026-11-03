@@ -23,6 +23,7 @@
     "check:copy": "node ./scripts/check-copy-consistency.mjs",
     "check:openapi-reference": "node ./scripts/check-openapi-reference.mjs",
     "check:shipping-path": "node ./scripts/check-shipping-path.mjs",
+    "check:smoke": "node ./scripts/check-production-smoke.mjs",
     "check:all": "pnpm run check:openapi && pnpm run validate:openapi && pnpm run check:routes && pnpm run check:contracts && pnpm run check:copy && pnpm run check:openapi-reference && pnpm run check:stubs && pnpm run check:shipping-path && pnpm run check:cloudflare"
   },
   "dependencies": {
