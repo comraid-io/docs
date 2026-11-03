@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "pnpm run check:stubs && next build",
+    "build": "pnpm run check:all && pnpm run sync:openapi && next build",
     "start": "next start",
     "types:check": "next typegen && tsc --noEmit",
     "check:stubs": "node ./scripts/check-stub-routes.mjs",
     "dev:vite": "pnpm run sync:openapi && vite",
-    "build:vite": "pnpm run check:all && pnpm run sync:openapi && tsc -b tsconfig.vite.json && vite build",
+    "build:vite": "pnpm run check:openapi && pnpm run validate:openapi && pnpm run check:routes && pnpm run check:contracts && pnpm run sync:openapi && tsc -b tsconfig.vite.json && vite build",
     "preview:vite": "vite preview",
     "sync:openapi": "node ./scripts/sync-openapi.mjs",
     "check:openapi": "node ./scripts/check-openapi.mjs",
@@ -19,7 +19,7 @@
     "check:contracts": "node ./scripts/check-contract-examples.mjs",
     "check:copy": "node ./scripts/check-copy-consistency.mjs",
     "check:openapi-reference": "node ./scripts/check-openapi-reference.mjs",
-    "check:all": "pnpm run check:openapi && pnpm run validate:openapi && pnpm run check:routes && pnpm run check:contracts && pnpm run check:copy && pnpm run check:openapi-reference"
+    "check:all": "pnpm run check:openapi && pnpm run validate:openapi && pnpm run check:routes && pnpm run check:contracts && pnpm run check:copy && pnpm run check:openapi-reference && pnpm run check:stubs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

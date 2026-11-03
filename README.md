@@ -45,8 +45,9 @@ pnpm run dev
 ```
 
 Open http://localhost:3000. MDX lives under `content/docs/`. Generated operation pages live
-under `/reference/api/{tag}/{operationId}`. Stub IA routes are gated by `pnpm run check:stubs`;
-operation coverage by `pnpm run check:openapi-reference`.
+under `/reference/api/{tag}/{operationId}`. Quality gates (`pnpm run check:all`) cover OpenAPI
+sync/validate, router coverage, contract examples, MDX copy/glossary consistency, OpenAPI
+Reference operation coverage, and stub IA routes.
 
 Legacy Vite SPA (temporary, until cutover):
 
@@ -58,6 +59,6 @@ pnpm run dev:vite
 ## Build
 
 ```bash
-pnpm run build          # check:stubs + next build
-pnpm run build:vite     # legacy Vite production build + quality gates
+pnpm run build          # check:all + sync:openapi + next build
+pnpm run build:vite     # legacy Vite production build (OpenAPI gates only)
 ```
