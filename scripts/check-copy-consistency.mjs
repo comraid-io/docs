@@ -3,7 +3,7 @@
  * Copy-consistency: key public docs claims must match OpenAPI / product conventions.
  *
  * Scans the Fumadocs MDX tree (content/docs .mdx/.md files) and retained
- * examples/ — not the legacy Vite src/site-pages or src/pages trees.
+ * examples/.
  *
  * Glossary alignment: docs use external_user_id, /messages, /campaigns, cr_sk_,
  * delivery outcomes sent/delivered/opened/failed/skipped, and the six Message statuses
