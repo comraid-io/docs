@@ -1,8 +1,8 @@
 # ComRaid Docs
 
-Customer-facing documentation site for [docs.comraid.io](https://docs.comraid.io).
+Customer-facing documentation site for [docs.comraid.io](https://docs.comraid.io) (**Docs** surface).
 
-Public API base: `https://api.comraid.io` (unversioned paths: `/messages`, `/campaigns`, …).
+Public hosts: Website https://comraid.io · Dashboard https://app.comraid.io · Docs https://docs.comraid.io · API https://api.comraid.io (unversioned paths: `/messages`, `/campaigns`, …). Canonical map: planning ADR 0011.
 
 Vocabulary follows the workspace [`GLOSSARY.md`](../GLOSSARY.md): **Member**, **Endpoint**, **Subscription**, **Message**, **Notification** (push-facing guide name), **Campaign**, **Single send**, **Broadcast**, **Multi-send**, and `external_user_id`. The guide route `/notifications` is the push docs page; the API path is `/messages`.
 

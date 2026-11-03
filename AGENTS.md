@@ -1,10 +1,21 @@
 # AGENTS.md
 
-Guidance for AI coding agents working in `comraid-io/docs` (docs.comraid.io).
+Guidance for AI coding agents working in `comraid-io/docs` (https://docs.comraid.io).
 
 ## Role
 
-Public developer documentation site. Not engineering/planning docs.
+Public developer documentation site (**Docs** surface). Not engineering/planning docs.
+
+## Public hosts
+
+Canonical map: [`../planning/agent-docs/adr/0011-public-product-surface-hostnames.md`](../planning/agent-docs/adr/0011-public-product-surface-hostnames.md). Call the Member UI the **Dashboard** (not “the app”).
+
+| Surface | Hostname |
+|---------|----------|
+| Website | https://comraid.io |
+| Dashboard | https://app.comraid.io |
+| Docs | https://docs.comraid.io |
+| API | https://api.comraid.io |
 
 ## OpenAPI
 
