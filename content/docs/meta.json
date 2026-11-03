@@ -1,0 +1,16 @@
+{
+  "title": "ComRaid Docs",
+  "pages": [
+    "---Get Started---",
+    "index",
+    "...get-started",
+    "---SDKs---",
+    "...sdks",
+    "---Guides---",
+    "...guides",
+    "---Dashboard---",
+    "...dashboard",
+    "---Reference---",
+    "...reference"
+  ]
+}
