@@ -35,7 +35,7 @@ const checks = [
 	},
 	{
 		path: '/dashboard',
-		mustInclude: ['Dashboard', 'operator console'],
+		mustInclude: ['Dashboard', 'Member-facing'],
 	},
 	{
 		path: '/reference/api',

@@ -57,7 +57,7 @@ import { ComRaid } from "@comraid/node";
 const comraid = new ComRaid({ apiKey: process.env.COMRAID_API_KEY });
 
 await comraid.push.send({
-  to: { external_user_ids: ["player_42"] },
+  to: { external_user_ids: ["user_42"] },
   data: { type: "rematch", match_id: "m_100" },
   content: {
     data_only: true,

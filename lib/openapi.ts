@@ -1,7 +1,7 @@
 import {createOpenAPI} from 'fumadocs-openapi/server';
 import {
 	openapiPublicRelativePath,
-	openapiReferenceBaseDir,
+	openapiReferenceSourceOptions,
 	openapiSchemaId,
 } from '../scripts/openapi-reference-config.mjs';
 
@@ -9,8 +9,8 @@ import {
  * Fumadocs OpenAPI server for the synced public contract.
  * Schema file is also served at `/openapi.yaml` via `public/`.
  *
- * Generation options must stay aligned with
- * `scripts/openapi-reference-config.mjs` (coverage gate).
+ * Generation options come from `scripts/openapi-reference-config.mjs`
+ * (shared with the coverage gate).
  */
 export const openapi = createOpenAPI({
 	input: {
@@ -24,15 +24,11 @@ export const openapi = createOpenAPI({
  * can keep the hub `index` page first in the sidebar.
  */
 export async function createOpenAPISource() {
-	const source = await openapi.staticSource({
-		baseDir: openapiReferenceBaseDir,
-		per: 'operation',
-		groupBy: 'tag',
-		meta: true,
-	});
+	const source = await openapi.staticSource(openapiReferenceSourceOptions);
 	return {
 		files: source.files.filter(
-			(file) => file.path !== `${openapiReferenceBaseDir}/meta.json`,
+			(file) =>
+				file.path !== `${openapiReferenceSourceOptions.baseDir}/meta.json`,
 		),
 	};
 }
