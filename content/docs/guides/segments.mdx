@@ -1,6 +1,121 @@
 ---
 title: Segments
-description: Audience rules for Broadcast and Multi-send.
+description: Saved, reusable audiences defined by rules over contact attributes, locale/timezone, endpoints, and communication preferences.
 ---
 
-Stub: Segments guide.
+## Overview
+
+A Segment is a named set of rules evaluated against your Project's Contacts at query time. Reference a saved Segment from a Notification with `targeting.segment_id`, or preview its size with [targeting preview](/guides/notifications#preview-targeting).
+
+Built-in system Segments (IDs prefixed `seg_sys_`) are provided by ComRaid and cannot be updated or archived through these endpoints. `seg_sys_subscribed` is the Dashboard’s **All eligible contacts** audience (Contacts with at least one Active push Endpoint). Empty `conditions: []` matches all project Contacts and is broader — do not use it as a substitute for eligible push audiences.
+
+## Rules shape
+
+`rules` is an object with a top-level `operator` (`and` or `or`) and a list of `conditions`. Each condition has a `field`, an `op`, an optional `value`, and a `key` for fields that address a named attribute or category.
+
+```json
+{
+  "operator": "and",
+  "conditions": [
+    {"field": "endpoint.is_active", "op": "eq", "value": true},
+    {"field": "endpoint.platform", "op": "in", "value": ["android", "ios"]},
+    {"field": "contact_attribute", "key": "plan", "op": "eq", "value": "pro"},
+    {"field": "contact.locale", "op": "in", "value": ["en", "en-US"]},
+    {"field": "communication_preference", "key": "orders", "op": "eq", "value": true}
+  ]
+}
+```
+
+Supported fields and their operators:
+
+- `contact_attribute` (requires `key`) — `exists`, `not_exists`, `eq`, `neq`, `in`.
+- `contact.locale`, `contact.timezone` — `exists`, `not_exists`, `eq`, `neq`, `in`.
+- `endpoint.platform` — `eq`, `in` (values `android`, `ios`).
+- `endpoint.is_active` — `eq` (boolean `value`).
+- `communication_preference` (requires `key` = category) — `exists`, `not_exists`, `eq`.
+
+## Create a segment
+
+```http
+POST https://api.comraid.io/segments
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{
+  "name": "Active pro users",
+  "description": "Pro-plan contacts with an active endpoint",
+  "rules": {
+    "operator": "and",
+    "conditions": [
+      {"field": "endpoint.is_active", "op": "eq", "value": true},
+      {"field": "contact_attribute", "key": "plan", "op": "eq", "value": "pro"}
+    ]
+  }
+}
+```
+
+Returns `201 Created` with the new `segment_id`.
+
+```json
+{
+  "segment_id": "b2f4c1a0-3d5e-4a71-9c2b-8e0f1d2a3b4c",
+  "status": "active"
+}
+```
+
+## List segments
+
+```http
+GET https://api.comraid.io/segments
+Authorization: Bearer cr_sk_...
+```
+
+Returns the Project's active Segments.
+
+## Get a segment
+
+```http
+GET https://api.comraid.io/segments/{id}
+Authorization: Bearer cr_sk_...
+```
+
+## Update a segment
+
+Send the full Segment body, same shape as create. The request replaces `name`, `description`, and `rules`.
+
+```http
+PUT https://api.comraid.io/segments/{id}
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{
+  "name": "Active pro users",
+  "description": "Updated definition",
+  "rules": {
+    "operator": "or",
+    "conditions": [
+      {"field": "contact_attribute", "key": "plan", "op": "in", "value": ["pro", "team"]}
+    ]
+  }
+}
+```
+
+## Archive and restore
+
+Deleting a Segment archives it (soft delete: `status=archived` and `archived_at`). Restore clears the archive and returns it to active. Labels stay Archive / Restore — this is not a deactivate of recipients or queued work.
+
+- Archived Segments remain readable by id and visible in the Dashboard when including archived. Public list endpoints hide them by default.
+- New sends and audience previews that pass an archived `targeting.segment_id` are rejected until the Segment is restored.
+- Archived Segments cannot be updated until restored.
+- A scheduled Notification that referenced the Segment keeps its rules frozen at creation time. Archiving does not cancel or rewrite already-scheduled sends.
+
+```http
+DELETE https://api.comraid.io/segments/{id}          # archive
+POST   https://api.comraid.io/segments/{id}/restore  # restore
+```
+
+## Notes
+
+- Segments are scoped to the Project resolved from your API key; you cannot read or write another Project's Segments.
+- Use a Segment in a send via `targeting.segment_id` — see [Notifications](/guides/notifications).
+- Full schemas: [API Reference](/reference/api).
