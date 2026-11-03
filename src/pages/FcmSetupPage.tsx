@@ -51,21 +51,18 @@ export function FcmSetupPage() {
 						auth-only check — it does not send a push to a device.
 					</li>
 					<li>
-						To send a real test push, create a{' '}
-						<strong className="font-medium text-foreground">test contact</strong>{' '}
-						under{' '}
-						<strong className="font-medium text-foreground">Contacts</strong>{' '}
-						with an FCM token, open the contact, and use{' '}
-						<strong className="font-medium text-foreground">
-							Send test notification
-						</strong>{' '}
-						on the test push endpoint. Saving a token only stores it — it does not
-						prove Firebase validity (ComRaid only rejects empty tokens, whitespace,
-						or values over 4,096 characters). If the test fails, read the returned
-						message: it usually points at the device token, credentials, or a bad
-						payload — not the raw token value. FCM accepting the send is not the same
-						as the device receiving the notification. Permanently invalid tokens
-						deactivate that test endpoint. See{' '}
+						To send a real test push, register an FCM Endpoint, add it to the
+						Project’s{' '}
+						<strong className="font-medium text-foreground">Test devices</strong>{' '}
+						list (Endpoints kebab → Add to Test devices), then use{' '}
+						<strong className="font-medium text-foreground">Send test</strong> in
+						the composer. Saving a token only stores it — it does not prove Firebase
+						validity (ComRaid only rejects empty tokens, whitespace, or values over
+						4,096 characters). If the test fails, read the returned message: it
+						usually points at the Endpoint token, credentials, or a bad payload —
+						not the raw token value. FCM accepting the send is not the same as the
+						device receiving the notification. Permanently invalid tokens mark that
+						Endpoint Inactive. See{' '}
 						<Link
 							className="font-medium text-foreground underline-offset-4 hover:underline"
 							to="/dashboard/audience"
