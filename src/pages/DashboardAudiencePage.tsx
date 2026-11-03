@@ -49,11 +49,12 @@ export function DashboardAudiencePage() {
 					<li>
 						Saving an FCM token only stores it (empty, whitespace, and values over
 						4,096 characters are rejected). It does not verify the token with
-						Firebase — use{' '}
-						<strong className="font-medium text-foreground">
-							Send test notification
-						</strong>
-						. FCM accepting the send is not the same as device receipt. See{' '}
+						Firebase — add the Endpoint to{' '}
+						<strong className="font-medium text-foreground">Test devices</strong>{' '}
+						(Endpoints kebab → Add to Test devices), then use{' '}
+						<strong className="font-medium text-foreground">Send test</strong> in
+						the composer. FCM accepting the send is not the same as device receipt.
+						See{' '}
 						<Link
 							className="font-medium text-foreground underline-offset-4 hover:underline"
 							to="/fcm-setup"
@@ -96,6 +97,19 @@ export function DashboardAudiencePage() {
 					device verification — especially before WhatsApp and other channels
 					land on the same contact form.
 				</Callout>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Test devices</H2>
+				<P>
+					Each Project has a shared{' '}
+					<strong className="font-medium text-foreground">Test devices</strong>{' '}
+					list of push Endpoints used for composer Send test. Add an Endpoint from
+					the Endpoints kebab (Add to Test devices), optionally label it, and
+					remove it when it is no longer needed. Being a Test device does not
+					change targeting, eligibility, or metrics. Inactive Test devices stay
+					on the list greyed out and cannot be selected for Send test.
+				</P>
 			</section>
 
 			<section className="space-y-3">

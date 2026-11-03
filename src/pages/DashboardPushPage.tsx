@@ -18,16 +18,18 @@ export function DashboardPushPage() {
 					private key). Use{' '}
 					<strong className="font-medium text-foreground">Test credentials</strong>{' '}
 					after save to authenticate the saved service account with Google
-					(auth-only). Send a real test push from a{' '}
-					<strong className="font-medium text-foreground">test contact</strong>{' '}
-					on{' '}
+					(auth-only). Send a real test push with{' '}
+					<strong className="font-medium text-foreground">Send test</strong> in the
+					composer to a{' '}
+					<strong className="font-medium text-foreground">Test device</strong>{' '}
+					(mark Endpoints as Test devices from{' '}
 					<Link
 						className="font-medium text-foreground underline-offset-4 hover:underline"
 						to="/dashboard/audience"
 					>
-						Contacts
+						Contacts / Endpoints
 					</Link>
-					. Full steps:{' '}
+					). Full steps:{' '}
 					<Link
 						className="font-medium text-foreground underline-offset-4 hover:underline"
 						to="/fcm-setup"
@@ -68,6 +70,13 @@ export function DashboardPushPage() {
 						.
 					</li>
 					<li>Preview contact and active-endpoint counts before send.</li>
+					<li>
+						<strong className="font-medium text-foreground">Send test</strong> picks
+						from the Project’s Test devices list and sends the draft synchronously.
+						The outcome (accepted, invalid token, or credential/config error) shows
+						inline. Test sends write no Message or Delivery rows and do not move
+						metrics; they ignore Opted out and communication preferences.
+					</li>
 					<li>Optional schedule, platforms, priority, category, and image.</li>
 					<li>
 						Optional custom data as key/value pairs (sent as the notification{' '}
