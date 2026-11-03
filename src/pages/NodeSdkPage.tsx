@@ -741,6 +741,134 @@ request<TResponse>(options: RequestOptions): Promise<TResponse>`}
 
 					<div className="space-y-3">
 						<H4>
+							<InlineCode>comraid.contacts.endpoints.register(input)</InlineCode> → OpenAPI{' '}
+							<InlineCode>registerEndpoint</InlineCode>
+						</H4>
+						<ParamTable
+							rows={[
+								{
+									param: 'input.external_user_id',
+									type: 'string',
+									required: 'yes',
+									description: 'External user ID path segment.',
+								},
+								{
+									param: 'input.address',
+									type: 'string',
+									required: 'yes',
+									description: 'FCM registration token or APNs device token.',
+								},
+								{
+									param: 'input.platform',
+									type: '"android" | "ios"',
+									required: 'yes',
+									description: 'Endpoint platform.',
+								}
+								{
+									param: 'input.provider',
+									type: '"fcm" | "apns"',
+									required: 'no',
+									description: 'Defaults from platform when omitted.',
+								},
+								{
+									param: 'input.metadata',
+									type: 'Record<string, unknown>',
+									required: 'no',
+									description: 'For APNs include apns_environment.',
+								},
+								{
+									param: 'input.idempotencyKey',
+									type: 'string',
+									required: 'no',
+									description: 'Idempotency key.',
+								},
+								{
+									param: 'input.signal',
+									type: 'AbortSignal',
+									required: 'no',
+									description: 'Cancellation.',
+								},
+							]}
+						/>
+						<Returns>
+							<InlineCode>Promise&lt;EndpointRegistered&gt;</InlineCode>
+						</Returns>
+						<CodeBlock
+							language="js"
+							code={`await comraid.contacts.endpoints.register({
+  external_user_id: "user_a",
+  address: "fcm-or-apns-token",
+  platform: "android",
+  provider: "fcm",
+});`}
+						/>
+					</div>
+
+					<div className="space-y-3">
+						<H4>
+							<InlineCode>comraid.contacts.endpoints.list(externalUserId, options?)</InlineCode>{' '}
+							→ OpenAPI <InlineCode>listContactEndpoints</InlineCode>
+						</H4>
+						<ParamTable
+							rows={[
+								{
+									param: 'externalUserId',
+									type: 'string',
+									required: 'yes',
+									description: 'External user ID.',
+								},
+								{
+									param: 'options.signal',
+									type: 'AbortSignal',
+									required: 'no',
+									description: 'Cancellation.',
+								},
+							]}
+						/>
+						<Returns>
+							<InlineCode>Promise&lt;EndpointListResponse&gt;</InlineCode> (
+							<InlineCode>{'{ endpoints: EndpointSummary[] }'}</InlineCode>). Provider tokens
+							are omitted.
+						</Returns>
+						<CodeBlock
+							language="js"
+							code={`const { endpoints } = await comraid.contacts.endpoints.list("user_a");`}
+						/>
+					</div>
+
+					<div className="space-y-3">
+						<H4>
+							<InlineCode>comraid.contacts.endpoints.deactivate(endpointId, options?)</InlineCode>{' '}
+							→ OpenAPI <InlineCode>deactivateEndpoint</InlineCode>
+						</H4>
+						<ParamTable
+							rows={[
+								{
+									param: 'endpointId',
+									type: 'string',
+									required: 'yes',
+									description: 'Endpoint id.',
+								},
+								{
+									param: 'options.signal',
+									type: 'AbortSignal',
+									required: 'no',
+									description: 'Cancellation.',
+								},
+							]}
+						/>
+						<Returns>
+							<InlineCode>Promise&lt;EndpointDeactivated&gt;</InlineCode> (
+							<InlineCode>{'{ status: "deactivated" }'}</InlineCode>).
+						</Returns>
+						<CodeBlock
+							language="js"
+							code={`await comraid.contacts.endpoints.deactivate("11111111-1111-4111-8111-111111111111");`}
+						/>
+					</div>
+
+					<div className="space-y-3">
+						<H4>
 							<InlineCode>comraid.attributes.upsert(externalUserId, input)</InlineCode> →
 							OpenAPI <InlineCode>upsertContactAttributes</InlineCode>
 						</H4>
@@ -1098,13 +1226,6 @@ try {
 										'PUT',
 										'/contacts/{external_user_id}/opt-outs/{channel}',
 									],
-									[
-										'Endpoints',
-										'registerEndpoint',
-										'POST',
-										'/contacts/{external_user_id}/endpoints',
-									],
-									['Endpoints', 'deactivateEndpoint', 'DELETE', '/endpoints/{endpoint_id}'],
 									['Messages', 'previewTargeting', 'POST', '/messages/targeting/preview'],
 									['Media', 'uploadMedia', 'POST', '/media'],
 									['Campaigns', 'getCampaign', 'GET', '/campaigns/{id}'],

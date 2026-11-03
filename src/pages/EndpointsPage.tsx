@@ -7,7 +7,7 @@ export function EndpointsPage() {
 	return (
 		<DocPage
 			title="Endpoints"
-			description="Register and deactivate push Endpoints (FCM for Android, APNs for Expo iOS, or FCM for Firebase iOS), and manage Channel opt-outs."
+			description="Register, list, and deactivate push Endpoints (FCM for Android, APNs for Expo iOS, or FCM for Firebase iOS), and manage Channel opt-outs."
 		>
 			<section className="space-y-3">
 				<H2>Endpoints and Subscriptions</H2>
@@ -77,6 +77,35 @@ Content-Type: application/json
 						responses.
 					</li>
 				</Ul>
+			</section>
+
+			<section className="space-y-3">
+				<H2>List endpoints for a Contact</H2>
+				<P>
+					Returns Endpoints for the Contact. Provider tokens (
+					<InlineCode>address</InlineCode>) are omitted.
+				</P>
+				<CodeBlock
+					language="http"
+					code={`GET ${API_BASE}/contacts/{external_user_id}/endpoints
+Authorization: Bearer cr_sk_...`}
+				/>
+				<CodeBlock
+					language="json"
+					code={`{
+  "endpoints": [
+    {
+      "endpoint_id": "11111111-1111-4111-8111-111111111111",
+      "channel": "push",
+      "provider": "fcm",
+      "platform": "android",
+      "is_active": true,
+      "created_at": "2026-11-03T10:00:00Z",
+      "last_seen_at": "2026-11-03T10:00:00Z"
+    }
+  ]
+}`}
+				/>
 			</section>
 
 			<section className="space-y-3">

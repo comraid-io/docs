@@ -231,6 +231,26 @@ paths:
           $ref: "#/components/responses/Error"
 
   /contacts/{external_user_id}/endpoints:
+    get:
+      tags: [Endpoints]
+      summary: List endpoints for a Contact
+      description: >
+        Returns Endpoints for the Contact identified by `external_user_id`.
+        Provider tokens (`address`) are omitted.
+      operationId: listContactEndpoints
+      parameters:
+        - $ref: "#/components/parameters/ExternalUserId"
+      responses:
+        "200":
+          description: Endpoint list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EndpointListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
     post:
       tags: [Endpoints]
       summary: Register FCM endpoint
@@ -1587,6 +1607,25 @@ components:
           type: object
           additionalProperties: true
           description: For APNs include apns_environment (sandbox or production)
+    EndpointSummary:
+      type: object
+      required: [endpoint_id, channel, provider, is_active]
+      properties:
+        endpoint_id: { type: string, format: uuid }
+        channel: { type: string }
+        provider: { type: string }
+        platform: { type: string, nullable: true }
+        is_active: { type: boolean }
+        created_at: { type: string, format: date-time }
+        last_seen_at: { type: string, format: date-time, nullable: true }
+    EndpointListResponse:
+      type: object
+      required: [endpoints]
+      properties:
+        endpoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/EndpointSummary"
     MessageCreate:
       type: object
       required: [channel, content]

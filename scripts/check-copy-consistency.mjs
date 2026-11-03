@@ -118,6 +118,29 @@ if (existsSync(examplePath)) {
 	}
 }
 
+// Install / package names on SDK pages must match the published coordinates.
+{
+	const expected = [
+		{page: /NodeSdkPage\.tsx$/, needles: ['@comraid/node']},
+		{page: /ReactNativePage\.tsx$/, needles: ['@comraid/react-native']},
+		{page: /AndroidSdkPage\.tsx$/, needles: ['com.comraid:comraid']},
+		{page: /IosSdkPage\.tsx$/, needles: ["pod 'ComRaid'", 'ComRaid']},
+		{page: /GettingStartedPage\.tsx$/, needles: ['@comraid/node', '@comraid/react-native', 'com.comraid:comraid']},
+	];
+	for (const {page, needles} of expected) {
+		const hit = pages.find((p) => page.test(p.path));
+		if (!hit) {
+			fail(`missing docs page matching ${page}`);
+			continue;
+		}
+		for (const needle of needles) {
+			if (!hit.text.includes(needle)) {
+				fail(`${hit.path} must mention package ${needle}`);
+			}
+		}
+	}
+}
+
 // Ack endpoints remain attribution-token auth (no API key claim for delivered/opened).
 // Check per file — scanning concatenated pages false-positives when one page shows
 // Bearer auth and another lists delivery paths (e.g. Node Not wrapped).
@@ -150,6 +173,9 @@ for (const file of scanned) {
 			'messages.cancel',
 			'contacts.create',
 			'contacts.upsert',
+			'contacts.endpoints.register',
+			'contacts.endpoints.list',
+			'contacts.endpoints.deactivate',
 			'attributes.upsert',
 			'segments.list',
 			'segments.create',
