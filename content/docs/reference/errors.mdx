@@ -3,4 +3,37 @@ title: Errors
 description: HTTP error shapes and common failure modes.
 ---
 
-Stub: Errors reference.
+All API errors use a consistent JSON shape with a stable code and message.
+
+## Error shape
+
+```json
+{
+  "error": {
+    "code": "contact_not_found",
+    "message": "Contact was not found for this project."
+  }
+}
+```
+
+## Status codes
+
+| Status | Meaning |
+|--------|---------|
+| 400 | Invalid request |
+| 401 | Missing or invalid authentication |
+| 403 | Authenticated but not allowed |
+| 404 | Resource not found in this project |
+| 409 | Idempotency or uniqueness conflict |
+| 422 | Valid JSON but invalid domain operation |
+| 429 | Rate limited (`Retry-After` may be set) |
+| 500 | Internal error |
+| 503 | Service temporarily unavailable |
+
+## Common codes
+
+- `contact_not_found` — single-recipient send with unknown Contact.
+- `no_active_endpoints` — no delivery could be created.
+- `idempotency_conflict` — same key, different body.
+- `idempotency_in_progress` — first request still running.
+- `rate_limited` — request exceeded an operational rate limit; honor `Retry-After` (seconds) when present. See [Rate limits](/reference/rate-limits).
