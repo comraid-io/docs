@@ -3,6 +3,7 @@ import {lucideIconsPlugin} from 'fumadocs-core/source/lucide-icons';
 import {defineDocs} from 'fumadocs-mdx/macro';
 import {metaSchema, pageSchema} from 'fumadocs-core/source/schema';
 import {docsRoute} from './shared';
+import {createOpenAPISource, openapi} from './openapi';
 
 const docs = defineDocs({
 	dir: 'content/docs',
@@ -14,8 +15,13 @@ const docs = defineDocs({
 	},
 });
 
-export const source = loader({
-	baseUrl: docsRoute,
-	source: docs.toFumadocsSource(),
-	plugins: [lucideIconsPlugin()],
-});
+export const source = loader(
+	{
+		docs: docs.toFumadocsSource(),
+		openapi: await createOpenAPISource(),
+	},
+	{
+		baseUrl: docsRoute,
+		plugins: [lucideIconsPlugin(), openapi.loaderPlugin()],
+	},
+);

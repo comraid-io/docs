@@ -18,21 +18,23 @@
     "check:routes": "node ./scripts/check-route-coverage.mjs",
     "check:contracts": "node ./scripts/check-contract-examples.mjs",
     "check:copy": "node ./scripts/check-copy-consistency.mjs",
-    "check:all": "pnpm run check:openapi && pnpm run validate:openapi && pnpm run check:routes && pnpm run check:contracts && pnpm run check:copy"
+    "check:openapi-reference": "node ./scripts/check-openapi-reference.mjs",
+    "check:all": "pnpm run check:openapi && pnpm run validate:openapi && pnpm run check:routes && pnpm run check:contracts && pnpm run check:copy && pnpm run check:openapi-reference"
   },
   "dependencies": {
-    "@scalar/api-reference-react": "^0.9.82",
     "@tailwindcss/vite": "^4.3.3",
     "clsx": "^2.1.1",
     "cn": "^0.5.0",
     "fumadocs-core": "16.17.9",
     "fumadocs-mdx": "15.4.10",
+    "fumadocs-openapi": "^12.5.7",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.17.9",
     "lucide-react": "^0.525.0",
     "next": "16.4.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.8.0",
+    "shiki": "^4.6.0",
     "tailwind-merge": "^3.3.1",
     "tailwindcss": "^4.3.3"
   },

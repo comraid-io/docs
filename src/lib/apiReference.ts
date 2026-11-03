@@ -1,11 +1,8 @@
 /**
- * Scalar single-document hash deep links for `/api-reference`.
+ * Legacy Vite SPA deep links for `/api-reference` (stub until content cutover).
  *
- * With one OpenAPI source, Scalar strips the document slug from the URL. Default
- * operation ids are `{doc}/tag/{tagSlug}/{METHOD}{path}` → hash
- * `#tag/{tagSlug}/{METHOD}{path}` (e.g. `#tag/media/POST/media`).
- *
- * @see @scalar/workspace-store get-navigation-options (getMethodId + path)
+ * Shipping Docs use Fumadocs OpenAPI under `/reference/api/{tag}/{operationId}`.
+ * These hash links remain for temporary Vite pages only.
  */
 export function apiReferenceOp(tag: string, method: string, path: string): string {
 	const tagSlug = tag

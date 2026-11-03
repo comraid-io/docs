@@ -36,15 +36,17 @@ public file.
 
 ## Develop (Fumadocs + Next)
 
-Primary local preview is the Fumadocs + Next shell (no Vite or Scalar required):
+Primary local preview is the Fumadocs + Next app (API Reference via Fumadocs OpenAPI):
 
 ```bash
 pnpm install
+pnpm run sync:openapi
 pnpm run dev
 ```
 
-Open http://localhost:3000. MDX lives under `content/docs/`. Stub IA routes are gated by
-`pnpm run check:stubs`.
+Open http://localhost:3000. MDX lives under `content/docs/`. Generated operation pages live
+under `/reference/api/{tag}/{operationId}`. Stub IA routes are gated by `pnpm run check:stubs`;
+operation coverage by `pnpm run check:openapi-reference`.
 
 Legacy Vite SPA (temporary, until cutover):
 

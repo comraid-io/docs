@@ -13,7 +13,13 @@ import {join} from 'node:path';
 import {resolveOpenapiPaths} from './resolve-server.mjs';
 
 const {docsRoot, publicPath, serverPath} = resolveOpenapiPaths();
-const pagesDir = join(docsRoot, 'src', 'pages');
+const legacyPagesDir = join(docsRoot, 'src', 'pages');
+const sitePagesDir = join(docsRoot, 'src', 'site-pages');
+const pagesDir = existsSync(sitePagesDir)
+	? sitePagesDir
+	: existsSync(legacyPagesDir)
+		? legacyPagesDir
+		: null;
 const examplePath = join(docsRoot, 'examples', 'comraid.ts');
 const specPath =
 	serverPath && existsSync(serverPath) ? serverPath : publicPath;
@@ -32,6 +38,11 @@ let failed = false;
 function fail(msg) {
 	console.error(`Copy consistency: ${msg}`);
 	failed = true;
+}
+
+if (!pagesDir) {
+	fail('no docs page tree found under src/site-pages or src/pages');
+	process.exit(1);
 }
 
 const pages = walkTsx(pagesDir).map((p) => ({path: p, text: readFileSync(p, 'utf8')}));
@@ -210,26 +221,32 @@ for (const file of scanned) {
 	}
 }
 
-// API Reference embeds Scalar over same-origin OpenAPI (CSP-safe fonts).
+// Shipping API Reference is Fumadocs OpenAPI; legacy Vite page must not embed Scalar.
 {
 	const apiRef = pages.find((p) => /ApiReferencePage\.tsx$/.test(p.path));
 	if (!apiRef) {
 		fail('ApiReferencePage.tsx missing');
 	} else {
-		if (!/@scalar\/api-reference-react/.test(apiRef.text)) {
-			fail('ApiReferencePage must embed @scalar/api-reference-react');
+		if (/@scalar\/api-reference-react/.test(apiRef.text)) {
+			fail('ApiReferencePage must not embed @scalar/api-reference-react');
 		}
-		if (!/url:\s*['"]\/openapi\.yaml['"]|url:\s*OPENAPI_SPEC_PATH/.test(apiRef.text)) {
-			fail('ApiReferencePage must load same-origin /openapi.yaml');
-		}
-		if (!/withDefaultFonts:\s*false/.test(apiRef.text)) {
-			fail('ApiReferencePage must set withDefaultFonts: false');
+		if (!/\/reference\/api/.test(apiRef.text)) {
+			fail('ApiReferencePage must point readers at Fumadocs /reference/api');
 		}
 		if (!/\/openapi\.yaml/.test(apiRef.text)) {
 			fail('ApiReferencePage must keep a /openapi.yaml link');
 		}
 		if (!/Guides/i.test(apiRef.text) || !/Reference/i.test(apiRef.text)) {
 			fail('ApiReferencePage intro must explain Reference vs Guides');
+		}
+	}
+	const fumadocsHub = join(docsRoot, 'content', 'docs', 'reference', 'api', 'index.mdx');
+	if (!existsSync(fumadocsHub)) {
+		fail('content/docs/reference/api/index.mdx missing (Fumadocs API Reference hub)');
+	} else {
+		const hub = readFileSync(fumadocsHub, 'utf8');
+		if (!/\/openapi\.yaml/.test(hub)) {
+			fail('Fumadocs API Reference hub must link /openapi.yaml');
 		}
 	}
 }
@@ -697,17 +714,16 @@ for (const file of scanned) {
 	}
 }
 
-// Scalar hash helper used by Guides/SDK deep links.
+// Legacy Vite deep-link helper (hash targets on /api-reference stub until MDX rewrite).
 {
 	const helperPath = join(docsRoot, 'src', 'lib', 'apiReference.ts');
 	if (!existsSync(helperPath)) {
-		fail('src/lib/apiReference.ts missing (Scalar deep-link helper)');
+		fail('src/lib/apiReference.ts missing (Vite API Reference deep-link helper)');
 	} else {
 		const helper = readFileSync(helperPath, 'utf8');
 		if (!/export function apiReferenceOp/.test(helper)) {
 			fail('apiReference.ts must export apiReferenceOp');
 		}
-		// Spot-check expected Scalar single-doc hash shape without importing TS.
 		const expected = [
 			['Media', 'POST', '/media', '/api-reference#tag/media/POST/media'],
 			[
@@ -723,9 +739,6 @@ for (const file of scanned) {
 			if (got !== want) {
 				fail(`apiReferenceOp shape mismatch for ${tag} ${method} ${path}`);
 			}
-		}
-		if (!helper.includes('#tag/')) {
-			fail('apiReference.ts must document Scalar #tag/… hash format');
 		}
 	}
 }
