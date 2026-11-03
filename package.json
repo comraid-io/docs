@@ -6,9 +6,15 @@
   "scripts": {
     "dev": "next dev",
     "build": "pnpm run check:all && pnpm run sync:openapi && next build",
+    "build:cloudflare": "opennextjs-cloudflare build",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy:staging": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "start": "next start",
     "types:check": "next typegen && tsc --noEmit",
     "check:stubs": "node ./scripts/check-stub-routes.mjs",
+    "check:cloudflare": "node ./scripts/check-cloudflare-deploy-path.mjs",
+    "check:cloudflare:artifacts": "node ./scripts/check-cloudflare-deploy-path.mjs --artifacts",
     "sync:openapi": "node ./scripts/sync-openapi.mjs",
     "check:openapi": "node ./scripts/check-openapi.mjs",
     "validate:openapi": "node ./scripts/validate-openapi.mjs",
@@ -17,9 +23,10 @@
     "check:copy": "node ./scripts/check-copy-consistency.mjs",
     "check:openapi-reference": "node ./scripts/check-openapi-reference.mjs",
     "check:shipping-path": "node ./scripts/check-shipping-path.mjs",
-    "check:all": "pnpm run check:openapi && pnpm run validate:openapi && pnpm run check:routes && pnpm run check:contracts && pnpm run check:copy && pnpm run check:openapi-reference && pnpm run check:stubs && pnpm run check:shipping-path"
+    "check:all": "pnpm run check:openapi && pnpm run validate:openapi && pnpm run check:routes && pnpm run check:contracts && pnpm run check:copy && pnpm run check:openapi-reference && pnpm run check:stubs && pnpm run check:shipping-path && pnpm run check:cloudflare"
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "^1.20.15",
     "cn": "^0.5.0",
     "fumadocs-core": "16.17.9",
     "fumadocs-mdx": "15.4.10",
@@ -40,8 +47,9 @@
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "postcss": "^8.5.31",
+    "rclone.js": "^0.6.6",
     "typescript": "^5.9.0",
-    "wrangler": "4.156.0"
+    "wrangler": "4.156.1"
   },
   "packageManager": "pnpm@12.14.0"
 }

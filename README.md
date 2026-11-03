@@ -52,6 +52,33 @@ under `/reference/api/{tag}/{operationId}`.
 ## Checks and build
 
 ```bash
-pnpm run check:all      # OpenAPI, routes, contracts, copy, reference coverage, stubs, shipping path
+pnpm run check:all      # OpenAPI, routes, contracts, copy, reference, stubs, shipping path, Cloudflare path
 pnpm run build          # check:all + sync:openapi + next build
 ```
+
+## Cloudflare (OpenNext)
+
+Docs ships to Cloudflare Workers via **`@opennextjs/cloudflare`** (adapts `next build`). Tip Cloudflare docs recommend vinext for *new* Next apps; this repo stays on OpenNext because Fumadocs MDX + OpenAPI need a standard `next build` pipeline. Worker name remains `docs`. Pin `compatibility_date` to ≤ the local workerd max (currently `2026-10-30` with wrangler 4.156.x) so `pnpm run preview` starts.
+
+```bash
+pnpm run check:cloudflare            # wrangler OpenNext shape (also in check:all)
+pnpm run build:cloudflare             # opennextjs-cloudflare build → .open-next/
+pnpm run check:cloudflare:artifacts  # require .open-next/worker.js + assets
+pnpm run preview                     # Workers-runtime local preview
+pnpm run deploy:staging              # deploy Worker (needs Cloudflare auth)
+```
+
+Local Node preview remains `pnpm run dev`. Prefer `opennextjs-cloudflare` scripts over raw `wrangler deploy`.
+
+**Deploy proof (ticket 11):** `wrangler deploy --dry-run` succeeded after OpenNext build (Worker + `.open-next/assets` upload shape). Live `*.workers.dev` / staging upload is blocked without Cloudflare login (`wrangler whoami` unauthenticated; no `CLOUDFLARE_API_TOKEN`). Run `wrangler login` then `pnpm run deploy:staging` for a real staging Worker.
+
+### Production cutover notes (ticket 13)
+
+Do **not** flip docs.comraid.io here. When cutting over:
+
+1. Confirm staging/preview Worker serves Fumadocs routes (Vite SPA already removed from the repo shipping path).
+2. Keep Worker **`name`: `docs`** and the existing docs.comraid.io route/custom domain binding.
+3. Config flip already landed in-repo: SPA `assets.directory: dist` + `not_found_handling: single-page-application` → OpenNext `main: .open-next/worker.js` + `assets.directory: .open-next/assets` (binding `ASSETS`, `nodejs_compat`).
+4. Deploy with `pnpm run deploy:staging` (or Workers Builds running `opennextjs-cloudflare build` / deploy). Build must produce `.open-next/` (gitignored).
+5. Smoke `/`, a Get Started MDX page, `/reference/api/...`, `/openapi.yaml`, and `comraid-logo.png`.
+6. Optional later: R2 incremental cache binding `NEXT_INC_CACHE_R2_BUCKET` in `wrangler.jsonc` + `open-next.config.ts`.

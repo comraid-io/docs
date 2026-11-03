@@ -11,6 +11,10 @@ dist/
 # Fumadocs / Next
 .source
 .next/
+.open-next/
 out/
 next-env.d.ts
+.dev.vars
+cloudflare-env.d.ts
 
+.wrangler/

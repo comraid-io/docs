@@ -41,6 +41,8 @@ pnpm run check:all
 pnpm run build        # check:all + sync:openapi + next build
 ```
 
+Cloudflare hosting uses **`@opennextjs/cloudflare`** (`wrangler.jsonc` → `.open-next/worker.js` + `.open-next/assets`). Prefer `pnpm run build:cloudflare` / `preview` / `deploy:staging` over raw `wrangler deploy`. See README cutover notes (ticket 13) before flipping docs.comraid.io.
+
 ## Checks
 
 ```bash
@@ -48,4 +50,4 @@ pnpm run check:all
 pnpm run build
 ```
 
-`check:all` covers OpenAPI sync/validate, router coverage, contract examples, MDX copy/glossary consistency, OpenAPI Reference operation coverage, stub IA routes, and shipping-path (no Vite/Scalar leftovers).
+`check:all` covers OpenAPI sync/validate, router coverage, contract examples, MDX copy/glossary consistency, OpenAPI Reference operation coverage, stub IA routes, shipping-path (no Vite/Scalar leftovers), and Cloudflare OpenNext deploy-path shape.
