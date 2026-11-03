@@ -286,7 +286,7 @@ const campaign = await comraid.request({
 							<InlineCode>ComRaid</InlineCode> with <InlineCode>push</InlineCode>,{' '}
 							<InlineCode>messages</InlineCode>, <InlineCode>contacts</InlineCode>,{' '}
 							<InlineCode>attributes</InlineCode>, <InlineCode>segments</InlineCode>,{' '}
-							<InlineCode>request</InlineCode>, and{' '}
+							<InlineCode>identity</InlineCode>, <InlineCode>request</InlineCode>, and{' '}
 							<InlineCode>createIdempotencyKey</InlineCode>.
 						</Returns>
 					</div>
@@ -301,6 +301,66 @@ const campaign = await comraid.request({
 						</P>
 						<Returns>
 							<InlineCode>string</InlineCode>
+						</Returns>
+					</div>
+
+					<div className="space-y-3">
+						<H4>
+							<InlineCode>identity.createToken(externalUserId, options)</InlineCode>
+						</H4>
+						<P>
+							Offline helper that mints an RS256 Identity verification JWT for mobile{' '}
+							<InlineCode>login(externalUserId, jwt)</InlineCode>. Also available as{' '}
+							<InlineCode>ComRaid.identity.createToken</InlineCode> /{' '}
+							<InlineCode>comraid.identity.createToken</InlineCode>. Does not call the
+							API — upload the matching public key under Push settings. Identity
+							verification stays optional per project; skip this when the required
+							toggle is off. Details:{' '}
+							<Link
+								className="font-medium text-foreground underline-offset-4 hover:underline"
+								to="/authentication"
+							>
+								Authentication
+							</Link>
+							.
+						</P>
+						<ParamTable
+							rows={[
+								{
+									param: 'externalUserId',
+									type: 'string',
+									required: 'yes',
+									description: 'Contact external_user_id (JWT sub + external_user_id).',
+								},
+								{
+									param: 'options.projectId',
+									type: 'string',
+									required: 'yes',
+									description: 'Project UUID → iss comraid:{projectId}.',
+								},
+								{
+									param: 'options.privateKey',
+									type: 'string | KeyObject',
+									required: 'yes',
+									description: 'PEM RSA private key (PKCS#8 or PKCS#1).',
+								},
+								{
+									param: 'options.kid',
+									type: 'string',
+									required: 'yes',
+									description: 'Key id matching an uploaded identity public key.',
+								},
+								{
+									param: 'options.expiresIn',
+									type: 'number',
+									required: 'no',
+									description: 'Lifetime in seconds from iat. Default 300; max 600.',
+								},
+							]}
+						/>
+						<Returns>
+							<InlineCode>string</InlineCode> — compact JWT (
+							<InlineCode>aud=comraid:identity</InlineCode>).
 						</Returns>
 					</div>
 

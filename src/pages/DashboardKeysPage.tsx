@@ -139,7 +139,17 @@ export function DashboardKeysPage() {
 					Push settings → Identity verification lets admins upload RSA public keys
 					(kid + PEM), revoke them, and toggle whether mobile login requires a signed
 					JWT. Audience is <InlineCode>comraid:identity</InlineCode>; issuer is{' '}
-					<InlineCode>comraid:{'{project_id}'}</InlineCode>.
+					<InlineCode>comraid:{'{project_id}'}</InlineCode>. Mint tokens with{' '}
+					<InlineCode>@comraid/node</InlineCode>{' '}
+					<InlineCode>identity.createToken</InlineCode> (see{' '}
+					<Link
+						className="font-medium text-foreground underline-offset-4 hover:underline"
+						to="/authentication"
+					>
+						Authentication
+					</Link>
+					). Verification stays optional — leave the required toggle off when you do
+					not need signed binds.
 				</P>
 				<Callout>
 					When verification is required, unverified device associations are excluded

@@ -657,7 +657,7 @@ try ComRaid.shared.cancelTimer(id: "focus-1")`}
 									[
 										'categoryIdentifier(for:)',
 										'String',
-										'Stable category id for a delivery',
+										'Fixed comraid.actions (matches server APNs category)',
 									],
 									[
 										'registerCategories(from:)',

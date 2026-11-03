@@ -103,8 +103,10 @@ cr_app_...   # publishable mobile app id (safe to embed in apps)`}
 						Configure public keys and the required toggle under Push settings.
 					</li>
 					<li>
-						Optional mode allows login without a JWT (unverified bind). Any
-						supplied invalid JWT is still rejected.
+						Identity verification stays <strong className="font-medium text-foreground">optional</strong>{' '}
+						per project. Leave the required toggle off when you do not need verified login —
+						optional mode allows login without a JWT (unverified bind). Any supplied invalid
+						JWT is still rejected.
 					</li>
 					<li>
 						When the same FCM/APNs token registers without ownership, the previous
@@ -123,6 +125,57 @@ cr_app_...   # publishable mobile app id (safe to embed in apps)`}
 					optional until an admin enables the toggle. Enable only after uploading
 					an active identity key — required mode fails closed without one.
 				</Callout>
+			</section>
+
+			<section className="space-y-3">
+				<H2>Minting an Identity verification JWT</H2>
+				<P>
+					When verification is on, your backend mints a short-lived RS256 JWT and the
+					app passes it to <InlineCode>ComRaid.login(externalUserId, jwt)</InlineCode>.
+					Use <InlineCode>@comraid/node</InlineCode>{' '}
+					<InlineCode>identity.createToken</InlineCode> so claims match server
+					verification.
+				</P>
+				<CodeBlock
+					language="bash"
+					code={`# 1. Generate a key pair (keep the private key on your backend only)
+openssl genrsa -out comraid-identity.pem 2048
+openssl rsa -in comraid-identity.pem -pubout -out comraid-identity.pub.pem`}
+				/>
+				<P>
+					Upload <InlineCode>comraid-identity.pub.pem</InlineCode> under Push settings →
+					Identity verification (choose a <InlineCode>kid</InlineCode>). Then mint and
+					return a token from your session endpoint:
+				</P>
+				<CodeBlock
+					language="js"
+					code={`import { identity } from "@comraid/node";
+import { readFileSync } from "node:fs";
+
+const privateKey = readFileSync("./comraid-identity.pem", "utf8");
+
+export function mintComRaidIdentityJwt(externalUserId) {
+  return identity.createToken(externalUserId, {
+    projectId: process.env.COMRAID_PROJECT_ID,
+    privateKey,
+    kid: process.env.COMRAID_IDENTITY_KID,
+    expiresIn: 300, // seconds; default 300, max 600
+  });
+}
+
+// App: ComRaid.login(externalUserId, mintComRaidIdentityJwt(externalUserId))`}
+				/>
+				<P>
+					See the{' '}
+					<Link
+						className="font-medium text-foreground underline-offset-4 hover:underline"
+						to="/sdks/node"
+					>
+						Node SDK
+					</Link>{' '}
+					method reference for parameters. Leaving verification off skips this flow
+					entirely.
+				</P>
 			</section>
 
 			<section className="space-y-3">
