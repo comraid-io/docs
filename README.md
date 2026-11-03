@@ -74,11 +74,22 @@ Local Node preview remains `pnpm run dev`. Prefer `opennextjs-cloudflare` script
 
 ### Production cutover notes (ticket 13)
 
-Do **not** flip docs.comraid.io here. When cutting over:
+**Production deploy is deferred** (local browser verify first). Do **not** flip docs.comraid.io until a human runs the steps below with Cloudflare auth.
 
-1. Confirm staging/preview Worker serves Fumadocs routes (Vite SPA already removed from the repo shipping path).
-2. Keep Worker **`name`: `docs`** and the existing docs.comraid.io route/custom domain binding.
-3. Config flip already landed in-repo: SPA `assets.directory: dist` + `not_found_handling: single-page-application` → OpenNext `main: .open-next/worker.js` + `assets.directory: .open-next/assets` (binding `ASSETS`, `nodejs_compat`).
-4. Deploy with `pnpm run deploy:staging` (or Workers Builds running `opennextjs-cloudflare build` / deploy). Build must produce `.open-next/` (gitignored).
-5. Smoke `/`, a Get Started MDX page, `/reference/api/...`, `/openapi.yaml`, and `comraid-logo.png`.
-6. Optional later: R2 incremental cache binding `NEXT_INC_CACHE_R2_BUCKET` in `wrangler.jsonc` + `open-next.config.ts`.
+When cutting over:
+
+1. Auth: `wrangler login` (or export `CLOUDFLARE_API_TOKEN` with Workers deploy scope).
+2. Confirm staging/preview Worker serves Fumadocs routes (Vite SPA already removed from the repo shipping path).
+3. Keep Worker **`name`: `docs`** and the existing docs.comraid.io route/custom domain binding.
+4. Config flip already landed in-repo: SPA `assets.directory: dist` + `not_found_handling: single-page-application` → OpenNext `main: .open-next/worker.js` + `assets.directory: .open-next/assets` (binding `ASSETS`, `nodejs_compat`).
+5. Build/deploy: `pnpm run build:cloudflare` then `pnpm run deploy:staging` (or Workers Builds running `opennextjs-cloudflare build` / deploy). Build must produce `.open-next/` (gitignored).
+6. Smoke production: `pnpm run check:smoke` (defaults to `https://docs.comraid.io`). Paths: `/`, Get Started, an SDK, a Guide, Dashboard, API Reference, `/openapi.yaml`.
+7. **Rollback:** redeploy the previous Worker version from the Cloudflare dashboard (Workers → `docs` → Deployments → rollback), or redeploy a known-good prior commit with the same `wrangler.jsonc` Worker name if the previous upload is still available.
+8. Optional later: R2 incremental cache binding `NEXT_INC_CACHE_R2_BUCKET` in `wrangler.jsonc` + `open-next.config.ts`.
+
+**Local smoke (preferred until cutover):**
+
+```bash
+pnpm run sync:openapi && pnpm run dev   # http://127.0.0.1:3000
+DOCS_BASE_URL=http://127.0.0.1:3000 pnpm run check:smoke
+```
