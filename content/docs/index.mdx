@@ -3,4 +3,58 @@ title: Getting started
 description: Orient to ComRaid push, Authentication, and SDKs.
 ---
 
-Stub: overview of ComRaid Docs. Full Get Started rewrite lands in a later ticket.
+ComRaid is a cloud push Notification platform. Integrate from your product backend with a project API key, register Endpoints from mobile SDKs, and send Notifications as Messages over unversioned HTTP paths.
+
+## Base URL
+
+All product APIs are served from this base URL:
+
+```text
+https://api.comraid.io
+```
+
+## What you can do
+
+- Send or schedule push Notifications with **Single send**, **Broadcast**, or **Multi-send** (`POST /messages`; Multi-send creates a Campaign via `POST /campaigns`).
+- Register and deactivate FCM/APNs push Endpoints (Android and iOS).
+- Upsert Contacts and messaging Attributes for segmentation.
+- Acknowledge delivered and opened events from the mobile app.
+- Carry attribution IDs in payloads for product-owned conversion reporting.
+
+Delivery outcomes are **sent**, **delivered**, **opened**, **failed**, and **skipped**. Message statuses move through **scheduled**, **preparing**, **processing**, then **completed**, **failed**, or **cancelled**.
+
+## Server integration checklist
+
+1. Create a project API key (`cr_sk_...`) in the [Dashboard](/dashboard) under API Keys. Store it on your server only.
+2. Configure FCM and APNs under Push → Push settings — see [Push providers](/get-started/push-providers).
+3. Upsert Contacts and register Endpoints from your backend ([Contacts](/guides/contacts), [Endpoints](/guides/endpoints)).
+4. Send or schedule with `POST /messages`, then poll `GET /messages/{id}`. For per-Contact Contents use `POST /campaigns`. How-and-when guidance lives in the Notifications guide under Guides.
+5. Wire the mobile or React Native app with a publishable App ID (see SDKs below) and delivery acknowledgements.
+
+Deep-link: [Notifications guide](/guides/notifications).
+
+Credentials and identity verification are covered in [Authentication](/get-started/authentication).
+
+## SDKs
+
+Pick a platform SDK to install and integrate:
+
+- [Node](/sdks/node) (`@comraid/node`) — server-side API client
+- [Android](/sdks/android) (`com.comraid:comraid`)
+- [iOS](/sdks/ios) (Swift Package `ComRaid`)
+- [React Native](/sdks/react-native) (`@comraid/react-native`)
+
+## Migrations
+
+Moving from another provider?
+
+- [Migrate from OneSignal](/get-started/migrate-from-onesignal) — Dashboard CSV import
+- [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase) — replace messaging / Notifee with the React Native SDK
+
+## API reference
+
+For the full path list as OpenAPI 3, see the [API reference](/reference/api). The machine-readable file is served at [`/openapi.yaml`](/openapi.yaml) on this Docs site.
+
+## Push providers
+
+ComRaid delivers Android and iOS push through Firebase Cloud Messaging and direct APNs. Configure provider credentials in the Dashboard before sending — see [Push providers](/get-started/push-providers).
