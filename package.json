@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
+    "dev": "pnpm run sync:openapi && next dev",
     "build": "pnpm run check:all && pnpm run sync:openapi && next build",
     "build:cloudflare": "opennextjs-cloudflare build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
@@ -28,7 +28,6 @@
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.15",
-    "cn": "^0.5.0",
     "fumadocs-core": "16.17.9",
     "fumadocs-mdx": "15.4.10",
     "fumadocs-openapi": "^12.5.7",

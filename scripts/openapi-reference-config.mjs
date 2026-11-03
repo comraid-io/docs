@@ -19,9 +19,9 @@ export const openapiSchemaId = 'openapi';
 export const openapiPublicRelativePath = 'public/openapi.yaml';
 
 /** Options passed to `openapi.staticSource()` / equivalent generation. */
-export const openapiReferenceSourceOptions = {
+export const openapiReferenceSourceOptions = /** @type {const} */ ({
 	baseDir: openapiReferenceBaseDir,
 	per: 'operation',
 	groupBy: 'tag',
 	meta: true,
-};
+});
