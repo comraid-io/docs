@@ -188,6 +188,15 @@ ComRaid.onTokenRefresh((token) => {});
 await ComRaid.presentNotification(message); // optional local tray + actions
 ```
 
+`presentNotification(message)` draws the title, body, actions and deep link.
+`message.data` holds only your own keys, so it applies no image, custom sound,
+badge or thread.
+
+To show `image_url` on iOS, the app needs a Notification Service Extension. The
+config plugin does not add one: create the target in Xcode, add `pod 'ComRaid'`
+to it in your Podfile, and call `RemoteNotificationDisplay.enrich(_:)` from it.
+See [iOS SDK](/sdks/ios#deep-links-and-rich-fields).
+
 ## Method reference
 
 Public surface is `ComRaid` from `@comraid/react-native` (TurboModule
