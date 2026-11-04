@@ -1,9 +1,15 @@
 import {defineCloudflareConfig} from '@opennextjs/cloudflare';
+import staticAssetsIncrementalCache from '@opennextjs/cloudflare/overrides/incremental-cache/static-assets-incremental-cache';
 
-// Incremental cache (R2) is optional; enable when a NEXT_INC_CACHE_R2_BUCKET
-// binding is provisioned for production. Preview/staging works without it.
+// Docs pages are fully prerendered (generateStaticParams, no revalidation), so
+// serve the build-time HTML/RSC from Workers static assets. Without an
+// incremental cache OpenNext re-renders every request, and heavy pages
+// (Notifications, API Reference) exceed Worker resource limits.
 export default {
-	...defineCloudflareConfig(),
+	...defineCloudflareConfig({
+		incrementalCache: staticAssetsIncrementalCache,
+		enableCacheInterception: true,
+	}),
 	// `pnpm run build` is the OpenNext build (so Workers Builds always produces
 	// .open-next/ for `wrangler deploy`); it calls back into this script for the
 	// checks + Next build. Pointing at "build" here would recurse.

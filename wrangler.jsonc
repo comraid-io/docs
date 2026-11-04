@@ -6,6 +6,9 @@
   // keep this at or below that until wrangler/workerd is bumped for deploy day.
   "compatibility_date": "2026-10-30",
   "compatibility_flags": ["nodejs_compat"],
+  // esbuild keep_names injects __name() into inline scripts (theme script),
+  // which throws "__name is not defined" in the browser.
+  "keep_names": false,
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
