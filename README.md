@@ -53,7 +53,7 @@ under `/reference/api/{tag}/{operationId}`.
 
 ```bash
 pnpm run check:all      # OpenAPI, routes, contracts, copy, reference, stubs, shipping path, Cloudflare path
-pnpm run build          # check:all + sync:openapi + next build
+pnpm run build          # opennextjs-cloudflare build → build:next (check:all + sync:openapi + next build) → .open-next/
 ```
 
 ## Cloudflare (OpenNext)
