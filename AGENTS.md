@@ -17,16 +17,31 @@ Canonical map: [`../planning/agent-docs/adr/0011-public-product-surface-hostname
 | Docs | https://docs.comraid.io |
 | API | https://api.comraid.io |
 
+## Stack
+
+**Fumadocs + Next.js** only. Author pages as MDX under `content/docs/` (sidebar/meta from Fumadocs). App routes live under `app/`. Do not reintroduce a Vite SPA, React Router docs shell, or Scalar.
+
+Keep docs copy consistent with [`../planning/GLOSSARY.md`](../planning/GLOSSARY.md): **Member**, **Endpoint**, **Subscription**, **Message** (`/messages`), **Campaign** (`/campaigns` for Multi-send), **Notification** (push-facing name), **Single send**, **Broadcast**, **Multi-send**, and `external_user_id`. Delivery outcomes: sent, delivered, skipped, failed; Message statuses: scheduled, preparing, processing, completed, failed, cancelled. Identity verification uses a **JWT** (Login field `jwt`). Unversioned public API paths. The guide route `/guides/notifications` is the push docs page; the API path is `/messages`.
+
 ## OpenAPI
 
 - Authoritative contract: ComRaid server `src/openapi/openapi.yaml`
-- Site copy: `public/openapi.yaml`
-- Sync with `pnpm run sync:openapi` (discovers `../server/src` in the workspace, or `COMRAID_SERVER_ROOT`)
+- Site copy: `public/openapi.yaml` (public URL `/openapi.yaml`)
+- Sync with `pnpm run sync:openapi` (discovers sibling `server/src` from docs or docs worktrees, or `COMRAID_SERVER_ROOT`)
+- API Reference: Fumadocs OpenAPI under `/reference/api/...` (no Scalar)
 - Do not invent API shapes that disagree with the server OpenAPI
 
-## Stack
+## Local workflow
 
-Vite + React + Tailwind CSS v4. Keep docs copy consistent with [`../planning/GLOSSARY.md`](../planning/GLOSSARY.md): **Member**, **Endpoint**, **Subscription**, **Message** (`/messages`), **Campaign** (`/campaigns` for Multi-send), **Notification** (push-facing name), **Single send**, **Broadcast**, **Multi-send**, and `external_user_id`. Delivery outcomes: sent, delivered, skipped, failed; Message statuses: scheduled, preparing, processing, completed, failed, cancelled. Identity verification uses a **JWT** (Login field `jwt`). Unversioned public API paths. The guide route `/notifications` is the push docs page; the API path is `/messages`.
+```bash
+pnpm install
+pnpm run sync:openapi
+pnpm run dev          # http://localhost:3000
+pnpm run check:all
+pnpm run build        # check:all + sync:openapi + next build
+```
+
+Cloudflare hosting uses **`@opennextjs/cloudflare`** (`wrangler.jsonc` → `.open-next/worker.js` + `.open-next/assets`). Prefer `pnpm run build:cloudflare` / `preview` / `deploy:staging` over raw `wrangler deploy`. See README cutover notes (ticket 13) before flipping docs.comraid.io.
 
 ## Checks
 
@@ -34,3 +49,5 @@ Vite + React + Tailwind CSS v4. Keep docs copy consistent with [`../planning/GLO
 pnpm run check:all
 pnpm run build
 ```
+
+`check:all` covers OpenAPI sync/validate, router coverage, contract examples, MDX copy/glossary consistency, OpenAPI Reference operation coverage, stub IA routes, shipping-path (no Vite/Scalar leftovers), and Cloudflare OpenNext deploy-path shape.

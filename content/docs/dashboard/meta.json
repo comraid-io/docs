@@ -1,0 +1,10 @@
+{
+  "title": "Dashboard",
+  "pages": [
+    "index",
+    "auth",
+    "push",
+    "audience",
+    "keys"
+  ]
+}

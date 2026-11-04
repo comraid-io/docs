@@ -2,30 +2,92 @@
 /**
  * Copy-consistency: key public docs claims must match OpenAPI / product conventions.
  *
+ * Scans the Fumadocs MDX tree (content/docs .mdx/.md files) and retained
+ * examples/.
+ *
  * Glossary alignment: docs use external_user_id, /messages, /campaigns, cr_sk_,
  * delivery outcomes sent/delivered/opened/failed/skipped, and the six Message statuses
  * scheduled/preparing/processing/completed/failed/cancelled.
  * Notification remains the push-facing guide title; the API path is /messages.
+ *
+ * Stub pages (body starts with `Stub:`) skip Depth-B / package presence checks so
+ * content tickets 04–11 can rewrite greenfield MDX while banned-pattern gates stay on.
+ * Once a page is no longer a stub, Depth-B expectations apply in MDX form.
  */
 
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
-import {join} from 'node:path';
+import {join, relative, sep} from 'node:path';
 import {resolveOpenapiPaths} from './resolve-server.mjs';
 
 const {docsRoot, publicPath, serverPath} = resolveOpenapiPaths();
-const pagesDir = join(docsRoot, 'src', 'pages');
-const examplePath = join(docsRoot, 'examples', 'comraid.ts');
+const contentDir = join(docsRoot, 'content', 'docs');
+const examplesDir = join(docsRoot, 'examples');
+const examplePath = join(examplesDir, 'comraid.ts');
 const specPath =
 	serverPath && existsSync(serverPath) ? serverPath : publicPath;
 
-function walkTsx(dir) {
+/** Content file extensions scanned under content/docs. */
+const CONTENT_EXTS = new Set(['.mdx', '.md']);
+/** Example file extensions scanned under examples/. */
+const EXAMPLE_EXTS = new Set(['.ts', '.tsx', '.js', '.mjs']);
+
+function walkFiles(dir, exts) {
 	const out = [];
+	if (!existsSync(dir)) return out;
 	for (const ent of readdirSync(dir, {withFileTypes: true})) {
 		const p = join(dir, ent.name);
-		if (ent.isDirectory()) out.push(...walkTsx(p));
-		else if (ent.name.endsWith('.tsx') || ent.name.endsWith('.ts')) out.push(p);
+		if (ent.isDirectory()) {
+			out.push(...walkFiles(p, exts));
+			continue;
+		}
+		const dot = ent.name.lastIndexOf('.');
+		if (dot < 0) continue;
+		const ext = ent.name.slice(dot).toLowerCase();
+		if (exts.has(ext)) out.push(p);
 	}
 	return out;
+}
+
+/** True when MDX body (after frontmatter) is still a ticket-01 stub. */
+function isStubPage(text) {
+	const body = text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
+	return /^\s*Stub:/m.test(body);
+}
+
+function rel(p) {
+	return relative(docsRoot, p).split(sep).join('/');
+}
+
+function pageBySuffix(pages, suffix) {
+	const needle = suffix.split('/').join(sep);
+	return pages.find((p) => {
+		const r = rel(p.path);
+		return (
+			r === `content/docs/${suffix}` ||
+			p.path.endsWith(`${sep}${needle}`) ||
+			p.path.endsWith(suffix)
+		);
+	});
+}
+
+function homePage(pages) {
+	return pages.find((p) => rel(p.path) === 'content/docs/index.mdx');
+}
+
+function hasMarkdownHeading(text, title) {
+	return new RegExp(`^#{1,3}\\s+${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'm').test(
+		text,
+	);
+}
+
+function hasDocsLink(text, path) {
+	const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	return (
+		new RegExp(`\\]\\(${escaped}(?:#[^)]*)?\\)`).test(text) ||
+		text.includes(`href="${path}"`) ||
+		text.includes(`href='${path}'`) ||
+		text.includes(`\`${path}\``)
+	);
 }
 
 let failed = false;
@@ -34,22 +96,61 @@ function fail(msg) {
 	failed = true;
 }
 
-const pages = walkTsx(pagesDir).map((p) => ({path: p, text: readFileSync(p, 'utf8')}));
-const allPageText = pages.map((p) => p.text).join('\n');
-const exampleText = existsSync(examplePath) ? readFileSync(examplePath, 'utf8') : '';
-const scanned = [
-	...pages.map((p) => ({path: p.path, text: p.text})),
-	...(exampleText ? [{path: examplePath, text: exampleText}] : []),
-];
+if (!existsSync(contentDir)) {
+	fail('content/docs missing — copy scanner requires the Fumadocs MDX tree');
+	process.exit(1);
+}
 
-// Must not advertise /v1 public product paths in docs pages.
+const pages = walkFiles(contentDir, CONTENT_EXTS).map((p) => ({
+	path: p,
+	text: readFileSync(p, 'utf8'),
+	stub: false,
+}));
 for (const page of pages) {
-	if (/\/v1\/(contacts|notifications|messages|media|segments|deliveries|endpoints|campaigns)/.test(page.text)) {
-		fail(`${page.path} still documents /v1/... product paths`);
+	page.stub = isStubPage(page.text);
+}
+
+if (pages.length === 0) {
+	fail('no MDX/MD files under content/docs');
+	process.exit(1);
+}
+
+const exampleFiles = walkFiles(examplesDir, EXAMPLE_EXTS).map((p) => ({
+	path: p,
+	text: readFileSync(p, 'utf8'),
+}));
+const exampleText = existsSync(examplePath) ? readFileSync(examplePath, 'utf8') : '';
+
+const scanned = [...pages, ...exampleFiles];
+const allPageText = pages.map((p) => p.text).join('\n');
+const authoredPages = pages.filter((p) => !p.stub);
+/** Authored narrative pages (excludes the always-present API Reference hub). */
+const authoredNarrative = authoredPages.filter(
+	(p) => !rel(p.path).startsWith('content/docs/reference/api/'),
+);
+
+console.log(
+	`Copy consistency: scanning ${pages.length} MDX/MD files under content/docs` +
+		` (${authoredPages.length} authored, ${pages.length - authoredPages.length} stub)` +
+		(exampleFiles.length ? ` + ${exampleFiles.length} example file(s)` : ''),
+);
+
+// Guard: never treat Vite trees as the scan root.
+for (const page of pages) {
+	const r = rel(page.path);
+	if (r.startsWith('src/site-pages/') || r.startsWith('src/pages/')) {
+		fail(`scanner incorrectly included Vite page ${r}`);
 	}
 }
 
-// Legacy model names — forbidden in pages and examples.
+// Must not advertise /v1 public product paths in docs content.
+for (const page of pages) {
+	if (/\/v1\/(contacts|notifications|messages|media|segments|deliveries|endpoints|campaigns)/.test(page.text)) {
+		fail(`${rel(page.path)} still documents /v1/... product paths`);
+	}
+}
+
+// Legacy model names — forbidden in MDX and examples.
 const legacyPatterns = [
 	{re: /cr_live_/, label: 'cr_live_ (use cr_sk_)'},
 	{re: /cr_test_/, label: 'cr_test_ (use cr_sk_; no sandbox/test key prefix)'},
@@ -58,14 +159,14 @@ const legacyPatterns = [
 		// OneSignal dashboard CSV header; allow only on Migrate from OneSignal (with external_user_id alias).
 		re: /\bexternal_id\b/,
 		label: 'external_id (use external_user_id)',
-		allowPath: /MigrationOnesignalPage\.tsx$/,
+		allowPath: /migrate-from-onesignal\.mdx$/,
 	},
 	{re: /provider_accepted/, label: 'provider_accepted (customer term is sent)'},
 	{re: /partial_(?:failed|complete)\b/, label: 'partial Message status (use completed with failure counts)'},
 	{re: /\/deliveries\/\{id\}\/received/, label: '/deliveries/{id}/received (use /delivered)'},
 	{
-		// API resource path — allow the docs guide route to="/notifications".
-		re: /(?:API_BASE\}\/notifications|(?:POST|GET|PUT|PATCH|DELETE)\s+[^\n]*\/notifications|`\/notifications)/,
+		// API resource path — allow the docs guide route /guides/notifications.
+		re: /(?:API_BASE\}\/notifications|(?:POST|GET|PUT|PATCH|DELETE)\s+[^\n]*\/notifications|`\/notifications(?!\/))/,
 		label: 'API path /notifications (use /messages)',
 	},
 ];
@@ -74,29 +175,34 @@ for (const file of scanned) {
 	for (const {re, label, allowPath} of legacyPatterns) {
 		if (allowPath && allowPath.test(file.path)) continue;
 		if (re.test(file.text)) {
-			fail(`${file.path} still mentions ${label}`);
+			fail(`${rel(file.path)} still mentions ${label}`);
 		}
 	}
-	// Delivery status "dead" as a documented customer outcome.
 	if (/<InlineCode>dead<\/InlineCode>|"dead"\s*:|status.*\bdead\b/i.test(file.text)) {
-		fail(`${file.path} still teaches delivery status dead (use skipped)`);
+		fail(`${rel(file.path)} still teaches delivery status dead (use skipped)`);
 	}
 }
 
-// Positive glossary claims.
-if (!/cr_sk_/.test(allPageText)) {
-	fail('docs pages must show cr_sk_ secret API keys');
-}
-if (!/Single send/.test(allPageText) || !/Broadcast/.test(allPageText) || !/Multi-send/.test(allPageText)) {
-	fail('docs must explain Single send, Broadcast, and Multi-send');
-}
-if (!/\/campaigns/.test(allPageText)) {
-	fail('docs must document /campaigns (Multi-send)');
-}
-for (const term of ['sent', 'delivered', 'opened', 'failed', 'skipped', 'preparing', 'completed']) {
-	if (!allPageText.includes(term)) {
-		fail(`docs must use delivery/message outcome "${term}"`);
+// Positive glossary claims — enforced once narrative MDX is authored (content tickets).
+if (authoredNarrative.length > 0) {
+	if (!/cr_sk_/.test(allPageText)) {
+		fail('docs MDX must show cr_sk_ secret API keys');
 	}
+	if (!/Single send/.test(allPageText) || !/Broadcast/.test(allPageText) || !/Multi-send/.test(allPageText)) {
+		fail('docs must explain Single send, Broadcast, and Multi-send');
+	}
+	if (!/\/campaigns/.test(allPageText)) {
+		fail('docs must document /campaigns (Multi-send)');
+	}
+	for (const term of ['sent', 'delivered', 'opened', 'failed', 'skipped', 'preparing', 'completed']) {
+		if (!allPageText.includes(term)) {
+			fail(`docs must use delivery/message outcome "${term}"`);
+		}
+	}
+} else {
+	console.log(
+		'Copy consistency: glossary positives deferred until non-stub MDX lands outside reference/api',
+	);
 }
 
 // Media hosting: once OpenAPI has POST /media, guides should not claim ComRaid never hosts media.
@@ -118,48 +224,77 @@ if (existsSync(examplePath)) {
 	}
 }
 
-// Install / package names on SDK pages must match the published coordinates.
+// Install / package names on SDK pages — only when the MDX page is authored.
 {
 	const expected = [
-		{page: /NodeSdkPage\.tsx$/, needles: ['@comraid/node']},
-		{page: /ReactNativePage\.tsx$/, needles: ['@comraid/react-native']},
-		{page: /AndroidSdkPage\.tsx$/, needles: ['com.comraid:comraid']},
-		{page: /IosSdkPage\.tsx$/, needles: ["pod 'ComRaid'", 'ComRaid']},
-		{page: /GettingStartedPage\.tsx$/, needles: ['@comraid/node', '@comraid/react-native', 'com.comraid:comraid']},
+		{suffix: 'sdks/node.mdx', needles: ['@comraid/node']},
+		{suffix: 'sdks/react-native.mdx', needles: ['@comraid/react-native']},
+		{suffix: 'sdks/android.mdx', needles: ['com.comraid:comraid']},
+		{suffix: 'sdks/ios.mdx', needles: ["pod 'ComRaid'", 'ComRaid']},
 	];
-	for (const {page, needles} of expected) {
-		const hit = pages.find((p) => page.test(p.path));
+	for (const {suffix, needles} of expected) {
+		const hit = pageBySuffix(pages, suffix);
 		if (!hit) {
-			fail(`missing docs page matching ${page}`);
+			fail(`missing docs page matching ${suffix}`);
 			continue;
 		}
+		if (hit.stub) continue;
 		for (const needle of needles) {
 			if (!hit.text.includes(needle)) {
-				fail(`${hit.path} must mention package ${needle}`);
+				fail(`${rel(hit.path)} must mention package ${needle}`);
+			}
+		}
+	}
+	const home = homePage(pages);
+	if (!home) {
+		fail('content/docs/index.mdx missing');
+	} else if (!home.stub) {
+		for (const needle of ['@comraid/node', '@comraid/react-native', 'com.comraid:comraid']) {
+			if (!home.text.includes(needle)) {
+				fail(`${rel(home.path)} must mention package ${needle}`);
 			}
 		}
 	}
 }
 
 // Ack endpoints remain attribution-token auth (no API key claim for delivered/opened).
-// Check per file — scanning concatenated pages false-positives when one page shows
-// Bearer auth and another lists delivery paths (e.g. Node Not wrapped).
 for (const file of scanned) {
 	if (/Authorization: Bearer.*\/deliveries\/\{id\}\/(delivered|opened|received)/s.test(file.text)) {
-		fail(`${file.path} must not imply Bearer API keys on delivery acknowledgement routes`);
+		fail(`${rel(file.path)} must not imply Bearer API keys on delivery acknowledgement routes`);
 	}
 }
 
-// Node SDK page: Depth-B method reference (Install / Getting started / Method reference + Errors + Not wrapped).
+// Fumadocs API Reference hub (shipping Reference; no Scalar).
 {
-	const nodePage = pages.find((p) => /NodeSdkPage\.tsx$/.test(p.path));
-	if (!nodePage) {
-		fail('NodeSdkPage.tsx missing');
+	const fumadocsHub = join(contentDir, 'reference', 'api', 'index.mdx');
+	const hubPage = pageBySuffix(pages, 'reference/api/index.mdx');
+	if (!existsSync(fumadocsHub) || !hubPage) {
+		fail('content/docs/reference/api/index.mdx missing (Fumadocs API Reference hub)');
 	} else {
+		const hub = hubPage.text;
+		if (!/\/openapi\.yaml/.test(hub)) {
+			fail('Fumadocs API Reference hub must link /openapi.yaml');
+		}
+		if (!/Guides/i.test(hub) || !/Reference/i.test(hub)) {
+			fail('Fumadocs API Reference hub must explain Reference vs Guides');
+		}
+		if (/@scalar\/api-reference-react/.test(hub)) {
+			fail('Fumadocs API Reference hub must not embed @scalar/api-reference-react');
+		}
+	}
+}
+
+// --- Depth-B checks (authored MDX only; content tickets 06–10) ---
+
+{
+	const nodePage = pageBySuffix(pages, 'sdks/node.mdx');
+	if (!nodePage) {
+		fail('content/docs/sdks/node.mdx missing');
+	} else if (!nodePage.stub) {
 		const text = nodePage.text;
 		for (const h2 of ['Install', 'Getting started', 'Method reference']) {
-			if (!new RegExp(`<H2>${h2}</H2>`).test(text)) {
-				fail(`NodeSdkPage must include H2 "${h2}"`);
+			if (!hasMarkdownHeading(text, h2)) {
+				fail(`sdks/node.mdx must include heading "${h2}"`);
 			}
 		}
 		for (const needle of [
@@ -187,73 +322,58 @@ for (const file of scanned) {
 			'FetchTransport',
 			'ComRaidError',
 			'ComRaidTimeoutError',
-			'to="/api-reference"',
+			'/reference/api',
 			'completed',
 			'github.com/comraid-io/comraid-node',
-			'coming soon',
 		]) {
-			if (needle === 'coming soon') {
-				if (/coming soon/i.test(text)) {
-					fail('NodeSdkPage must not remain a stub (still says "coming soon")');
-				}
-				continue;
-			}
 			if (!text.includes(needle)) {
-				fail(`NodeSdkPage must document ${needle}`);
+				fail(`sdks/node.mdx must document ${needle}`);
 			}
 		}
-		// Stub was ~35 lines; Depth-B method ref is hundreds of lines.
+		if (/coming soon/i.test(text)) {
+			fail('sdks/node.mdx must not remain a stub (still says "coming soon")');
+		}
 		const lines = text.split('\n').length;
 		if (lines < 200) {
-			fail(`NodeSdkPage too short for Depth-B method reference (${lines} lines; need >= 200)`);
+			fail(`sdks/node.mdx too short for Depth-B method reference (${lines} lines; need >= 200)`);
+		}
+		if (/\baudience is\b/i.test(text)) {
+			fail('sdks/node.mdx must not use prose "audience" for targeting (use targeting / Segment language)');
+		}
+		const mediaLinked =
+			text.includes('/reference/api/media/uploadMedia') ||
+			/#tag\/media\/POST\/media/.test(text);
+		if (!mediaLinked) {
+			fail('sdks/node.mdx Not wrapped must deep-link uploadMedia (POST /media)');
+		}
+		const campaignLinked =
+			text.includes('/reference/api/campaigns/getCampaign') ||
+			/#tag\/campaigns\/GET\/campaigns\/\{id\}/.test(text);
+		if (!campaignLinked) {
+			fail('sdks/node.mdx must deep-link getCampaign (GET /campaigns/{id})');
 		}
 	}
 }
 
-// API Reference embeds Scalar over same-origin OpenAPI (CSP-safe fonts).
 {
-	const apiRef = pages.find((p) => /ApiReferencePage\.tsx$/.test(p.path));
-	if (!apiRef) {
-		fail('ApiReferencePage.tsx missing');
-	} else {
-		if (!/@scalar\/api-reference-react/.test(apiRef.text)) {
-			fail('ApiReferencePage must embed @scalar/api-reference-react');
-		}
-		if (!/url:\s*['"]\/openapi\.yaml['"]|url:\s*OPENAPI_SPEC_PATH/.test(apiRef.text)) {
-			fail('ApiReferencePage must load same-origin /openapi.yaml');
-		}
-		if (!/withDefaultFonts:\s*false/.test(apiRef.text)) {
-			fail('ApiReferencePage must set withDefaultFonts: false');
-		}
-		if (!/\/openapi\.yaml/.test(apiRef.text)) {
-			fail('ApiReferencePage must keep a /openapi.yaml link');
-		}
-		if (!/Guides/i.test(apiRef.text) || !/Reference/i.test(apiRef.text)) {
-			fail('ApiReferencePage intro must explain Reference vs Guides');
-		}
-	}
-}
-
-// Android SDK page: Depth B method reference (ticket 11) — not a stub.
-{
-	const androidPage = pages.find((p) => /AndroidSdkPage\.tsx$/.test(p.path));
+	const androidPage = pageBySuffix(pages, 'sdks/android.mdx');
 	if (!androidPage) {
-		fail('AndroidSdkPage.tsx missing');
-	} else {
+		fail('content/docs/sdks/android.mdx missing');
+	} else if (!androidPage.stub) {
 		const t = androidPage.text;
 		if (/coming soon/i.test(t)) {
-			fail('AndroidSdkPage.tsx still stub (coming soon)');
+			fail('sdks/android.mdx still stub (coming soon)');
 		}
 		for (const h2 of ['Install', 'Getting started', 'Method reference', 'Errors']) {
-			if (!t.includes(`<H2>${h2}</H2>`)) {
-				fail(`AndroidSdkPage.tsx must include H2 ${h2}`);
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`sdks/android.mdx must include heading ${h2}`);
 			}
 		}
 		if (!/com\.comraid:comraid/.test(t)) {
-			fail('AndroidSdkPage.tsx must document Maven coordinate com.comraid:comraid');
+			fail('sdks/android.mdx must document Maven coordinate com.comraid:comraid');
 		}
 		if (!/mobileSubscriptionSession|HTTP-only|no SDK method/i.test(t)) {
-			fail('AndroidSdkPage.tsx must note mobileSubscriptionSession as HTTP-only / not wrapped');
+			fail('sdks/android.mdx must note mobileSubscriptionSession as HTTP-only / not wrapped');
 		}
 		const requiredMethods = [
 			'configure',
@@ -278,7 +398,7 @@ for (const file of scanned) {
 		];
 		for (const method of requiredMethods) {
 			if (!t.includes(method)) {
-				fail(`AndroidSdkPage.tsx must document ${method}`);
+				fail(`sdks/android.mdx must document ${method}`);
 			}
 		}
 		for (const err of [
@@ -289,38 +409,45 @@ for (const file of scanned) {
 			'ApiError',
 		]) {
 			if (!t.includes(err)) {
-				fail(`AndroidSdkPage.tsx Errors must cover ComRaidException.${err}`);
+				fail(`sdks/android.mdx Errors must cover ComRaidException.${err}`);
 			}
 		}
 		if (!/github\.com\/comraid-io\/comraid-android|docs\.comraid\.io\/sdks\/android/.test(t) &&
 			!/comraid-android/.test(t)) {
-			fail('AndroidSdkPage.tsx must cross-link the Android SDK README / package');
+			fail('sdks/android.mdx must cross-link the Android SDK README / package');
 		}
-		if (!t.includes('to="/acknowledgements"') && !t.includes("to='/acknowledgements'")) {
-			fail('AndroidSdkPage.tsx must link Acknowledgements guide');
+		if (!hasDocsLink(t, '/guides/acknowledgements') && !t.includes('/guides/acknowledgements')) {
+			fail('sdks/android.mdx must link Acknowledgements guide');
 		}
-		if (!t.includes('to="/api-reference"') && !t.includes("to='/api-reference'")) {
-			fail('AndroidSdkPage.tsx must link API Reference for HTTP-only session');
+		if (!hasDocsLink(t, '/reference/api') && !t.includes('/reference/api')) {
+			fail('sdks/android.mdx must link API Reference for HTTP-only session');
 		}
 		if (!/external_user_id/.test(t)) {
-			fail('AndroidSdkPage.tsx must use external_user_id');
+			fail('sdks/android.mdx must use external_user_id');
 		}
 		if (/\bexternal_id\b/.test(t)) {
-			fail('AndroidSdkPage.tsx must not use legacy external_id');
+			fail('sdks/android.mdx must not use legacy external_id');
+		}
+		if (/\bdevice Subscription\b/i.test(t)) {
+			fail('sdks/android.mdx must not say "device Subscription" (Subscription / Endpoint language)');
+		}
+		if (
+			!t.includes('/reference/api/mobile/mobileSubscriptionSession') &&
+			!/#tag\/mobile\/POST\/mobile\/subscriptions\/\{id\}\/session/.test(t)
+		) {
+			fail('sdks/android.mdx must deep-link mobileSubscriptionSession');
 		}
 	}
 }
 
-// React Native SDK page: Install / Getting started / Method reference at Depth B
-// vs current @comraid/react-native (ConfigureOptions; no phantom registerPushToken /expo).
 {
-	const rnPage = pages.find((p) => /ReactNativePage\.tsx$/.test(p.path));
+	const rnPage = pageBySuffix(pages, 'sdks/react-native.mdx');
 	if (!rnPage) {
-		fail('ReactNativePage.tsx missing');
-	} else {
+		fail('content/docs/sdks/react-native.mdx missing');
+	} else if (!rnPage.stub) {
 		for (const h2 of ['Install', 'Getting started', 'Method reference']) {
-			if (!rnPage.text.includes(`<H2>${h2}</H2>`)) {
-				fail(`ReactNativePage must include H2 "${h2}"`);
+			if (!hasMarkdownHeading(rnPage.text, h2)) {
+				fail(`sdks/react-native.mdx must include heading "${h2}"`);
 			}
 		}
 		const phantoms = [
@@ -333,7 +460,7 @@ for (const file of scanned) {
 		];
 		for (const {re, label} of phantoms) {
 			if (re.test(rnPage.text)) {
-				fail(`ReactNativePage still documents stale surface: ${label}`);
+				fail(`sdks/react-native.mdx still documents stale surface: ${label}`);
 			}
 		}
 		const required = [
@@ -355,56 +482,73 @@ for (const file of scanned) {
 		];
 		for (const needle of required) {
 			if (!rnPage.text.includes(needle)) {
-				fail(`ReactNativePage missing Depth-B surface: ${needle}`);
+				fail(`sdks/react-native.mdx missing Depth-B surface: ${needle}`);
 			}
 		}
-		// Soft-hide Channel optIn/optOut from V1 RN method tables / quickstarts
-		// (APIs remain callable on the TurboModule; do not re-advertise here).
 		if (/ComRaid\.optIn\s*\(/.test(rnPage.text) || /ComRaid\.optOut\s*\(/.test(rnPage.text)) {
-			fail('ReactNativePage must not advertise ComRaid.optIn/optOut in examples');
+			fail('sdks/react-native.mdx must not advertise ComRaid.optIn/optOut in examples');
 		}
 		if (
-			/<InlineCode>optIn\(/.test(rnPage.text) ||
-			/<InlineCode>optOut\(/.test(rnPage.text)
+			/`optIn\(|`optOut\(|optIn\(|optOut\(/.test(rnPage.text) &&
+			(/###?\s+optIn\b/.test(rnPage.text) || /###?\s+optOut\b/.test(rnPage.text))
 		) {
-			fail('ReactNativePage must not document optIn/optOut method signatures');
+			fail('sdks/react-native.mdx must not document optIn/optOut method signatures');
 		}
 		if (/\bOptInBanner\b/.test(rnPage.text) || /<OptIn[\s/>]/.test(rnPage.text)) {
-			fail('ReactNativePage must not name SubscribeBanner as OptIn');
+			fail('sdks/react-native.mdx must not name SubscribeBanner as OptIn');
 		}
-		if (!rnPage.text.includes('<H2>Errors</H2>') && !rnPage.text.includes('<H3>Errors</H3>')) {
-			fail('ReactNativePage must include an Errors subsection');
+		if (!hasMarkdownHeading(rnPage.text, 'Errors')) {
+			fail('sdks/react-native.mdx must include an Errors subsection');
+		}
+		if (
+			!rnPage.text.includes('/reference/api/mobile/mobileSubscriptionSession') &&
+			!/#tag\/mobile\/POST\/mobile\/subscriptions\/\{id\}\/session/.test(rnPage.text)
+		) {
+			fail('sdks/react-native.mdx must deep-link mobileSubscriptionSession');
+		}
+		for (const method of ['getCapabilities', 'register', 'logout']) {
+			const sigRe = new RegExp('`' + method + '\\(');
+			const idx = rnPage.text.search(sigRe);
+			if (idx < 0) {
+				fail(`sdks/react-native.mdx missing Depth-B signature for ${method}`);
+				continue;
+			}
+			const window = rnPage.text.slice(idx, idx + 1200);
+			if (!/\|.*Param|\*\*Parameters\*\*|Parameters/i.test(window) || !/Returns:/i.test(window)) {
+				fail(`sdks/react-native.mdx ${method} must be Depth B (parameters table + Returns)`);
+			}
 		}
 	}
+}
 
-	const ackPage = pages.find((p) => /AcknowledgementsPage\.tsx$/.test(p.path));
-	if (ackPage) {
+{
+	const ackPage = pageBySuffix(pages, 'guides/acknowledgements.mdx');
+	if (ackPage && !ackPage.stub) {
 		if (
 			/@comraid\/react-native\/expo/.test(ackPage.text) ||
 			/initialize\(['"]cr_app_/.test(ackPage.text) ||
 			/storage:\s*AsyncStorage/.test(ackPage.text)
 		) {
-			fail('AcknowledgementsPage RN sample still uses stale initialize / expo entry');
+			fail('guides/acknowledgements.mdx RN sample still uses stale initialize / expo entry');
 		}
 		if (/ComRaidClient\.initialize/.test(ackPage.text)) {
-			fail('AcknowledgementsPage still references ComRaidClient.initialize');
+			fail('guides/acknowledgements.mdx still references ComRaidClient.initialize');
 		}
 	}
 }
 
-// iOS SDK page — Depth B surface from gap matrix §4 (ticket 12).
 {
-	const iosPage = pages.find((p) => /IosSdkPage\.tsx$/.test(p.path));
+	const iosPage = pageBySuffix(pages, 'sdks/ios.mdx');
 	if (!iosPage) {
-		fail('IosSdkPage.tsx must exist');
-	} else {
+		fail('content/docs/sdks/ios.mdx must exist');
+	} else if (!iosPage.stub) {
 		const t = iosPage.text;
 		if (/coming soon/i.test(t)) {
-			fail('IosSdkPage.tsx must not remain a stub (remove "coming soon")');
+			fail('sdks/ios.mdx must not remain a stub (remove "coming soon")');
 		}
 		for (const h2 of ['Install', 'Getting started', 'Method reference']) {
-			if (!new RegExp(`<H2>${h2}</H2>`).test(t)) {
-				fail(`IosSdkPage.tsx must include H2 "${h2}"`);
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`sdks/ios.mdx must include heading "${h2}"`);
 			}
 		}
 		for (const method of [
@@ -436,36 +580,55 @@ for (const file of scanned) {
 			'RemoteNotificationDisplay',
 		]) {
 			if (!t.includes(method)) {
-				fail(`IosSdkPage.tsx must document ${method}`);
+				fail(`sdks/ios.mdx must document ${method}`);
 			}
 		}
-		if (!/<H2>Errors<\/H2>/.test(t) && !/>Errors</.test(t)) {
-			fail('IosSdkPage.tsx must include an Errors subsection');
+		if (!hasMarkdownHeading(t, 'Errors')) {
+			fail('sdks/ios.mdx must include an Errors subsection');
 		}
 		if (!/ComRaidError/.test(t)) {
-			fail('IosSdkPage.tsx must document ComRaidError');
+			fail('sdks/ios.mdx must document ComRaidError');
 		}
 		if (!/Objective-C|ObjC|ComRaidObjCBridge/.test(t)) {
-			fail('IosSdkPage.tsx must note the Objective-C bridge subset');
+			fail('sdks/ios.mdx must note the Objective-C bridge subset');
 		}
 		if (!/mobileSubscriptionSession|\/session/.test(t) || !/HTTP-only|not wrapped|no.*SDK wrapper/i.test(t)) {
-			fail('IosSdkPage.tsx must document mobileSubscriptionSession as HTTP-only');
+			fail('sdks/ios.mdx must document mobileSubscriptionSession as HTTP-only');
 		}
 		if (!/external_user_id/.test(t)) {
-			fail('IosSdkPage.tsx must use external_user_id');
+			fail('sdks/ios.mdx must use external_user_id');
 		}
 		if (!/github\.com\/comraid-io\/comraid-ios|comraid-ios\/README/.test(t)) {
-			fail('IosSdkPage.tsx must cross-link the iOS README');
+			fail('sdks/ios.mdx must cross-link the iOS README');
+		}
+		if (
+			!t.includes('/reference/api/mobile/mobileSubscriptionSession') &&
+			!/#tag\/mobile\/POST\/mobile\/subscriptions\/\{id\}\/session/.test(t)
+		) {
+			fail('sdks/ios.mdx must deep-link mobileSubscriptionSession');
+		}
+		const installChunk = t.split(/^##\s+Getting started\s*$/m)[0] ?? '';
+		if (
+			!hasDocsLink(installChunk, '/get-started/push-providers') &&
+			!installChunk.includes('/get-started/push-providers')
+		) {
+			fail('sdks/ios.mdx Install must link /get-started/push-providers (APNs / push provider setup)');
+		}
+		if (
+			!hasDocsLink(installChunk, '/get-started/migrate-from-onesignal') &&
+			!installChunk.includes('/get-started/migrate-from-onesignal')
+		) {
+			fail('sdks/ios.mdx Install must link /get-started/migrate-from-onesignal');
 		}
 	}
 }
 
-// H8: Rate Limits mobile table must list every Mobile OpenAPI operation (ticket 14).
+// Rate Limits mobile table — authored reference page only.
 {
-	const ratePage = pages.find((p) => /RateLimitsPage\.tsx$/.test(p.path));
+	const ratePage = pageBySuffix(pages, 'reference/rate-limits.mdx');
 	if (!ratePage) {
-		fail('RateLimitsPage.tsx missing');
-	} else if (existsSync(specPath)) {
+		fail('content/docs/reference/rate-limits.mdx missing');
+	} else if (!ratePage.stub && existsSync(specPath)) {
 		const yaml = readFileSync(specPath, 'utf8');
 		const mobileOps = [];
 		let currentPath = null;
@@ -496,236 +659,305 @@ for (const file of scanned) {
 		for (const {method, path} of mobileOps) {
 			const pathNeedle = path.replace(/\{id\}/g, '{id}');
 			if (!ratePage.text.includes(pathNeedle)) {
-				fail(`RateLimitsPage must list Mobile path ${pathNeedle}`);
+				fail(`reference/rate-limits.mdx must list Mobile path ${pathNeedle}`);
 			}
-			// Method appears near the path row (table uses ['METHOD', path, limit]).
 			const rowRe = new RegExp(
-				`\\[['"]${method}['"],\\s*\`\\$\\{API_BASE\\}${pathNeedle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`,
+				`${method}[^\n]*${pathNeedle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
+				'i',
 			);
-			const rowReAlt = new RegExp(
-				`\\[['"]${method}['"].*${pathNeedle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`,
-				's',
-			);
-			if (!rowRe.test(ratePage.text) && !rowReAlt.test(ratePage.text)) {
-				fail(`RateLimitsPage must list ${method} ${pathNeedle}`);
+			if (!rowRe.test(ratePage.text)) {
+				fail(`reference/rate-limits.mdx must list ${method} ${pathNeedle}`);
 			}
 		}
 	}
 }
 
-// H7: Guides cover or cross-link Mobile session / opt-in / opt-out / mobile attributes.
+// Guides: Mobile session / opt-in / opt-out / mobile attributes — when guides are authored.
 {
-	const guidePages = pages.filter((p) =>
-		/(Authentication|Endpoints|Attributes|Acknowledgements|GettingStarted)Page\.tsx$/.test(
-			p.path,
-		),
-	);
-	const guideText = guidePages.map((p) => p.text).join('\n');
-	const gaps = [
-		{
-			label: 'mobile session (HTTP-only)',
-			ok:
-				/\/mobile\/subscriptions\/\{'?\{id\}'?\}\/session|\/session/.test(guideText) &&
-				/HTTP-only|no SDK (method|wrapper)|not wrapped/i.test(guideText),
-		},
-		{
-			label: 'mobile opt-out',
-			ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/opt-out/.test(guideText),
-		},
-		{
-			label: 'mobile opt-in',
-			ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/opt-in/.test(guideText),
-		},
-		{
-			label: 'mobile attributes',
-			ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/attributes/.test(guideText),
-		},
-	];
-	for (const {label, ok} of gaps) {
-		if (!ok) {
-			fail(`Guides must cover or cross-link ${label}`);
+	const guides = [
+		pageBySuffix(pages, 'get-started/authentication.mdx'),
+		pageBySuffix(pages, 'guides/endpoints.mdx'),
+		pageBySuffix(pages, 'guides/contact-attributes.mdx'),
+		pageBySuffix(pages, 'guides/acknowledgements.mdx'),
+		homePage(pages),
+	].filter((p) => p && !p.stub);
+
+	if (guides.length > 0) {
+		const guideText = guides.map((p) => p.text).join('\n');
+		const gaps = [
+			{
+				label: 'mobile session (HTTP-only)',
+				ok:
+					/\/mobile\/subscriptions\/\{'?\{id\}'?\}\/session|\/session/.test(guideText) &&
+					/HTTP-only|no SDK (method|wrapper)|not wrapped/i.test(guideText),
+			},
+			{
+				label: 'mobile opt-out',
+				ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/opt-out/.test(guideText),
+			},
+			{
+				label: 'mobile opt-in',
+				ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/opt-in/.test(guideText),
+			},
+			{
+				label: 'mobile attributes',
+				ok: /\/mobile\/subscriptions\/\{'?\{id\}'?\}\/attributes/.test(guideText),
+			},
+		];
+		for (const {label, ok} of gaps) {
+			if (!ok) {
+				fail(`Guides must cover or cross-link ${label}`);
+			}
 		}
-	}
-	if (!/to="\/api-reference"|to='\/api-reference'/.test(guideText)) {
-		fail('Guides Mobile coverage must link to /api-reference for schemas');
+		if (!hasDocsLink(guideText, '/reference/api') && !guideText.includes('/reference/api')) {
+			fail('Guides Mobile coverage must link to /reference/api for schemas');
+		}
 	}
 }
 
-// Guides slim: Notifications + Attributes keep workflow examples but point schemas at Reference.
+// Guides slim: Notifications + Contact attributes — authored only.
 {
-	const notifications = pages.find((p) => /NotificationsPage\.tsx$/.test(p.path));
+	const notifications = pageBySuffix(pages, 'guides/notifications.mdx');
 	if (!notifications) {
-		fail('NotificationsPage.tsx missing');
-	} else {
-		if (!/to=["']\/api-reference/.test(notifications.text)) {
-			fail('NotificationsPage must link /api-reference for full schemas');
+		fail('content/docs/guides/notifications.mdx missing');
+	} else if (!notifications.stub) {
+		if (!hasDocsLink(notifications.text, '/reference/api') && !notifications.text.includes('/reference/api')) {
+			fail('guides/notifications.mdx must link /reference/api for full schemas');
 		}
-		// Slim: avoid a second full GET-message response dump once Reference exists.
-		const getMessageJsonBlocks = [
-			...notifications.text.matchAll(/language="json"\s*\n\s*code=\{`([\s\S]*?)`\}/g),
-		].map((m) => m[1]);
-		const heavyGetDump = getMessageJsonBlocks.some(
-			(b) =>
-				b.includes('status_summary') &&
-				b.includes('action_clicks') &&
-				b.includes('deliveries') &&
-				b.includes('attribution'),
-		);
-		if (heavyGetDump) {
-			fail(
-				'NotificationsPage should slim duplicated GET /messages response schema (link API Reference)',
-			);
-		}
-		// Slim Multi-send Campaign create response — schemas live in Reference.
-		const heavyCampaignDump = getMessageJsonBlocks.some(
-			(b) =>
-				b.includes('campaign_id') &&
-				b.includes('message_count') &&
-				b.includes('messages') &&
-				b.includes('external_user_id'),
-		);
-		if (heavyCampaignDump) {
-			fail(
-				'NotificationsPage should slim duplicated Campaign create response schema (link API Reference)',
-			);
-		}
-		// Deep-link key ops into Scalar hashes (single-doc: #tag/{tag}/{METHOD}{path}).
-		if (!/#tag\/media\/POST\/media/.test(notifications.text)) {
-			fail('NotificationsPage must deep-link POST /media to API Reference hash');
-		}
-		if (!/#tag\/campaigns\/GET\/campaigns\/\{id\}/.test(notifications.text)) {
-			fail('NotificationsPage must deep-link GET /campaigns/{id} to API Reference hash');
-		}
-	}
-	const attributes = pages.find((p) => /AttributesPage\.tsx$/.test(p.path));
-	if (!attributes) {
-		fail('AttributesPage.tsx missing');
-	} else if (
-		!attributes.text.includes('to="/api-reference"') &&
-		!attributes.text.includes("to='/api-reference'")
-	) {
-		fail('AttributesPage must link /api-reference for schemas');
-	}
-}
-
-// Glossary: avoid Audience / Device as product nouns on SDK pages (GLOSSARY.md).
-{
-	const nodePage = pages.find((p) => /NodeSdkPage\.tsx$/.test(p.path));
-	if (nodePage && /\baudience is\b/i.test(nodePage.text)) {
-		fail('NodeSdkPage must not use prose "audience" for targeting (use targeting / Segment language)');
-	}
-	const androidPage = pages.find((p) => /AndroidSdkPage\.tsx$/.test(p.path));
-	if (androidPage && /\bdevice Subscription\b/i.test(androidPage.text)) {
-		fail('AndroidSdkPage must not say "device Subscription" (Subscription / Endpoint language)');
-	}
-}
-
-// API Reference deep links from Node Not wrapped / Mobile session / Guides.
-{
-	const nodePage = pages.find((p) => /NodeSdkPage\.tsx$/.test(p.path));
-	if (nodePage) {
-		const hasOpHelper = /apiReferenceOp\(/.test(nodePage.text);
 		const mediaLinked =
-			/#tag\/media\/POST\/media/.test(nodePage.text) ||
-			(hasOpHelper &&
-				/\['Media',\s*'uploadMedia',\s*'POST',\s*'\/media'\]/.test(nodePage.text));
+			notifications.text.includes('/reference/api/media/uploadMedia') ||
+			/#tag\/media\/POST\/media/.test(notifications.text);
 		if (!mediaLinked) {
-			fail('NodeSdkPage Not wrapped must deep-link uploadMedia (POST /media)');
+			fail('guides/notifications.mdx must deep-link POST /media to API Reference');
 		}
 		const campaignLinked =
-			/#tag\/campaigns\/GET\/campaigns\/\{id\}/.test(nodePage.text) ||
-			/apiReferenceOp\(\s*['"]Campaigns['"]\s*,\s*['"]GET['"]\s*,\s*['"]\/campaigns\/\{id\}['"]/.test(
-				nodePage.text,
-			) ||
-			(hasOpHelper &&
-				/\['Campaigns',\s*'getCampaign',\s*'GET',\s*'\/campaigns\/\{id\}'\]/.test(
-					nodePage.text,
-				));
+			notifications.text.includes('/reference/api/campaigns/getCampaign') ||
+			/#tag\/campaigns\/GET\/campaigns\/\{id\}/.test(notifications.text);
 		if (!campaignLinked) {
-			fail('NodeSdkPage must deep-link getCampaign (GET /campaigns/{id})');
+			fail('guides/notifications.mdx must deep-link GET /campaigns/{id} to API Reference');
 		}
 	}
-	const rnPage = pages.find((p) => /ReactNativePage\.tsx$/.test(p.path));
-	if (rnPage && !/#tag\/mobile\/POST\/mobile\/subscriptions\/\{id\}\/session/.test(rnPage.text)) {
-		fail('ReactNativePage must deep-link mobileSubscriptionSession');
-	}
-	const androidPage = pages.find((p) => /AndroidSdkPage\.tsx$/.test(p.path));
-	if (
-		androidPage &&
-		!/#tag\/mobile\/POST\/mobile\/subscriptions\/\{id\}\/session/.test(androidPage.text)
+	const attributes = pageBySuffix(pages, 'guides/contact-attributes.mdx');
+	if (!attributes) {
+		fail('content/docs/guides/contact-attributes.mdx missing');
+	} else if (
+		!attributes.stub &&
+		!hasDocsLink(attributes.text, '/reference/api') &&
+		!attributes.text.includes('/reference/api')
 	) {
-		fail('AndroidSdkPage must deep-link mobileSubscriptionSession');
-	}
-	const iosPage = pages.find((p) => /IosSdkPage\.tsx$/.test(p.path));
-	if (iosPage && !/#tag\/mobile\/POST\/mobile\/subscriptions\/\{id\}\/session/.test(iosPage.text)) {
-		fail('IosSdkPage must deep-link mobileSubscriptionSession');
+		fail('guides/contact-attributes.mdx must link /reference/api for schemas');
 	}
 }
 
-// RN Depth B: prose-only methods must gain ParamTable (+ returns) like sibling SDKs.
+// --- Depth-B: Dashboard + narrative Reference (ticket 10) ---
+
 {
-	const rnPage = pages.find((p) => /ReactNativePage\.tsx$/.test(p.path));
-	if (rnPage) {
-		for (const method of ['getCapabilities', 'register', 'logout']) {
-			// Prefer the signature form so prose mentions of the name do not false-pass.
-			const sig = `<InlineCode>${method}(`;
-			const idx = rnPage.text.indexOf(sig);
-			if (idx < 0) {
-				fail(`ReactNativePage missing Depth-B signature for ${method}`);
-				continue;
+	const overview = pageBySuffix(pages, 'dashboard/index.mdx');
+	if (!overview) {
+		fail('content/docs/dashboard/index.mdx missing');
+	} else if (!overview.stub) {
+		const t = overview.text;
+		for (const h2 of ['Who uses it', 'Navigation', 'Roles']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`dashboard/index.mdx must include heading "${h2}"`);
 			}
-			// Bound to the local method block so a later ParamTable cannot false-pass.
-			const window = rnPage.text.slice(idx, idx + 900);
-			if (!window.includes('<ParamTable') || !/Returns:/.test(window)) {
-				fail(`ReactNativePage ${method} must be Depth B (ParamTable + Returns)`);
+		}
+		for (const needle of ['admin', 'operator', '/dashboard/auth', '/dashboard/push', '/dashboard/audience', '/dashboard/keys']) {
+			if (!t.includes(needle)) {
+				fail(`dashboard/index.mdx must cover ${needle}`);
 			}
 		}
 	}
 }
 
-// iOS Install cross-links (parity with Android/RN provider + migration pages).
 {
-	const iosPage = pages.find((p) => /IosSdkPage\.tsx$/.test(p.path));
-	if (iosPage) {
-		const installChunk = iosPage.text.split(/<H2>Getting started<\/H2>/)[0] ?? '';
-		if (!/to="\/fcm-setup"|to='\/fcm-setup'/.test(installChunk)) {
-			fail('IosSdkPage Install must link /fcm-setup (APNs / push provider setup)');
+	const auth = pageBySuffix(pages, 'dashboard/auth.mdx');
+	if (!auth) {
+		fail('content/docs/dashboard/auth.mdx missing');
+	} else if (!auth.stub) {
+		const t = auth.text;
+		for (const h2 of ['Accounts', 'Invites', 'Organizations and projects']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`dashboard/auth.mdx must include heading "${h2}"`);
+			}
 		}
-		if (!/to="\/migration\/onesignal"|to='\/migration\/onesignal'/.test(installChunk)) {
-			fail('IosSdkPage Install must link /migration/onesignal');
+		if (!/invite/i.test(t) || !/CSRF|HTTP-only cookie|session cookie/i.test(t)) {
+			fail('dashboard/auth.mdx must document invites and session/CSRF auth');
 		}
 	}
 }
 
-// Scalar hash helper used by Guides/SDK deep links.
 {
-	const helperPath = join(docsRoot, 'src', 'lib', 'apiReference.ts');
-	if (!existsSync(helperPath)) {
-		fail('src/lib/apiReference.ts missing (Scalar deep-link helper)');
-	} else {
-		const helper = readFileSync(helperPath, 'utf8');
-		if (!/export function apiReferenceOp/.test(helper)) {
-			fail('apiReference.ts must export apiReferenceOp');
-		}
-		// Spot-check expected Scalar single-doc hash shape without importing TS.
-		const expected = [
-			['Media', 'POST', '/media', '/api-reference#tag/media/POST/media'],
-			[
-				'Campaigns',
-				'GET',
-				'/campaigns/{id}',
-				'/api-reference#tag/campaigns/GET/campaigns/{id}',
-			],
-		];
-		for (const [tag, method, path, want] of expected) {
-			const tagSlug = tag.toLowerCase();
-			const got = `/api-reference#tag/${tagSlug}/${method.toUpperCase()}${path}`;
-			if (got !== want) {
-				fail(`apiReferenceOp shape mismatch for ${tag} ${method} ${path}`);
+	const push = pageBySuffix(pages, 'dashboard/push.mdx');
+	if (!push) {
+		fail('content/docs/dashboard/push.mdx missing');
+	} else if (!push.stub) {
+		const t = push.text;
+		for (const h2 of ['FCM setup', 'Compose', 'Detail, failures, and cancel']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`dashboard/push.mdx must include heading "${h2}"`);
 			}
 		}
-		if (!helper.includes('#tag/')) {
-			fail('apiReference.ts must document Scalar #tag/… hash format');
+		for (const needle of [
+			'Single send',
+			'Multi-send',
+			'/messages',
+			'/campaigns',
+			'external_user_id',
+			'/get-started/push-providers',
+			'/guides/notifications',
+			'scheduled',
+			'processing',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`dashboard/push.mdx must document ${needle}`);
+			}
+		}
+		if (/\bexternal_id\b/.test(t)) {
+			fail('dashboard/push.mdx must not use legacy external_id');
+		}
+	}
+}
+
+{
+	const audience = pageBySuffix(pages, 'dashboard/audience.mdx');
+	if (!audience) {
+		fail('content/docs/dashboard/audience.mdx missing');
+	} else if (!audience.stub) {
+		const t = audience.text;
+		for (const h2 of ['Contacts', 'Test devices', 'Devices', 'Segments']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`dashboard/audience.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'external_user_id',
+			'/guides/contacts',
+			'/guides/endpoints',
+			'/guides/segments',
+			'/get-started/migrate-from-onesignal',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`dashboard/audience.mdx must document ${needle}`);
+			}
+		}
+		if (/\bexternal_id\b/.test(t)) {
+			fail('dashboard/audience.mdx must not use legacy external_id');
+		}
+	}
+}
+
+{
+	const keys = pageBySuffix(pages, 'dashboard/keys.mdx');
+	if (!keys) {
+		fail('content/docs/dashboard/keys.mdx missing');
+	} else if (!keys.stub) {
+		const t = keys.text;
+		for (const h2 of ['API keys', 'Mobile app id', 'Notification categories', 'Identity verification']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`dashboard/keys.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'cr_sk_',
+			'cr_app_',
+			'X-ComRaid-App-Id',
+			'/mobile/',
+			'/get-started/authentication',
+			'/reference/notification-attribution',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`dashboard/keys.mdx must document ${needle}`);
+			}
+		}
+		if (!/never in the browser|not in the browser|backend-only|server secrets/i.test(t)) {
+			fail('dashboard/keys.mdx must warn that API keys stay off the browser / backend-only');
+		}
+		if (!/publishable|public mobile/i.test(t)) {
+			fail('dashboard/keys.mdx must describe App ID as publishable / public for mobile');
+		}
+	}
+}
+
+{
+	const errors = pageBySuffix(pages, 'reference/errors.mdx');
+	if (!errors) {
+		fail('content/docs/reference/errors.mdx missing');
+	} else if (!errors.stub) {
+		const t = errors.text;
+		for (const h2 of ['Error shape', 'Status codes', 'Common codes']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`reference/errors.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'"code"',
+			'429',
+			'rate_limited',
+			'Retry-After',
+			'/reference/rate-limits',
+			'contact_not_found',
+			'idempotency_conflict',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`reference/errors.mdx must document ${needle}`);
+			}
+		}
+	}
+}
+
+{
+	const rate = pageBySuffix(pages, 'reference/rate-limits.mdx');
+	if (!rate) {
+		fail('content/docs/reference/rate-limits.mdx missing');
+	} else if (!rate.stub) {
+		const t = rate.text;
+		for (const h2 of ['Overview', 'Mobile endpoints', 'Over-limit response']) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`reference/rate-limits.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'X-ComRaid-App-Id',
+			'rate_limited',
+			'Retry-After',
+			'/reference/api',
+			'/reference/errors',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`reference/rate-limits.mdx must document ${needle}`);
+			}
+		}
+	}
+}
+
+{
+	const attribution = pageBySuffix(pages, 'reference/notification-attribution.mdx');
+	if (!attribution) {
+		fail('content/docs/reference/notification-attribution.mdx missing');
+	} else if (!attribution.stub) {
+		const t = attribution.text;
+		for (const h2 of [
+			'Not the same as contact attributes',
+			'Injected payload keys',
+			'Product-owned conversions',
+		]) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`reference/notification-attribution.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'cr_message_id',
+			'cr_delivery_id',
+			'cr_attribution_token',
+			'cr_message_recipient_id',
+			'/guides/contact-attributes',
+			'/guides/acknowledgements',
+			'/deliveries/',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`reference/notification-attribution.mdx must document ${needle}`);
+			}
 		}
 	}
 }

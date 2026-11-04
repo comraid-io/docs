@@ -1,0 +1,27 @@
+---
+title: Dashboard overview
+description: Operate ComRaid from the Dashboard.
+---
+
+The ComRaid Dashboard is the operator console for FCM setup, API keys, mobile SDK settings, Segments, and push inspection.
+
+## Who uses it
+
+Humans in your organization use the Dashboard. Product servers should call the [Bearer product API](/get-started/authentication) to upsert Contacts, register Endpoints, send Notifications, and cancel work.
+
+You can also create Contacts and test push devices in the Dashboard under **Contacts**. Prefer the API for production upserts from your product.
+
+## Navigation
+
+- **Overview** — project totals, FCM status, recent Notifications.
+- **[Push](/dashboard/push)** — Notification list, compose, Push settings (FCM, categories, identity keys, attribution), delivery detail and cancel.
+- **[Contacts](/dashboard/audience)** — add and inspect Contacts, manage test push Endpoints, view attributes and send history.
+- **[Segments](/dashboard/audience#segments)** — saved targeting rules for compose and API sends.
+- **[API Keys](/dashboard/keys)** — create and revoke project secret keys.
+- **[Auth and workspace](/dashboard/auth)** — Members, organizations, and projects.
+- **Settings** — organization and project metadata (not mobile SDK settings).
+
+## Roles
+
+- `admin` — org settings, projects, Members, API keys, FCM credentials, mobile App ID, categories.
+- `operator` — send and inspect Notifications, manage Segments, view Contacts and keys (no secret create/revoke where gated).
