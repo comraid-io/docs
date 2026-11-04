@@ -1,0 +1,37 @@
+---
+title: Contacts and segments
+description: Manage Contacts and Segments in the Dashboard.
+---
+
+Create and inspect Contacts and push devices in the Dashboard; define reusable Segments for compose and the API.
+
+## Contacts
+
+- List and search Contacts with server-side filters for project Contacts, test Contacts, or all, and for active-device presence. Results are paginated (50 per page); totals reflect the filtered set.
+- **Add contact** creates a Contact with an `external_user_id` (optional name). Mark **Test contact** when the device is for test sends — that requires at least one channel Endpoint (Push / FCM today).
+- Open Contact detail for Endpoints, attributes, Notification preferences, and paginated Notification history. From detail you can add a push Endpoint, edit or remove a test push device, and send a test Notification to a test FCM Endpoint.
+- Preferences are read-only in the Dashboard. Missing rows mean the Contact remains eligible for that category; an explicit disabled row skips push at send time (`preference_disabled`). Editing preferences is product-owned via the [Endpoints](/guides/endpoints) API.
+- Saving an FCM token only stores it (empty, whitespace, and values over 4,096 characters are rejected). It does not verify the token with Firebase — add the Endpoint to **Test devices** (Endpoints kebab → Add to Test devices), then use **Send test** in the composer. FCM accepting the send is not the same as device receipt. See [Push providers](/get-started/push-providers).
+- **Import CSV** uploads a OneSignal player export (dry-run + error report; idempotent re-runs). See [Migrate from OneSignal](/get-started/migrate-from-onesignal). Export is not available in v1.
+
+Production Contact lifecycle still belongs on your product server via [Contacts](/guides/contacts) and [Endpoints](/guides/endpoints). Use Dashboard create and test Contacts for operator setup and device verification — especially before WhatsApp and other channels land on the same Contact form.
+
+## Test devices
+
+Each Project has a shared **Test devices** list of push Endpoints used for composer Send test. Add an Endpoint from the Endpoints kebab (Add to Test devices), optionally label it, and remove it when it is no longer needed. Being a Test device does not change targeting, eligibility, or metrics. Inactive Test devices stay on the list greyed out and cannot be selected for Send test.
+
+## Devices
+
+Under Contacts, switch to **Devices** to inspect push Subscriptions for the project — including anonymous registrations that have no Contact yet (register-before-login).
+
+- List and filter by search, anonymous vs identified, active state, platform, and provider (FCM / APNs). Results are paginated (50 per page).
+- Detail shows Subscription id, identity state, linked Contact when present, provider/platform, active state, last seen, and safe device/app metadata. Push tokens and other credentials are never shown.
+- Identified devices link to Contact detail. Logout unbinds the Contact on that Subscription only (it returns to anonymous); it does not delete the device row.
+- A successful registration stores a token; it does not prove the provider accepted delivery. Use test sends for that.
+
+## Segments
+
+Create, edit, archive, and restore custom Segments. The Dashboard rule builder supports Contact attributes (any product-supplied key such as `plan` — keys come from project attribute definitions after your API has sent them, not from built-in defaults), locale (e.g. `en-IN`), timezone (e.g. `Asia/Kolkata`), Endpoint platform / active state, and push category preferences. Built-in system sets such as **All eligible contacts** (`seg_sys_subscribed`) appear in Segments and on compose — they are not empty-rule Segments.
+
+- “Match: All rules” means every rule must match a Contact. It is not the same as All eligible contacts.
+- Archive, restore, and rule-field details: [Segments](/guides/segments).

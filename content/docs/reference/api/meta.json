@@ -1,0 +1,15 @@
+{
+  "title": "API reference",
+  "pages": [
+    "index",
+    "contacts",
+    "endpoints",
+    "messages",
+    "media",
+    "campaigns",
+    "segments",
+    "deliveries",
+    "mobile",
+    "ops"
+  ]
+}

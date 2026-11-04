@@ -1,0 +1,52 @@
+---
+title: Rate limits
+description: Request quotas and retry guidance.
+---
+
+Operational rate limits protect publishable mobile endpoints. Limits are scoped by project and client IP, and return a clear 429 when exceeded.
+
+## Overview
+
+ComRaid applies Redis-backed fixed-window rate limits to public mobile routes that only require a publishable `X-ComRaid-App-Id`. These are operational safeguards, not billing quotas.
+
+- Scoped by project (from the App ID) and client IP (via `X-Forwarded-For` / `X-Real-IP` when present).
+- Each route has its own counter and limit.
+- Default window is `1m`.
+
+## Mobile endpoints
+
+Default limits per project + IP, per one-minute window:
+
+| Method | Path | Limit |
+|--------|------|-------|
+| GET | `/mobile/notification-categories` | 120 / min |
+| POST | `/mobile/subscriptions` | 30 / min |
+| POST | `/mobile/subscriptions/{id}/token` | 30 / min |
+| POST | `/mobile/subscriptions/{id}/session` | 30 / min |
+| POST | `/mobile/subscriptions/{id}/login` | 20 / min |
+| POST | `/mobile/subscriptions/{id}/logout` | 30 / min |
+| POST | `/mobile/subscriptions/{id}/opt-out` | 30 / min |
+| POST | `/mobile/subscriptions/{id}/opt-in` | 30 / min |
+| PUT | `/mobile/subscriptions/{id}/attributes` | 30 / min |
+
+Token rotation and session share the subscribe bucket (30 / min). Login is stricter (20 / min). Product API key routes, Dashboard session APIs, and delivery acknowledgements are not covered by these mobile limits. Full request and response schemas for every Mobile operation live in the [API Reference](/reference/api).
+
+## Over-limit response
+
+When a limit is exceeded, the API returns `429` with code `rate_limited` and a `Retry-After` header (seconds remaining in the window).
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 42
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many requests. Retry after 42 seconds.",
+    "request_id": "req_..."
+  }
+}
+```
+
+See [Errors](/reference/errors) for the shared error shape and status codes.

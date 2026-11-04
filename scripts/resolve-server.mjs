@@ -3,8 +3,8 @@
  *
  * Search order:
  * 1. COMRAID_SERVER_ROOT (explicit override)
- * 2. ../server/src (comraid-io/server cloned next to docs)
- * 3. ../comraid/src (comraid-io workspace layout)
+ * 2. Walk up from the docs root looking for sibling `server/src` or `comraid/src`
+ *    (covers `docs/` and `docs/.worktrees/<ticket>/` checkouts)
  */
 
 import {existsSync} from 'node:fs';
@@ -18,8 +18,14 @@ function candidateRoots() {
 	if (process.env.COMRAID_SERVER_ROOT) {
 		roots.push(resolve(process.env.COMRAID_SERVER_ROOT));
 	}
-	roots.push(resolve(docsRoot, '../server/src'));
-	roots.push(resolve(docsRoot, '../comraid/src'));
+	let dir = docsRoot;
+	for (let i = 0; i < 6; i++) {
+		roots.push(resolve(dir, '../server/src'));
+		roots.push(resolve(dir, '../comraid/src'));
+		const parent = resolve(dir, '..');
+		if (parent === dir) break;
+		dir = parent;
+	}
 	return roots;
 }
 
