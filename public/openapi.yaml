@@ -1648,7 +1648,10 @@ components:
         category: { type: string }
         type: { type: string }
         name: { type: string }
-        priority: { type: string, enum: [high, normal] }
+        priority:
+          type: string
+          enum: [high, normal]
+          description: Default `high`, or `normal` when `content.push.data_only` is true.
         ttl:
           type: integer
           minimum: 0
@@ -1778,7 +1781,10 @@ components:
               category: { type: string }
               type: { type: string }
               name: { type: string }
-              priority: { type: string, enum: [high, normal] }
+              priority:
+                type: string
+                enum: [high, normal]
+                description: Default `high`, or `normal` when `content.push.data_only` is true.
               ttl:
                 type: integer
                 minimum: 0

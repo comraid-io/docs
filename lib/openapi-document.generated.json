@@ -2898,7 +2898,8 @@
 						"enum": [
 							"high",
 							"normal"
-						]
+						],
+						"description": "Default `high`, or `normal` when `content.push.data_only` is true."
 					},
 					"ttl": {
 						"type": "integer",
@@ -3088,7 +3089,8 @@
 									"enum": [
 										"high",
 										"normal"
-									]
+									],
+									"description": "Default `high`, or `normal` when `content.push.data_only` is true."
 								},
 								"ttl": {
 									"type": "integer",
