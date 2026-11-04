@@ -70,24 +70,17 @@ pnpm run deploy:staging              # deploy Worker (needs Cloudflare auth)
 
 Local Node preview remains `pnpm run dev`. Prefer `opennextjs-cloudflare` scripts over raw `wrangler deploy`.
 
-**Deploy proof (ticket 11):** `wrangler deploy --dry-run` succeeded after OpenNext build (Worker + `.open-next/assets` upload shape). Live `*.workers.dev` / staging upload is blocked without Cloudflare login (`wrangler whoami` unauthenticated; no `CLOUDFLARE_API_TOKEN`). Run `wrangler login` then `pnpm run deploy:staging` for a real staging Worker.
+### Production (ticket 13)
 
-### Production cutover notes (ticket 13)
+docs.comraid.io serves this Fumadocs app from the Cloudflare Worker **`docs`**. Cloudflare Workers Builds deploys `main`: `pnpm run build` runs `opennextjs-cloudflare build` (which calls `build:next` via `open-next.config.ts`), and `wrangler deploy` hands off to `opennextjs-cloudflare deploy`.
 
-**Production deploy is deferred** (local browser verify first). Do **not** flip docs.comraid.io until a human runs the steps below with Cloudflare auth.
+- **Caching:** pages are prerendered (`generateStaticParams`, no revalidation) and served from Workers static assets (`staticAssetsIncrementalCache` + `enableCacheInterception` in `open-next.config.ts`). Do not remove it: without an incremental cache every request re-renders on the Worker and heavy pages (Notifications, API Reference) hit Worker resource limits. Switch to R2 (`NEXT_INC_CACHE_R2_BUCKET`) only if pages ever need revalidation.
+- **`keep_names: false`** in `wrangler.jsonc` stops esbuild injecting `__name()` into inline scripts (browser `ReferenceError`).
+- **Manual deploy:** `wrangler login` (or `CLOUDFLARE_API_TOKEN` with Workers deploy scope), then `pnpm run deploy:staging`. Keep Worker `name: docs` and the docs.comraid.io custom domain.
+- **Smoke production:** `pnpm run check:smoke` (defaults to `https://docs.comraid.io`). Paths: `/`, Get Started, an SDK, a Guide, Dashboard, API Reference, `/openapi.yaml`.
+- **Rollback:** Cloudflare dashboard → Workers → `docs` → Deployments → roll back, or redeploy a known-good commit.
 
-When cutting over:
-
-1. Auth: `wrangler login` (or export `CLOUDFLARE_API_TOKEN` with Workers deploy scope).
-2. Confirm staging/preview Worker serves Fumadocs routes (Vite SPA already removed from the repo shipping path).
-3. Keep Worker **`name`: `docs`** and the existing docs.comraid.io route/custom domain binding.
-4. Config flip already landed in-repo: SPA `assets.directory: dist` + `not_found_handling: single-page-application` → OpenNext `main: .open-next/worker.js` + `assets.directory: .open-next/assets` (binding `ASSETS`, `nodejs_compat`).
-5. Build/deploy: `pnpm run build:cloudflare` then `pnpm run deploy:staging` (or Workers Builds running `opennextjs-cloudflare build` / deploy). Build must produce `.open-next/` (gitignored).
-6. Smoke production: `pnpm run check:smoke` (defaults to `https://docs.comraid.io`). Paths: `/`, Get Started, an SDK, a Guide, Dashboard, API Reference, `/openapi.yaml`.
-7. **Rollback:** redeploy the previous Worker version from the Cloudflare dashboard (Workers → `docs` → Deployments → rollback), or redeploy a known-good prior commit with the same `wrangler.jsonc` Worker name if the previous upload is still available.
-8. Optional later: R2 incremental cache binding `NEXT_INC_CACHE_R2_BUCKET` in `wrangler.jsonc` + `open-next.config.ts`.
-
-**Local smoke (preferred until cutover):**
+**Local smoke:**
 
 ```bash
 pnpm run sync:openapi && pnpm run dev   # http://127.0.0.1:3000
