@@ -31,7 +31,7 @@ When the Notification includes action buttons, or is a Data-only Notification, t
 
 - `cr_title`, `cr_body`, optional `cr_image_url` / `cr_android_channel_id`
 - `cr_actions` — JSON string of `[{ "id", "text", "icon?" }]`
-- optional `cr_sound`, `cr_badge` (integer as a string), `cr_thread_id`, and `cr_priority` (`normal` only; absent means high)
+- optional `cr_sound`, `cr_badge` (integer as a string), `cr_thread_id`, and `cr_priority` (`normal` only; absent means high). APNs Data-only payloads carry the same keys except `cr_priority`.
 - `cr_data_only` — `"true"` for a Data-only Notification
 
 First-class `content.push.deep_link` is delivered as `cr_deep_link` in the same FCM/APNs data payload (alongside attribution keys). Apps read it on open to navigate; ComRaid does not auto-route. When the OS draws the notification, `sound`, `subtitle`, `badge` and `thread_id` map to provider presentation (APNs / FCM Android notification) instead of `cr_*` keys.
