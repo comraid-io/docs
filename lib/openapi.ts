@@ -1,9 +1,12 @@
 import {createOpenAPI} from 'fumadocs-openapi/server';
 import {
-	openapiPublicRelativePath,
 	openapiReferenceBaseDir,
 	openapiSchemaId,
 } from '../scripts/openapi-reference-config.mjs';
+// Generated from public/openapi.yaml by `pnpm run sync:openapi`. Imported (not
+// read from disk) so the spec is bundled into the Cloudflare Worker, which has
+// no filesystem at request time.
+import openapiDocument from './openapi-document.generated.json';
 
 /**
  * Fumadocs OpenAPI server for the synced public contract.
@@ -12,9 +15,14 @@ import {
  * Generation options must stay aligned with
  * `scripts/openapi-reference-config.mjs` (coverage gate).
  */
+type SchemaInput = Exclude<
+	NonNullable<NonNullable<Parameters<typeof createOpenAPI>[0]>['input']>,
+	string[]
+>[string];
+
 export const openapi = createOpenAPI({
 	input: {
-		[openapiSchemaId]: `./${openapiPublicRelativePath}`,
+		[openapiSchemaId]: openapiDocument as unknown as SchemaInput,
 	},
 });
 

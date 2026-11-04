@@ -128,6 +128,12 @@ for (const path of [openapiLibPath, sourceLibPath]) {
 }
 const openapiLib = readFileSync(openapiLibPath, 'utf8');
 const sourceLib = readFileSync(sourceLibPath, 'utf8');
+if (!openapiLib.includes('openapi-document.generated.json')) {
+	console.error(
+		'OpenAPI reference check: lib/openapi.ts must import the bundled openapi-document.generated.json (Workers have no filesystem; do not pass a file path)',
+	);
+	process.exit(1);
+}
 if (!openapiLib.includes('openapi-reference-config')) {
 	console.error(
 		'OpenAPI reference check: lib/openapi.ts must import scripts/openapi-reference-config.mjs',
