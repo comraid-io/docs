@@ -38,7 +38,7 @@ pnpm install
 pnpm run sync:openapi
 pnpm run dev          # http://localhost:3000
 pnpm run check:all
-pnpm run build        # check:all + sync:openapi + next build
+pnpm run build        # opennextjs-cloudflare build → build:next (check:all + sync:openapi + next build) → .open-next/
 ```
 
 Cloudflare hosting uses **`@opennextjs/cloudflare`** (`wrangler.jsonc` → `.open-next/worker.js` + `.open-next/assets`). Prefer `pnpm run build:cloudflare` / `preview` / `deploy:staging` over raw `wrangler deploy`. See README cutover notes (ticket 13) before flipping docs.comraid.io.

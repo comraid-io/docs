@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "pnpm run check:all && pnpm run sync:openapi && next build",
+    "build": "opennextjs-cloudflare build",
+    "build:next": "pnpm run check:all && pnpm run sync:openapi && next build",
     "build:cloudflare": "opennextjs-cloudflare build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy:staging": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",

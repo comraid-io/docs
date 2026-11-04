@@ -35,8 +35,11 @@ for (const name of ['dev:vite', 'build:vite', 'preview:vite']) {
 if (typeof scripts.dev !== 'string' || !scripts.dev.includes('next')) {
 	fail('package.json "dev" must run the Next/Fumadocs app');
 }
-if (typeof scripts.build !== 'string' || !scripts.build.includes('next build')) {
-	fail('package.json "build" must run next build');
+if (typeof scripts['build:next'] !== 'string' || !scripts['build:next'].includes('next build')) {
+	fail('package.json "build:next" must run next build');
+}
+if (typeof scripts.build !== 'string' || !scripts.build.includes('opennextjs-cloudflare build')) {
+	fail('package.json "build" must run opennextjs-cloudflare build (Workers Builds deploys .open-next/)');
 }
 if (typeof scripts['check:all'] !== 'string') {
 	fail('package.json must define check:all');
