@@ -542,20 +542,27 @@
 				},
 				"responses": {
 					"202": {
-						"description": "Accepted (new create or idempotent replay of a completed key). Replay returns the original MessageAccepted body.\n",
+						"description": "Accepted (new create or idempotent replay of a completed key). Replay returns the original MessageAccepted body. A Single send is built inside the request and returns `delivery_count` and `recipients`. A Broadcast returns status `preparing` without them: the worker builds its audience in chunks, and `GET /messages/{id}` reports counts once it leaves `preparing`. A Broadcast whose audience matches nobody ends as `failed` instead of returning 422 `no_active_endpoints`.\n",
 						"content": {
 							"application/json": {
 								"schema": {
 									"$ref": "#/components/schemas/MessageAccepted"
 								},
 								"examples": {
-									"processing": {
+									"singleSend": {
 										"value": {
 											"message_id": "0a1b2c3d-4e5f-6789-abcd-ef0123456789",
 											"channel": "push",
 											"status": "processing",
 											"delivery_count": 1,
 											"recipients": []
+										}
+									},
+									"broadcast": {
+										"value": {
+											"message_id": "1b2c3d4e-5f60-789a-bcde-f0123456789a",
+											"channel": "push",
+											"status": "preparing"
 										}
 									}
 								}
@@ -753,8 +760,8 @@
 				"tags": [
 					"Messages"
 				],
-				"summary": "Cancel a scheduled or processing message",
-				"description": "Stops work that has not entered provider dispatch. Already-sent\ndeliveries are not recalled. Unstarted deliveries are marked skipped.\n",
+				"summary": "Cancel a scheduled message",
+				"description": "Cancels a Message while it is `scheduled`, before its audience is built or\nanything is sent. A Message that is `preparing`, `processing` or finished\nreturns 409.\n",
 				"operationId": "cancelMessage",
 				"parameters": [
 					{
@@ -3032,10 +3039,12 @@
 						]
 					},
 					"delivery_count": {
-						"type": "integer"
+						"type": "integer",
+						"description": "Single send only. Absent for Broadcasts, which are built after the response."
 					},
 					"recipients": {
 						"type": "array",
+						"description": "Single send only. Absent for Broadcasts.",
 						"items": {
 							"type": "object",
 							"additionalProperties": true

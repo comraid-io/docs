@@ -3,7 +3,7 @@ title: Push
 description: Compose and send Notifications in the Dashboard.
 ---
 
-Configure FCM, compose Notifications, inspect deliveries, and cancel unstarted sends.
+Configure FCM, compose Notifications, inspect deliveries, and cancel scheduled sends.
 
 ## FCM setup
 
@@ -37,4 +37,4 @@ Open a Notification for status summary and paged per-device delivery inspection 
 - `preference_disabled` — Contact opted out of that category for push.
 - `provider_error` — transient or other provider failure after retries.
 
-Provider acceptance is not the same as device receipt or open — those need app acknowledgements. Cancel works for `scheduled` and `processing` — same semantics as `POST /messages/{id}/cancel`.
+Provider acceptance is not the same as device receipt or open — those need app acknowledgements. Cancel is offered only while a Notification is `scheduled` — same rule as `POST /messages/{id}/cancel`. A Broadcast shows **Preparing…** while ComRaid builds its audience, then its counts fill in.

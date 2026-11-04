@@ -193,7 +193,12 @@ A successful create returns `202 Accepted` with `campaign_id`, rollup `status`, 
 
 ## Response
 
-Successful Message creates return `202 Accepted` after durable persistence and queue intent — before Provider calls complete. The body includes `message_id`, rollup `status`, `delivery_count`, and per-recipient rows. Full create and poll schemas are in the [API Reference](/reference/api/messages/createMessage).
+Successful Message creates return `202 Accepted` after durable persistence and queue intent — before Provider calls complete.
+
+- **Single send:** the body includes `message_id`, rollup `status`, `delivery_count`, and per-recipient rows. A list of `external_user_ids` is capped at 10,000.
+- **Broadcast:** the body includes only `message_id` and status `preparing` (or `scheduled`). ComRaid builds the audience in the background, so there is no Contact cap and no `delivery_count` in the response. Read counts with `GET /messages/{id}` once the status leaves `preparing`. Sending starts while later parts of a large audience are still being built. A Broadcast whose audience matches nobody ends as `failed`.
+
+Full create and poll schemas are in the [API Reference](/reference/api/messages/createMessage).
 
 ## Get message
 
@@ -237,7 +242,8 @@ The preview response returns contact and active-endpoint counts (optionally spli
 
 ## Lifecycle and outcomes
 
-- Create → `processing` or `scheduled` → inspect with GET → optional cancel.
+- Single send: create → `processing` (or `scheduled`). Broadcast: create → `preparing` (or `scheduled` → `preparing` at send time) → `processing`. Inspect with GET.
+- Cancel works only while a Message is `scheduled`; any other status returns 409.
 - Message statuses: `scheduled`, `preparing` (resolving recipients), `processing` (sending), `completed`, `failed`, `cancelled`. A finished Message with at least one successful Delivery is `completed` and reports failed and skipped counts; one that reached nobody is `failed`.
 - Delivery outcomes: `queued`, `processing`, `sent` (Provider accepted), `delivered` (device ACK), `opened`, `failed` (tried and could not complete), `skipped` (never offered to the Provider — cancel, Inactive Endpoint, Opted out, Category preference block, invalid token, and equivalents).
 - `priority` is `high` or `normal`. It defaults to `high`, or to `normal` for a Data-only Notification: FCM deprioritizes apps whose high-priority pushes show nothing. Pass `priority: "high"` on a Data-only Notification only when it must arrive immediately.
