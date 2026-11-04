@@ -27,12 +27,14 @@ Before send, ComRaid adds attribution identifiers to the FCM/APNs data payload. 
 - `cr_delivery_id` — per-Endpoint Delivery attempt.
 - `cr_attribution_token` — opaque token for Delivery acknowledgements and product joins.
 
-When the Notification includes action buttons, ComRaid also injects display helpers for the app-rendered path:
+When the Notification includes action buttons, or is a Data-only Notification, the FCM payload has no system notification block. ComRaid then injects display helpers for the app-rendered path:
 
 - `cr_title`, `cr_body`, optional `cr_image_url` / `cr_android_channel_id`
 - `cr_actions` — JSON string of `[{ "id", "text", "icon?" }]`
+- optional `cr_sound`, `cr_badge` (integer as a string), `cr_thread_id`, and `cr_priority` (`normal` only; absent means high)
+- `cr_data_only` — `"true"` for a Data-only Notification
 
-First-class `content.push.deep_link` is delivered as `cr_deep_link` in the same FCM/APNs data payload (alongside attribution keys). Apps read it on open to navigate; ComRaid does not auto-route. Other rich fields (`sound`, `subtitle`, `badge`, `thread_id`) map to provider presentation (APNs / FCM Android notification) rather than additional `cr_*` keys.
+First-class `content.push.deep_link` is delivered as `cr_deep_link` in the same FCM/APNs data payload (alongside attribution keys). Apps read it on open to navigate; ComRaid does not auto-route. When the OS draws the notification, `sound`, `subtitle`, `badge` and `thread_id` map to provider presentation (APNs / FCM Android notification) instead of `cr_*` keys.
 
 See [React Native SDK](/sdks/react-native) for displaying those buttons and [Acknowledgements](/guides/acknowledgements) for recording which button was tapped.
 

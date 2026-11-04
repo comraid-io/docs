@@ -51,9 +51,10 @@ Content-Type: application/json
 
 - `category` must match an active project notification category slug (managed under **Push → Push settings → Categories**). Omit it to use the project default.
 - On Android, ComRaid resolves the category to an `android_channel_id` and sends it through FCM.
+- On Android 8+ the category's channel decides the sound; `content.push.sound` only applies on iOS and Android 7 and older. To play a different sound on Android, send in a category with that sound. See [Android SDK](/sdks/android#deep-links-and-rich-fields).
 - Missing or inactive categories are rejected before enqueue.
 - `image_url` must be a publicly reachable HTTP(S) URL (devices fetch it). Upload via [`POST /media`](/reference/api/media/uploadMedia) (API key) or the Dashboard composer, or host the file yourself and paste the URL.
-- Optional `actions` (max 3): stable `id` + label `text` (optional Android `icon`). Without `data_only`, actions still use today’s hybrid path (Android data-oriented; APNs may still alert). Prefer explicit `data_only: true` when the OS must not draw. See [React Native SDK](/sdks/react-native) and [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase).
+- Optional `actions` (max 3): stable `id` + label `text` (optional Android `icon`: a drawable name in the app). Without `data_only`, actions still use today’s hybrid path (Android data-oriented; APNs may still alert). Prefer explicit `data_only: true` when the OS must not draw. See [React Native SDK](/sdks/react-native) and [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase).
 
 ## Data-only Notifications
 
@@ -239,7 +240,7 @@ The preview response returns contact and active-endpoint counts (optionally spli
 - Create → `processing` or `scheduled` → inspect with GET → optional cancel.
 - Message statuses: `scheduled`, `preparing` (resolving recipients), `processing` (sending), `completed`, `failed`, `cancelled`. A finished Message with at least one successful Delivery is `completed` and reports failed and skipped counts; one that reached nobody is `failed`.
 - Delivery outcomes: `queued`, `processing`, `sent` (Provider accepted), `delivered` (device ACK), `opened`, `failed` (tried and could not complete), `skipped` (never offered to the Provider — cancel, Inactive Endpoint, Opted out, Category preference block, invalid token, and equivalents).
-- `priority` is `high` (default) or `normal`.
+- `priority` is `high` or `normal`. It defaults to `high`, or to `normal` for a Data-only Notification: FCM deprioritizes apps whose high-priority pushes show nothing. Pass `priority: "high"` on a Data-only Notification only when it must arrive immediately.
 - Scheduled Notifications freeze custom segment rules when they are created.
 
 Always send an `Idempotency-Key` for Message and Campaign creates so client retries stay safe.
