@@ -1,0 +1,118 @@
+---
+title: Images and action buttons (iOS)
+description: Add a Notification Service Extension so iOS shows push images and cold-device action buttons — Expo, bare React Native, and native iOS.
+---
+
+ComRaid marks a push as `mutable-content` when it has an image or action buttons. iOS only shows the image — and, on a device that has not seen the buttons yet, the `comraid.actions` buttons — when a **Notification Service Extension** enriches the notification before the system displays it.
+
+Without the extension, OS-drawn alerts still show title, body, sound, badge, subtitle and thread. Images are missing, and action buttons may be missing the first time that category appears on the device.
+
+Use `RemoteNotificationDisplay.enrich` (or the ObjC bridge) inside the extension. Images download over HTTP(S) with a 10 s timeout and a 5 MB cap (JPEG, PNG, GIF, or HEIC); on failure the notification shows without the attachment. Sister pages: [iOS SDK](/sdks/ios), [React Native SDK](/sdks/react-native), [Notifications](/guides/notifications).
+
+## Expo
+
+The Expo config plugin can add the extension. It is **opt-in** because the extension needs its own App ID and provisioning profile.
+
+Set `ios.notificationServiceExtension: true` on `@comraid/react-native`:
+
+```json
+{
+  "expo": {
+    "ios": {
+      "bundleIdentifier": "com.example.app",
+      "appleTeamId": "ABCD123456"
+    },
+    "plugins": [
+      [
+        "@comraid/react-native",
+        {
+          "ios": {
+            "apnsEnvironment": "sandbox",
+            "notificationServiceExtension": true
+          }
+        }
+      ]
+    ]
+  }
+}
+```
+
+Then run `npx expo prebuild` (or your usual EAS Build prebuild). The plugin:
+
+- Adds a `ComRaidNotificationService` Notification Service Extension target (bundle id `<app bundle id>.ComRaidNotificationService`) that calls `RemoteNotificationDisplay.enrich`
+- Links that target to the `ComRaid` CocoaPod
+- Registers the extension with EAS Build under `extra.eas.build.experimental.ios.appExtensions` so signing can provision it
+- Signs with `ios.appleTeamId` from the plugin option or Expo `ios.appleTeamId`, otherwise the app target's team
+
+### EAS Build provisioning
+
+The extension is a separate App ID. On the first EAS Build after enabling the option, confirm Apple Developer / EAS has a provisioning profile for `<app bundle id>.ComRaidNotificationService`. The plugin registers the extension with EAS; if signing fails, create or refresh that profile (or let EAS credentials sync) and rebuild. Do not expect the main app profile alone to cover the extension.
+
+### Podfile `:path` / `:git` for ComRaid
+
+If your Podfile pins `ComRaid` to a local `:path` or remote `:git` source (instead of the default CocoaPods trunk / SPM path the plugin expects), give the `ComRaidNotificationService` target the **same** source:
+
+```ruby
+target 'ComRaidNotificationService' do
+  pod 'ComRaid', :path => '../comraid-ios' # or :git => '…', :tag => '…'
+end
+```
+
+Mismatched sources leave the extension on a different ComRaid revision than the app.
+
+App ID is still passed at runtime via `ComRaid.initialize` — the plugin only wires native targets. Full plugin options: [React Native SDK](/sdks/react-native#install).
+
+## Bare React Native
+
+1. In Xcode, **File → New → Target → Notification Service Extension**. Use a product name such as `NotificationService` (bundle id typically `<app bundle id>.NotificationService`).
+2. Replace the generated Swift file with:
+
+```swift
+import ComRaid
+import UserNotifications
+
+final class NotificationService: UNNotificationServiceExtension {
+  override func didReceive(
+    _ request: UNNotificationRequest,
+    withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+  ) {
+    Task { contentHandler(await RemoteNotificationDisplay.enrich(request)) }
+  }
+}
+```
+
+3. Link `ComRaid` to the extension in your `Podfile`, **outside** the main app target (same source as the app if you pin `:path` / `:git`):
+
+```ruby
+target 'NotificationService' do
+  pod 'ComRaid'
+end
+```
+
+4. Run `pod install`, then build. Provision the extension App ID the same way you provision the main app (separate profile / capability set for the extension bundle id).
+
+## Native iOS
+
+Add a Notification Service Extension target that links the `ComRaid` package product (Swift Package Manager) or `pod 'ComRaid'` (CocoaPods), then call enrich from `didReceive`:
+
+```swift
+import ComRaid
+import UserNotifications
+
+final class NotificationService: UNNotificationServiceExtension {
+  override func didReceive(
+    _ request: UNNotificationRequest,
+    withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+  ) {
+    Task { contentHandler(await RemoteNotificationDisplay.enrich(request)) }
+  }
+}
+```
+
+Objective-C hosts can call `ComraidBridge.shared.enrichNotificationRequest(_:completion:)` instead.
+
+`ComRaid` is extension-safe: `requestPermission` / `requestAuthorization` (and the bridge's `requestNotificationPermission`) are unavailable in app extensions; nothing else in the module requires `UIApplication`. Method details: [iOS SDK — Display helpers](/sdks/ios#display-helpers-remotenotificationdisplay).
+
+## Verify
+
+Send a Notification with `content.push.image_url` (Dashboard Test send or `POST /messages`). On a physical device or simulator with the extension installed, the tray item should show the image. Action buttons on a fresh install should appear after the extension runs once for that category.
