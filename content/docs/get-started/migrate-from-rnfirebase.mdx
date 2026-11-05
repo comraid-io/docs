@@ -33,7 +33,7 @@ ComRaid JS event names match RNFirebase messaging so call sites can move mechani
 | notifee foreground/background press events | `ComRaid.onNotificationOpenedApp` / `getInitialNotification` (action taps include `actionId`; `presentNotification` auto-ACKs opened) |
 | `FirebaseMessagingService` subclass / dual service | Remove — Expo plugin registers `ComraidMessagingService`; set `android.includeMessagingService: false` only if you subclass that ComRaid service |
 
-Event payloads include `messageId`, `deliveryId`, `title`, `body`, `data` (sender keys only), `deepLink`, and `actions` when present. See the [React Native](/sdks/react-native) method reference.
+Event payloads include `messageId`, `deliveryId`, `title`, `body`, `data` (sender keys only), `deepLink`, `actions` when present, and presentation fields (`imageUrl`, `subtitle`, `sound`, `badge`, `threadId`, `androidChannelId`, `priority`). See the [React Native](/sdks/react-native#receive-event-fields) receive event table. iOS images need a Notification Service Extension — [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
 
 ## Data-only Notifications
 

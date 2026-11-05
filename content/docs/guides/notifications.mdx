@@ -53,7 +53,7 @@ Content-Type: application/json
 - On Android, ComRaid resolves the category to an `android_channel_id` and sends it through FCM.
 - On Android 8+ the category's channel decides the sound; `content.push.sound` only applies on iOS and Android 7 and older. To play a different sound on Android, send in a category with that sound. See [Android SDK](/sdks/android#deep-links-and-rich-fields).
 - Missing or inactive categories are rejected before enqueue.
-- `image_url` must be a publicly reachable HTTP(S) URL (devices fetch it). Upload via [`POST /media`](/reference/api/media/uploadMedia) (API key) or the Dashboard composer, or host the file yourself and paste the URL. On iOS the image shows when the app has a Notification Service Extension — see [iOS SDK](/sdks/ios#deep-links-and-rich-fields).
+- `image_url` must be a publicly reachable HTTP(S) URL (devices fetch it). Upload via [`POST /media`](/reference/api/media/uploadMedia) (API key) or the Dashboard composer, or host the file yourself and paste the URL. On iOS the image shows when the app has a Notification Service Extension — see [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
 - Optional `actions` (max 3): stable `id` + label `text` (optional Android `icon`: a drawable name in the app). Without `data_only`, actions still use today’s hybrid path (Android data-oriented; APNs may still alert). Prefer explicit `data_only: true` when the OS must not draw. See [React Native SDK](/sdks/react-native) and [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase).
 
 ## Data-only Notifications

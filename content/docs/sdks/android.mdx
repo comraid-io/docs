@@ -179,9 +179,19 @@ surfaces open listeners / initial notification.
 
 Posts a local tray item from title/body/actions (optional Data-only promotion). Body/action
 taps auto-ACK opened (with `actionId` for actions). Data-only Notifications are never
-auto-drawn on receive — call this when the app wants shade UI. The image, sound, badge,
-thread and category channel travel on the event (`imageUrl`, `sound`, `badge`, `threadId`,
-`androidChannelId`), so either form draws them.
+auto-drawn on receive — call this when the app wants shade UI. Presentation fields travel
+on the event (see [Receive event fields](#receive-event-fields)); either overload rebuilds
+the payload map and uses the same display path. Requires a non-blank title.
+
+| Field | Applied on present? |
+|-------|---------------------|
+| `imageUrl` | Yes — expanded picture / large icon |
+| `subtitle` | No — exposed on the event for in-app UI; Android trays never draw it |
+| `sound` | Android 7 and older only; on 8+ the Category channel decides (ADR 0012) |
+| `badge` | Yes — notification count |
+| `threadId` | Yes — notification tag (newer push in the same thread replaces the older) |
+| `androidChannelId` | Yes — posts on that channel when known; otherwise default after one Category sync |
+| `priority` | Android 7 and older only; on 8+ the Category channel importance decides |
 
 **Returns:** `Unit`. Requires prior `configure` (or persisted SdkConfigStore).
 
@@ -379,11 +389,31 @@ ComRaid.cancel("promo-1")
 val pending = ComRaid.pendingSchedules()
 ```
 
+## Receive event fields
+
+`RemoteMessageEvent` (from receive listeners, `getInitialNotification`, and
+`consumeLaunchIntent`) carries presentation fields outside sender `data`. Optional fields
+are absent (`null`) when not set — never empty strings. `priority` is always `"high"` or
+`"normal"` on received events (default `"high"` per ADR 0012).
+
+| Field | Type | Source | Platform notes |
+|-------|------|--------|----------------|
+| `imageUrl` | `String?` | `cr_image_url` | Downloaded when the SDK draws the tray item (≤ 5 MB, 10 s). |
+| `subtitle` | `String?` | `cr_subtitle` | Exposed for parity / in-app UI; **never drawn** on Android trays. |
+| `sound` | `String?` | `cr_sound` | Raw name as sent (`chime.wav`, `default`). Used on Android 7 and older only; on 8+ the Category channel decides (ADR 0012). |
+| `badge` | `Int?` (≥ 0) | `cr_badge` | Notification count when the SDK draws. |
+| `threadId` | `String?` | `cr_thread_id` | Notification tag when the SDK draws. |
+| `androidChannelId` | `String?` | `cr_android_channel_id` | Category channel for SDK-drawn items; unknown ids fall back to the default after one sync. |
+| `priority` | `String` (`"high"` \| `"normal"`) | `cr_priority` (else default `"high"`) | Always present on received events. Tray importance on Android 8+ still follows the channel. |
+
+`data` stays sender keys only — reserved `cr_*` keys (including `cr_subtitle`) are stripped.
+`presentNotification(event)` uses these fields; see the method above.
+
 ## Deep links and rich fields
 
 API `content.push.deep_link` arrives in FCM data as `cr_deep_link`. On notification open,
 read it from the payload map passed through `EXTRA_DATA_JSON` (tap / action handlers) or
-from `RemoteMessage.data` when you own presentation.
+from `RemoteMessageEvent.data` / `deepLink` when you own presentation.
 
 - When FCM includes a system `notification` block, Android applies sound / tag /
   notification count from the provider; the host still reads `cr_deep_link` on open for
@@ -392,21 +422,21 @@ from `RemoteMessage.data` when you own presentation.
   content intent uses `cr_deep_link` when it is a valid URI and launches it after the opened
   ACK. Host apps still own intent-filter / routing setup.
 
-When the SDK draws the notification (action buttons, or the app is in the foreground) it
-applies:
+When the SDK draws the notification (action buttons, foreground display, or
+`presentNotification`) it also applies:
 
 | Field | Android behaviour |
 |-------|-------------------|
-| `image_url` | Downloaded (≤ 5 MB, 10 s timeout) and shown as an expanded picture and large icon. |
+| `image_url` / `imageUrl` | Downloaded (≤ 5 MB, 10 s timeout) and shown as an expanded picture and large icon. |
 | `body` | Expandable long text when there is no image. |
 | `actions[].icon` | Name of a drawable in your app (`res/drawable`); unknown names give a text-only button. |
-| `thread_id` | Notification tag: a newer push in the same thread replaces the older one. |
+| `thread_id` / `threadId` | Notification tag: a newer push in the same thread replaces the older one. |
 | `badge` | Notification count. |
 | `sound` | Name of a sound in your app's `res/raw` (`chime` or `chime.wav`). Android 7 and older only. |
 | `priority` | Android 7 and older only; on 8+ the category's importance decides. |
 | `ComRaidConfiguration.accentColor` | Tint for the small icon and action buttons. |
 
-`subtitle` is iOS-only and ignored on Android.
+`subtitle` is never drawn on Android (iOS-only display).
 
 <Callout title="Sounds on Android 8+">
 From Android 8 the notification channel decides the sound, not the individual push, whoever
@@ -423,6 +453,7 @@ once more and otherwise posts on the default channel, so the notification is nev
 | Type | Role |
 |------|------|
 | `ComRaidConfiguration` | App ID, API base URL, default channel, small icon, accent colour. |
+| `RemoteMessageEvent` / `RemoteMessageAction` | Receive / open event (presentation fields in [Receive event fields](#receive-event-fields)); actions are `id`, `text`, optional `icon`. |
 | `ComRaidNotification` | Local schedule content (`id`, `title`, `body`, optional `channelId` / `data`). |
 | `ComRaidScheduleRequest` / `ComRaidScheduleResult` | Local schedule input / outcome. |
 | `SchedulePrecision` / `FallbackPolicy` | Exact vs inexact; fail vs fall back. |
