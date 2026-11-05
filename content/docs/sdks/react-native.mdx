@@ -188,14 +188,16 @@ ComRaid.onTokenRefresh((token) => {});
 await ComRaid.presentNotification(message); // optional local tray + actions
 ```
 
-`presentNotification(message)` draws the title, body, actions and deep link.
-`message.data` holds only your own keys, so it applies no image, custom sound,
-badge or thread.
+`presentNotification(message)` draws the title, body, actions and deep link,
+plus the image, sound, badge and thread from `message.imageUrl`, `sound`,
+`badge` and `threadId` (and the category channel from `androidChannelId` on
+Android). `message.data` still holds only your own keys.
 
-To show `image_url` on iOS, the app needs a Notification Service Extension. The
-config plugin does not add one: create the target in Xcode, add `pod 'ComRaid'`
-to it in your Podfile, and call `RemoteNotificationDisplay.enrich(_:)` from it.
-See [iOS SDK](/sdks/ios#deep-links-and-rich-fields).
+To show `image_url` on iOS, the app needs a Notification Service Extension. In
+Expo, set `ios.notificationServiceExtension: true` on the config plugin. In a
+bare app, create the target in Xcode, add `pod 'ComRaid'` to it in your Podfile,
+and call `RemoteNotificationDisplay.enrich(_:)` from it. See
+[iOS SDK](/sdks/ios#deep-links-and-rich-fields).
 
 ## Method reference
 

@@ -389,10 +389,9 @@ Posts a local tray item from title/body/actions (optional promotion). Requires a
 non-blank title. Body/action taps flow through `handleNotificationResponse` /
 `handleNotificationOpen` and auto-ACK opened.
 
-`presentNotification(data:)` also applies `cr_sound`, `cr_badge` and
-`cr_thread_id` and attaches `cr_image_url`. A `RemoteMessageEvent` carries only
-title, body, actions and deep link (its `data` holds your own keys), so
-`presentNotification(_:)` shows no image, custom sound, badge or thread.
+The image, sound, badge and thread travel on the event (`imageUrl`, `sound`,
+`badge`, `threadId`), outside its `data`, so either form attaches the image and
+applies the sound, badge and thread.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -649,7 +648,7 @@ your open handler and navigate yourself — the SDK does **not** auto-open URLs.
 
 When APNs draws the alert, the system applies `sound`, `subtitle`, `badge` and
 `thread-id` from the `aps` payload. When the SDK draws it
-(`presentNotification(data:)` or `RemoteNotificationDisplay.present(data:)`,
+(`presentNotification` or `RemoteNotificationDisplay.present(data:)`,
 for example for a Data-only Notification) it reads the `cr_*` keys, falling
 back to the matching `aps` fields:
 
