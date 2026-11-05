@@ -67,6 +67,10 @@ The plugin:
 - Adds iOS `UIBackgroundModes` `remote-notification`
 - Optionally sets `aps-environment` when `ios.apnsEnvironment` is `sandbox` or
   `production`
+- With `ios.notificationServiceExtension: true`, adds a Notification Service
+  Extension for push images and cold-device action buttons, registers it with EAS
+  Build, and links the `ComRaid` pod — see
+  [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons)
 
 ## Getting started
 
@@ -117,7 +121,9 @@ await ComRaid.logout(); // Subscription becomes Inactive
 Migrating from `@react-native-firebase/messaging` or Notifee? See
 [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase) (migrate-only —
 do not run two messaging services). Data-only Content:
-[Notifications](/guides/notifications).
+[Notifications](/guides/notifications). iOS images and cold-device action buttons
+need a Notification Service Extension — see
+[Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
 
 ## SubscribeBanner
 
@@ -188,16 +194,47 @@ ComRaid.onTokenRefresh((token) => {});
 await ComRaid.presentNotification(message); // optional local tray + actions
 ```
 
-`presentNotification(message)` draws the title, body, actions and deep link,
-plus the image, sound, badge and thread from `message.imageUrl`, `sound`,
-`badge` and `threadId` (and the category channel from `androidChannelId` on
-Android). `message.data` still holds only your own keys.
+### Receive event fields
 
-To show `image_url` on iOS, the app needs a Notification Service Extension. In
-Expo, set `ios.notificationServiceExtension: true` on the config plugin. In a
-bare app, create the target in Xcode, add `pod 'ComRaid'` to it in your Podfile,
-and call `RemoteNotificationDisplay.enrich(_:)` from it. See
-[iOS SDK](/sdks/ios#deep-links-and-rich-fields).
+`RemoteMessage` (from `onMessage`, `setBackgroundMessageHandler`,
+`onNotificationOpenedApp`, and `getInitialNotification`) matches the native
+receive shape. Optional presentation fields are absent (`undefined`) when not
+set — never empty strings. Wrong-typed values are dropped by the parser.
+`priority` is always `'high' | 'normal'` on received events (default `'high'`).
+
+| Field | Type | Source | Platform notes |
+|-------|------|--------|----------------|
+| `imageUrl` | `string?` | `cr_image_url` | Shown by `presentNotification` on both platforms; iOS OS-drawn alerts also need a [Notification Service Extension](/guides/ios-images-and-action-buttons). |
+| `subtitle` | `string?` | `cr_subtitle`, else iOS `aps.alert.subtitle` | Drawn on iOS only; Android exposes it but never draws it. |
+| `sound` | `string?` | `cr_sound`, else iOS `aps.sound` | Raw value as sent. iOS applies it on present; Android 8+ uses the Category channel (ADR 0012), Android 7 and older use `sound`. |
+| `badge` | `number?` (≥ 0) | `cr_badge`, else iOS `aps.badge` | Applied on present on both platforms. |
+| `threadId` | `string?` | `cr_thread_id`, else iOS `aps.thread-id` | Android notification tag / iOS thread grouping. |
+| `androidChannelId` | `string?` | `cr_android_channel_id` | Android channel for present; carried on iOS for parity, not drawn. |
+| `priority` | `'high' \| 'normal'` | `cr_priority` (else default / APNs hint) | Always present on received events. |
+
+`message.data` stays sender keys only.
+
+### `presentNotification`
+
+`presentNotification(message)` draws the title, body, actions and deep link,
+plus every presentation field on the message. Platform rules match the native
+SDKs:
+
+| Field | Android | iOS |
+|-------|---------|-----|
+| `imageUrl` | Expanded picture / large icon | Attached (NSE still required for OS-drawn alerts) |
+| `subtitle` | Not drawn | Drawn |
+| `sound` | Android 7 and older only; 8+ via Category channel (ADR 0012) | Applied |
+| `badge` | Notification count | App icon badge |
+| `threadId` | Notification tag | Thread identifier |
+| `androidChannelId` | Posts on that channel when known | Not drawn |
+| `priority` | Android 7 and older only; 8+ via channel importance | Carried, not drawn into content |
+
+Hand-built messages work the same way as received ones. Requires a non-blank
+title. iOS images (and cold-device action buttons) for OS-drawn alerts:
+[Images and action buttons (iOS)](/guides/ios-images-and-action-buttons) — Expo
+`ios.notificationServiceExtension: true`, or a bare/native extension that calls
+`RemoteNotificationDisplay.enrich`.
 
 ## Method reference
 
