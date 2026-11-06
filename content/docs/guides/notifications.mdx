@@ -13,7 +13,7 @@ A **Notification** is a Message on the push Channel — the name used in the Das
 
 ## Single send
 
-Set `channel` to `"push"`. Omit `send_at` (or set it to `null`) to send ASAP; use an RFC3339 timestamp to schedule.
+Set `channel` to `"push"`. Omit `send_at` (or set it to `null`) to send ASAP; use an RFC3339 timestamp to schedule, or `send_at_local` to send at a clock time in each recipient's timezone. See [Scheduling](#scheduling).
 
 ```http
 POST https://api.comraid.io/messages
@@ -211,9 +211,22 @@ Authorization: Bearer cr_sk_...
 
 The response includes `status_summary` (counts for `sent`, `delivered`, `opened`, `failed`, `skipped`, and optional `action_clicks`), timing, attribution ids, and a `deliveries` array. When the Notification declared actions, `status_summary.action_clicks` maps each action `id` to how many Deliveries recorded that button (first click per Delivery). Per-row `action_id` appears after an opened ack with that id — see [Acknowledgements](/guides/acknowledgements). Browse the full schema under Messages in the [API Reference](/reference/api/messages/getMessage).
 
+## Scheduling
+
+Every send mode takes one of two schedules. Omit both to send right away. They are mutually exclusive.
+
+| Schedule | Field | Example | Who receives it when |
+|----------|-------|---------|----------------------|
+| **Fixed time** | `send_at` — an RFC3339 instant with an offset or `Z` | `"2026-11-07T21:00:00+05:30"` (9 PM IST) | Every recipient at the same instant. A Contact in London gets it at 3:30 PM their time. |
+| **Recipient's local time** | `send_at_local` — a date and clock time with **no** offset | `"2026-11-07T21:00:00"` | Each Contact at 9 PM on 7 November in their own `timezone` Property. A Contact without a valid timezone is treated as UTC. |
+
+Use a fixed time for things that happen at one moment for everyone (a live match, a sale that opens at 9 PM IST). Use the recipient's local time for things that should land at a sensible hour wherever the user is (a 9 PM daily digest).
+
+A `send_at_local` Message stays `scheduled` until that clock time first occurs anywhere on Earth (UTC+14); each Contact's Delivery is then released at their own local 9 PM, so one Message can take up to about a day to finish.
+
 ## Cancel
 
-Cancel a Message that is still `scheduled` or `processing`. Unstarted Deliveries become `skipped`. Deliveries already accepted by the Provider are not recalled.
+Cancel a Message only while it is still `scheduled`. Once it is `preparing` or `processing`, cancel returns `409 conflict`.
 
 ```http
 POST https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7/cancel
