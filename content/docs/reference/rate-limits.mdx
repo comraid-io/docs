@@ -1,9 +1,13 @@
 ---
 title: Rate limits
-description: Request quotas and retry guidance.
+description: Request quotas, send capacity, and retry guidance.
 ---
 
 Operational rate limits protect publishable mobile endpoints. Limits are scoped by project and client IP, and return a clear 429 when exceeded.
+
+## Send capacity
+
+One worker is sized to target about **10,000 Provider sends per second** for a single Project (FCM's per-project quota), with a per-Project token bucket and batched Delivery status writes. The **measured** end-to-end figure on a production-sized Railway service is **pending load test** — Docs will state that number when the run is recorded (never "millions"). Multi-worker scale-out is later.
 
 ## Overview
 

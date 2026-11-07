@@ -307,9 +307,41 @@ paths:
           $ref: "#/components/responses/Error"
 
   /messages:
+    get:
+      tags: [Messages]
+      summary: List Messages
+      description: >
+        Lists Project Messages. Omit `status` for Push history (excludes `draft`
+        and archived Drafts). Pass `status=draft` for the Drafts list.
+      operationId: listMessages
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [draft, scheduled, preparing, processing, completed, failed, cancelled]
+          description: >
+            Filter by Message status. `draft` returns only non-archived Drafts.
+            Other values never include drafts. Omit for Push history.
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Message list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     post:
       tags: [Messages]
-      summary: Create or schedule a message (Single send or Broadcast)
+      summary: Create or schedule a message (Single send, Broadcast, or Draft)
       operationId: createMessage
       parameters:
         - name: Idempotency-Key
@@ -336,7 +368,8 @@ paths:
             returns status `preparing` without them: the worker builds its audience in
             chunks, and `GET /messages/{id}` reports counts once it leaves `preparing`.
             A Broadcast whose audience matches nobody ends as `failed` instead of
-            returning 422 `no_active_endpoints`.
+            returning 422 `no_active_endpoints`. A Draft (`draft: true`) returns
+            status `draft` without delivery counts.
           content:
             application/json:
               schema:
@@ -354,6 +387,11 @@ paths:
                     message_id: 1b2c3d4e-5f60-789a-bcde-f0123456789a
                     channel: push
                     status: preparing
+                draft:
+                  value:
+                    message_id: 2c3d4e5f-6071-89ab-cdef-0123456789ab
+                    channel: push
+                    status: draft
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
@@ -476,15 +514,110 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
+    patch:
+      tags: [Messages]
+      summary: Update a Draft
+      description: >
+        Edits a Message in `draft` status. Requires the `updated_at` loaded from
+        GET (optimistic concurrency); a stale value returns 409. Non-draft
+        Messages return 409.
+      operationId: updateDraft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageDraftUpdate"
+      responses:
+        "200":
+          description: Updated Draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageDetail"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags: [Messages]
+      summary: Archive a Draft
+      description: >
+        Archives a Draft (`deleted_at`). Non-draft Messages return 409.
+        Archived Drafts are omitted from lists and GET returns 404.
+      operationId: archiveDraft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Archived
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message_id: { type: string, format: uuid }
+                  status: { type: string, enum: [draft] }
+                  archived: { type: boolean }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /messages/{id}/send:
+    post:
+      tags: [Messages]
+      summary: Send a Draft
+      description: >
+        Runs full create validation on a Draft, then moves the same Message row
+        to `scheduled` or `preparing`. The Message ID does not change.
+      operationId: sendDraft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "202":
+          description: Draft accepted for send
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageAccepted"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   /messages/{id}/cancel:
     post:
       tags: [Messages]
-      summary: Cancel a scheduled message
+      summary: Cancel a Message while scheduled, preparing, or processing
       description: |
-        Cancels a Message while it is `scheduled`, before its audience is built or
-        anything is sent. A Message that is `preparing`, `processing` or finished
-        returns 409.
+        Cancels a Message while it is `scheduled`, `preparing`, or `processing`.
+        Deliveries not yet offered to the Provider become `skipped` with reason
+        `cancelled`; Deliveries already sent stay sent. A finished Message
+        (`completed`, `failed`, or already `cancelled`) returns 409.
       operationId: cancelMessage
       parameters:
         - name: id
@@ -571,6 +704,10 @@ paths:
     get:
       tags: [Campaigns]
       summary: Get Campaign and child Messages
+      description: >
+        Returns the Campaign, its child Messages, and `message_counts` keyed by
+        Message status (`scheduled`, `preparing`, `processing`, `completed`,
+        `failed`, `cancelled`).
       operationId: getCampaign
       parameters:
         - name: id
@@ -579,7 +716,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         "200":
-          description: Campaign detail including child Messages
+          description: Campaign detail including child Messages and per-status Message counts
           content:
             application/json:
               schema:
@@ -587,6 +724,37 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
+          $ref: "#/components/responses/Error"
+
+  /campaigns/{id}/cancel:
+    post:
+      tags: [Campaigns]
+      summary: Cancel every cancellable Message under a Campaign
+      description: |
+        Cancels each child Message that is `scheduled`, `preparing`, or
+        `processing` using the same rule as `cancelMessage`: Deliveries not yet
+        offered to the Provider become `skipped` with reason `cancelled`;
+        Deliveries already sent stay sent. Finished child Messages
+        (`completed`, `failed`, or already `cancelled`) are left unchanged.
+        Returns 409 when the Campaign has no cancellable Messages.
+      operationId: cancelCampaign
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: At least one child Message was cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignCancelled"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
           $ref: "#/components/responses/Error"
 
   /segments:
@@ -1700,7 +1868,15 @@ components:
         one of `everyone`, `segment_id`, or `rules`. Do not put preview-only `platforms`
         on targeting — platform filters for sends live under `content.push.platforms`.
         Raw provider tokens are not a public targeting field. `to.endpoint_ids` is rejected.
+        Set `draft: true` to save a Draft (title and body required; audience optional;
+        Broadcast everyone or segment only; not Data-only).
       properties:
+        draft:
+          type: boolean
+          default: false
+          description: >
+            When true, save as a Draft (`status: draft`) instead of sending.
+            Audience may be empty. Limited to push Broadcast everyone or segment_id.
         channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         to:
           type: object
@@ -1725,14 +1901,20 @@ components:
           description: >
             Time-to-live in seconds from send time (or from `send_at` when scheduled).
             Default 86400 (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`.
-            Expired Messages are skipped by the worker.
+            `0` means send now and do not store (FCM `ttl: 0s`, APNs `apns-expiration: 0`);
+            the worker offers once and does not retry. For TTL greater than 0, Deliveries
+            past expiry are skipped as `ttl_expired`.
         collapse_key:
           type: string
           maxLength: 64
           description: >
             Collapse key so later sends with the same key replace earlier ones on device.
             Mapped to FCM `collapse_key` and APNs `apns-collapse-id`.
-        data: { type: object, additionalProperties: true }
+        data:
+          type: object
+          additionalProperties: true
+          description: >
+            Custom push data. Keys must not start with the reserved `cr_` prefix.
         send_at:
           type: string
           format: date-time
@@ -1772,8 +1954,9 @@ components:
                 image_url:
                   type: string
                   nullable: true
+                  pattern: '^https?://'
                   description: >
-                    Public HTTPS URL for rich push images. Upload via POST /media
+                    Public http(s) URL for rich push images. Upload via POST /media
                     or supply an existing CDN URL.
                 deep_link:
                   type: string
@@ -1814,6 +1997,77 @@ components:
                   description: Optional action buttons (max 3). Requires app display support.
                   items:
                     $ref: "#/components/schemas/PushAction"
+    MessageDraftUpdate:
+      type: object
+      required: [updated_at, content]
+      description: >
+        Draft edit body. `updated_at` must match the value from GET (409 when stale).
+        Same Draft shape rules as create with `draft: true`.
+      properties:
+        updated_at:
+          type: string
+          format: date-time
+          description: Optimistic concurrency token from the loaded Draft.
+        channel: { type: string, enum: [push] }
+        targeting:
+          $ref: "#/components/schemas/TargetingSpec"
+        category: { type: string }
+        type: { type: string }
+        name: { type: string }
+        priority:
+          type: string
+          enum: [high, normal]
+        ttl:
+          type: integer
+          minimum: 0
+          maximum: 2419200
+        collapse_key:
+          type: string
+          maxLength: 64
+        data:
+          type: object
+          additionalProperties: true
+        send_at:
+          type: string
+          format: date-time
+          nullable: true
+        send_at_local:
+          type: string
+          nullable: true
+        content:
+          type: object
+          required: [push]
+          properties:
+            push:
+              type: object
+              properties:
+                title: { type: string }
+                body: { type: string }
+                image_url: { type: string, nullable: true, pattern: '^https?://' }
+                deep_link: { type: string, nullable: true }
+                sound: { type: string, nullable: true }
+                subtitle: { type: string, nullable: true }
+                badge: { type: integer, nullable: true, minimum: 0 }
+                thread_id: { type: string, nullable: true }
+                platforms:
+                  type: array
+                  items: { type: string, enum: [android, ios] }
+                actions:
+                  type: array
+                  maxItems: 3
+                  items:
+                    $ref: "#/components/schemas/PushAction"
+    MessageList:
+      type: object
+      properties:
+        messages:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
     MessageAccepted:
       type: object
       required: [message_id, channel, status]
@@ -1822,7 +2076,7 @@ components:
         channel: { type: string }
         status:
           type: string
-          enum: [scheduled, preparing, processing, completed, failed, cancelled]
+          enum: [draft, scheduled, preparing, processing, completed, failed, cancelled]
         delivery_count:
           type: integer
           description: Single send only. Absent for Broadcasts, which are built after the response.
@@ -1836,12 +2090,16 @@ components:
       description: >
         Multi-send body. Each recipient is one Contact (by External user ID) with
         its own Content. The API creates one Campaign and one Message per recipient.
+        Recipients are capped at 10,000 (same Contact cap as Single-send
+        `to.external_user_ids`).
       properties:
         channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         name: { type: string, description: Optional Campaign label for inspection }
         recipients:
           type: array
           minItems: 1
+          maxItems: 10000
+          description: Per-Contact Contents. Maximum 10,000 recipients.
           items:
             type: object
             required: [external_user_id, content]
@@ -1858,11 +2116,17 @@ components:
                 type: integer
                 minimum: 0
                 maximum: 2419200
-                description: Per-recipient TTL in seconds (default 86400).
+                description: >
+                  Per-recipient TTL in seconds (default 86400). `0` means send now
+                  and do not store (same as Message `ttl`).
               collapse_key:
                 type: string
                 maxLength: 64
-              data: { type: object, additionalProperties: true }
+              data:
+                type: object
+                additionalProperties: true
+                description: >
+                  Custom push data. Keys must not start with the reserved `cr_` prefix.
               content:
                 type: object
                 required: [push]
@@ -1882,7 +2146,10 @@ components:
                           tray UI from the Provider. Requires non-empty recipient `data`.
                       title: { type: string }
                       body: { type: string }
-                      image_url: { type: string, nullable: true }
+                      image_url:
+                        type: string
+                        nullable: true
+                        pattern: '^https?://'
                       deep_link: { type: string, nullable: true }
                       sound: { type: string, nullable: true }
                       subtitle: { type: string, nullable: true }
@@ -1920,7 +2187,7 @@ components:
               delivery_count: { type: integer }
     CampaignDetail:
       type: object
-      required: [campaign_id, channel, status, messages]
+      required: [campaign_id, channel, status, messages, message_counts]
       properties:
         campaign_id: { type: string, format: uuid }
         channel: { type: string }
@@ -1930,6 +2197,8 @@ components:
         name: { type: string }
         created_at: { type: string, format: date-time }
         message_count: { type: integer }
+        message_counts:
+          $ref: "#/components/schemas/CampaignMessageCounts"
         messages:
           type: array
           items:
@@ -1943,6 +2212,27 @@ components:
               title: { type: string }
               body: { type: string }
               delivery_count: { type: integer }
+    CampaignMessageCounts:
+      type: object
+      description: >
+        Counts of child Messages under a Campaign, keyed by Message status.
+        Every status key is always present (zero when none).
+      required: [scheduled, preparing, processing, completed, failed, cancelled]
+      properties:
+        scheduled: { type: integer }
+        preparing: { type: integer }
+        processing: { type: integer }
+        completed: { type: integer }
+        failed: { type: integer }
+        cancelled: { type: integer }
+    CampaignCancelled:
+      type: object
+      required: [campaign_id, cancelled_count]
+      properties:
+        campaign_id: { type: string, format: uuid }
+        cancelled_count:
+          type: integer
+          description: Number of child Messages cancelled by this request
     DeliveryStatus:
       type: string
       description: >
@@ -2020,7 +2310,7 @@ components:
         message_id: { type: string, format: uuid }
         status:
           type: string
-          enum: [scheduled, preparing, processing, completed, failed, cancelled]
+          enum: [draft, scheduled, preparing, processing, completed, failed, cancelled]
         status_summary: { $ref: "#/components/schemas/MessageStatusSummary" }
         recipient: { type: object, additionalProperties: true, nullable: true }
         channel: { type: string }
