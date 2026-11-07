@@ -13,13 +13,14 @@ The same Push settings page also has Categories, Identity verification, and Noti
 
 ## Compose
 
-- Choose a system targeting set (including **All eligible contacts**) or a custom Segment. Broad sends require an explicit acknowledgement. Details: [Contacts and segments](/dashboard/audience).
+- Choose a system targeting set (including **All eligible contacts**) or a custom Segment. Details: [Contacts and segments](/dashboard/audience).
 - Preview Contact and active-Endpoint counts before send.
 - **Send test** picks from the Project’s Test devices list and sends the draft synchronously. The outcome (accepted, invalid token, or credential/config error) shows inline. Test sends write no Message or Delivery rows and do not move metrics; they ignore Opted out and communication preferences.
 - Optional schedule, in one of two modes (see [Scheduling](/guides/notifications#scheduling)):
   - **Schedule send** alone — a fixed time: everyone receives it at the same instant (for example 9 PM IST).
   - **Schedule send** with **Use each recipient’s local time** — each Contact receives it at that clock time in their own timezone (for example 9 PM wherever they are). Contacts without a timezone are treated as UTC.
 - Optional platforms, priority, category, and image.
+- Optional deep link (delivered as `cr_deep_link` in push data) and `collapse_key` (later sends with the same key replace earlier ones on device).
 - Optional sound, badge, and thread / tag. On Android 8+ the category's sound plays instead of the per-Notification sound.
 - Optional custom data as key/value pairs (sent as the Notification `data` object, max 4KB). Leave empty to omit. Do not use keys with the `cr_` prefix — ComRaid injects attribution fields at send time.
 - Optional action buttons (up to 3): stable id + label. Android action sends omit the system notification, so the app draws them: the ComRaid Android and React Native SDKs do this through `ComraidMessagingService`; an app with its own messaging service must display `cr_actions` itself or users see nothing. iOS alerts can still show; buttons need the `comraid.actions` category. See [React Native SDK](/sdks/react-native). Dashboard preview is illustrative. Detail shows per-button click counts after opened acks with `action_id`.
