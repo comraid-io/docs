@@ -1178,7 +1178,7 @@
 					"Deliveries"
 				],
 				"summary": "Mark delivery delivered (device acknowledgement)",
-				"description": "Records that the device acknowledged receipt. Provider acceptance alone is status `sent`; this route advances the Delivery to `delivered`.\n",
+				"description": "Records that the device acknowledged receipt. Provider acceptance alone is status `sent`; this route advances the Delivery to `delivered`. Acks are accepted for 30 days after `sent_at` (or Delivery creation when unsent). Repeat acks return 200 with the stored status. SDKs drop 4xx responses from the ack queue.\n",
 				"operationId": "markDeliveryDelivered",
 				"security": [],
 				"parameters": [
@@ -1198,13 +1198,36 @@
 				},
 				"responses": {
 					"200": {
-						"description": "Acknowledged as delivered"
+						"description": "Acknowledged. Body `status` is the stored Delivery status (may already be `opened` when a delivered ack cannot downgrade).\n"
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
 					"404": {
 						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Delivery is skipped or failed and cannot be acknowledged",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"410": {
+						"description": "Acknowledgement window expired (30 days after send, or create when unsent), or the Project is deleted\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					}
 				}
 			}
@@ -1215,6 +1238,7 @@
 					"Deliveries"
 				],
 				"summary": "Mark delivery opened",
+				"description": "Records that the device opened the Notification (optionally with an action button). Acks are accepted for 30 days after `sent_at` (or Delivery creation when unsent). Repeat acks return 200 with the stored status. Unknown `action_id` values return 400. SDKs drop 4xx responses from the ack queue.\n",
 				"operationId": "markDeliveryOpened",
 				"security": [],
 				"parameters": [
@@ -1234,13 +1258,43 @@
 				},
 				"responses": {
 					"200": {
-						"description": "Acknowledged"
+						"description": "Acknowledged. Body `status` is the stored Delivery status."
+					},
+					"400": {
+						"description": "Invalid request or `action_id` not defined on this Notification",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
 					"404": {
 						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Delivery is skipped or failed and cannot be acknowledged",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"410": {
+						"description": "Acknowledgement window expired (30 days after send, or create when unsent), or the Project is deleted\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					}
 				}
 			}
@@ -3504,11 +3558,13 @@
 					},
 					"contact_id": {
 						"type": "string",
-						"format": "uuid"
+						"format": "uuid",
+						"nullable": true
 					},
 					"external_user_id": {
 						"type": "string",
-						"nullable": true
+						"nullable": true,
+						"description": "Contact External user ID when known; null for an Anonymous contact.\n"
 					},
 					"status": {
 						"$ref": "#/components/schemas/DeliveryStatus"
@@ -3547,7 +3603,8 @@
 					},
 					"error_code": {
 						"type": "string",
-						"nullable": true
+						"nullable": true,
+						"description": "Stable skip/fail code (for example opted_out, invalid_token, ttl_expired, identity_unverified, cancelled, provider_error). Null after a successful send.\n"
 					},
 					"error_message": {
 						"type": "string",
