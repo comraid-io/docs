@@ -411,8 +411,9 @@ local notification at a future trigger time.
 **Returns:** `Promise<ScheduleResult>` — `id`, `requestedPrecision`,
 `appliedPrecision`, `triggerAt`, optional `fallbackReason`
 
-`startTimer(options: TimerOptions): Promise<ScheduleResult>` — schedules a local
-notification after `durationMs` from now.
+`startTimer(options: TimerOptions): Promise<ScheduleResult>` — starts a
+countdown timer that fires a Local notification after `durationMs` (Android and
+iOS).
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -422,6 +423,18 @@ notification after `durationMs` from now.
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` |
 
 **Returns:** `Promise<ScheduleResult>`
+
+`pauseTimer(id: string): Promise<Timer>` — pauses a running timer and stores
+remaining duration.
+
+`resumeTimer(id: string): Promise<Timer>` — resumes a paused timer from
+remaining duration.
+
+`cancelTimer(id: string): Promise<void>` — cancels a timer and removes its
+pending schedule.
+
+`timers(): Promise<Timer[]>` — lists persisted timers (`running` / `paused` /
+`cancelled` / `completed`).
 
 `cancel(id: string): Promise<void>` — cancels a pending local schedule by
 notification id.
@@ -449,10 +462,13 @@ const timer = await ComRaid.startTimer({
   },
   durationMs: 25 * 60 * 1000,
 });
+await ComRaid.pauseTimer(timer.id);
+await ComRaid.resumeTimer(timer.id);
+const allTimers = await ComRaid.timers();
+await ComRaid.cancelTimer(timer.id);
 
 const pending = await ComRaid.pendingSchedules();
 await ComRaid.cancel(scheduled.id);
-await ComRaid.cancel(timer.id);
 ```
 
 Exact alarms are platform opt-in (host permissions / policy). Defaults are
@@ -475,7 +491,6 @@ as:
 |---------|--------|
 | Message / Campaign send (`/messages`, `/campaigns`) | Mobile SDKs own Subscriptions and delivery — use the public API or [`@comraid/node`](/sdks/node) |
 | `POST …/session` (`mobileSubscriptionSession`) | HTTP-only until a product/SDK wrapper lands — see [API Reference](/reference/api/mobile/mobileSubscriptionSession) |
-| iOS-only timer pause / resume / list APIs | Not bridged on the TurboModule (`schedule` / `startTimer` / `cancel` / `pendingSchedules` only) |
 
 ## Deep links
 

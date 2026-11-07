@@ -393,6 +393,10 @@ for (const file of scanned) {
 			'flushAcks',
 			'schedule',
 			'startTimer',
+			'pauseTimer',
+			'resumeTimer',
+			'cancelTimer',
+			'timers',
 			'cancel',
 			'pendingSchedules',
 		];
@@ -406,6 +410,8 @@ for (const file of scanned) {
 			'NotReady',
 			'InvalidSchedule',
 			'ExactAlarmUnavailable',
+			'TimerNotFound',
+			'TimerNotPaused',
 			'ApiError',
 		]) {
 			if (!t.includes(err)) {
@@ -473,6 +479,10 @@ for (const file of scanned) {
 			'flushAcks',
 			'ComRaid.schedule',
 			'startTimer',
+			'pauseTimer',
+			'resumeTimer',
+			'cancelTimer',
+			'timers',
 			'pendingSchedules',
 			'ConfigureOptions',
 			'apnsEnvironment',
@@ -578,6 +588,7 @@ for (const file of scanned) {
 			'cancelTimer',
 			'timers',
 			'RemoteNotificationDisplay',
+			'invalidConfiguration',
 		]) {
 			if (!t.includes(method)) {
 				fail(`sdks/ios.mdx must document ${method}`);
