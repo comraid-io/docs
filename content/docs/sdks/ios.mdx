@@ -69,10 +69,10 @@ try await ComRaid.shared.optIn()
 ```
 
 Logout makes the Subscription Inactive and clears its credential; the SDK
-registers a fresh Subscription afterward. Opted out is Contact × Channel.
-On APNs token refresh, call `setAPNsDeviceToken` then `onPushTokenRefresh()`
-(preserves Subscription identity when a credential exists). Wire field is
-`external_user_id`.
+clears Keychain identity and registers a fresh Subscription afterward. Opted
+out is Contact × Channel. Forward APNs tokens with `setAPNsDeviceToken` — when
+a Subscription credential already exists, the SDK calls `/token` automatically
+(preserves Subscription identity). Wire field is `external_user_id`.
 
 <Callout>
 Never embed `cr_sk_...` in the app. Use `cr_app_...` from Push → Push settings →
@@ -94,7 +94,8 @@ func configure(_ configuration: ComRaidConfiguration)
 ```
 
 Persists App ID / API base / APNs environment, sets up Keychain Subscription
-storage, and starts ACK flush.
+storage (id, credential, External user ID), restores a logged-in External user
+ID when present, and starts ACK flush.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -109,8 +110,9 @@ func setAPNsDeviceToken(_ tokenData: Data) async
 ```
 
 Stores the APNs device token from
-`application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`. Also notifies
-`addTokenRefreshListener` subscribers.
+`application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`. Notifies
+`addTokenRefreshListener` subscribers. When a Subscription credential already
+exists, also calls `/token` (same path as `onPushTokenRefresh`).
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -185,9 +187,10 @@ notifications. `requestAuthorization` is an alias of `requestPermission`.
 func register() async throws
 ```
 
-Fetches the current APNs token and creates a Subscription
-(`mobileRegisterSubscription`). Requires a prior `setAPNsDeviceToken` (or a
-token already available to the provider).
+Fetches the current APNs token and creates or refreshes a Subscription
+(`mobileRegisterSubscription`). Sends a persisted Keychain credential when
+present so a repeat register keeps the same Subscription and Contact. Requires
+a prior `setAPNsDeviceToken` (or a token already available to the provider).
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -217,7 +220,8 @@ func login(externalUserId: String, jwt: String? = nil) async throws
 ```
 
 Binds the Subscription to a known Contact. Pass Identity verification **JWT**
-when the Project requires it.
+when the Project requires it. Persists the External user ID in the Keychain with
+the Subscription id and credential so `setAttributes` works after an app restart.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -232,9 +236,10 @@ when the Project requires it.
 func logout() async throws
 ```
 
-Makes the Subscription **Inactive** and clears its server credential. The SDK then
-registers a fresh Subscription on a new Anonymous contact. Mobile routes refuse the old
-row with `401 unauthorized` (missing/mismatched credential) or
+Makes the Subscription **Inactive** and clears its server credential. Clears the
+Keychain Subscription id, credential, and External user ID, then immediately
+registers a fresh Subscription on a new Anonymous contact. Mobile routes refuse
+the old row with `401 unauthorized` (missing/mismatched credential) or
 `409 subscription_inactive`.
 
 | Parameter | Type | Description |

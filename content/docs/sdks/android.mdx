@@ -139,7 +139,9 @@ Forward `Activity.onRequestPermissionsResult` for `requestPermission`. Registers
 #### `register()`
 
 Fetches the FCM token and registers (or refreshes) a Subscription. Call after notification
-permission is granted, or use `requestPermission`.
+permission is granted, or use `requestPermission`. When a Subscription credential is already
+persisted (encrypted SharedPreferences), it is sent as `subscription_credential` so a repeat
+register keeps the same Subscription and Contact.
 
 **Returns:** `Unit`. Throws `ComRaidException.NotConfigured` / `ApiError`.
 
@@ -202,7 +204,8 @@ only via receive listeners.
 #### `login(externalUserId: String, jwt: String? = null)`
 
 Binds the current Subscription to a known Contact (`external_user_id`). Optional Identity
-verification JWT from your backend.
+verification JWT from your backend. Persists the External user ID with the Subscription id
+and credential so `setAttributes` works after an app restart.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -213,10 +216,10 @@ verification JWT from your backend.
 
 #### `logout()`
 
-Makes the Subscription **Inactive** and clears its server credential. The SDK then
-registers a fresh Subscription on a new Anonymous contact. Mobile routes refuse the old
-row with `401 unauthorized` (missing/mismatched credential) or
-`409 subscription_inactive`.
+Makes the Subscription **Inactive** and clears its server credential. Clears the persisted
+Subscription id, credential, and External user ID, then immediately registers a fresh
+Subscription on a new Anonymous contact. Mobile routes refuse the old row with
+`401 unauthorized` (missing/mismatched credential) or `409 subscription_inactive`.
 
 **Returns:** `Unit`.
 
@@ -484,7 +487,10 @@ Mobile HTTP error codes (inside `ApiError` when the API returns them):
 ## Notes
 
 - Wire field is `external_user_id` (never the legacy OneSignal CSV header name).
-- After Logout the SDK registers a fresh Subscription; do not reuse the old id/credential.
+- Subscription id, credential, and External user ID persist in encrypted SharedPreferences
+  across launches; `register()` sends the stored credential on refresh.
+- After Logout the SDK clears that store and registers a fresh Subscription; do not reuse
+  the old id/credential.
 - Package namespace is `com.comraid.android`; never `com.comraide`.
 - Guides: [Acknowledgements](/guides/acknowledgements),
   [Notifications](/guides/notifications),
