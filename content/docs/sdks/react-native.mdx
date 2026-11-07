@@ -363,7 +363,7 @@ Attributes for the logged-in `external_user_id`. Requires Login. Values are
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `attributes` | `ContactAttributes` | yes | Non-empty plain object of attribute keys |
+| `attributes` | `ContactAttributes` | yes | Plain object of attribute keys (`string \| number \| boolean \| null`). A `null` value removes that Attribute. |
 
 **Returns:** `Promise<void>`
 
