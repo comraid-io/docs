@@ -1263,7 +1263,7 @@
 					"Mobile"
 				],
 				"summary": "Register or refresh a device subscription (FCM token)",
-				"description": "Registers a push token (201) or refreshes an owned active row (200).\nPresent subscription_credential to update in place. Without ownership of an\nexisting active token, ComRaid deactivates and unbinds the previous endpoint\n(last-writer-wins) and issues a new subscription_id plus credential.\nsubscription_credential is returned only when newly issued.\nAccepts Contact Properties (locale, timezone, language, country) and\nSubscription Properties (app_version, sdk_version, device.os/os_version/model).\nCreate sets first_app_version and session_count=1; refresh updates current_*\nProperties and preserves first_app_version (does not increment session_count).\n",
+				"description": "Registers a push token (201) or refreshes an owned active row (200).\nPresent subscription_credential to update in place. Without ownership of an\nexisting active token that already has a credential, ComRaid deactivates the\nprevious endpoint (last-writer-wins) and issues a new subscription_id plus\ncredential. A credential-less Endpoint (API / Dashboard / CSV import) holding\nthe same token is taken over in place: same subscription_id and Contact, with a\nnewly issued subscription_credential.\nsubscription_credential is returned only when newly issued.\nAccepts Contact Properties (locale, timezone, language, country) and\nSubscription Properties (app_version, sdk_version, device.os/os_version/model).\nCreate sets first_app_version and session_count=1; refresh updates current_*\nProperties and preserves first_app_version (does not increment session_count).\n",
 				"operationId": "mobileRegisterSubscription",
 				"security": [
 					{
@@ -1342,7 +1342,7 @@
 					"Mobile"
 				],
 				"summary": "Attach a contact identity to a subscription",
-				"description": "Upserts a contact for external_user_id and binds this subscription.\nRequires subscription_credential once one has been issued.\nWhen the project has identity_verification_required, jwt (RS256 JWT for Identity\nverification) is mandatory and must verify. When optional, omit jwt for an\nunverified bind, but any supplied invalid jwt is rejected (never downgraded).\n",
+				"description": "Upserts a contact for external_user_id and binds this subscription.\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\nWhen the project has identity_verification_required, jwt (RS256 JWT for Identity\nverification) is mandatory and must verify. When optional, omit jwt for an\nunverified bind, but any supplied invalid jwt is rejected (never downgraded).\n",
 				"operationId": "mobileSubscriptionLogin",
 				"security": [
 					{
@@ -1405,6 +1405,16 @@
 					"404": {
 						"$ref": "#/components/responses/Error"
 					},
+					"409": {
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
 					"429": {
 						"$ref": "#/components/responses/RateLimited"
 					},
@@ -1423,7 +1433,7 @@
 					"Mobile"
 				],
 				"summary": "Replace the push token on an existing subscription",
-				"description": "Identity-preserving token rotation. Requires subscription_credential.\nKeeps subscription_id, contact association, verification, and delivery history.\nRejects the request when the new token is already owned by another active subscription.\nAlso refreshes Subscription and Contact Properties when provided (does not increment session_count).\n",
+				"description": "Identity-preserving token rotation. Requires a matching subscription_credential\n(credential-less Endpoints return 401). Inactive Subscriptions return 409\n(`subscription_inactive`). Keeps subscription_id, contact association, verification,\nand delivery history. Another active holder of the new token is made Inactive.\nAlso refreshes Subscription and Contact Properties when provided (does not increment session_count).\n",
 				"operationId": "mobileReplaceSubscriptionToken",
 				"security": [
 					{
@@ -1478,7 +1488,14 @@
 						"$ref": "#/components/responses/Error"
 					},
 					"409": {
-						"$ref": "#/components/responses/Error"
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					},
 					"429": {
 						"$ref": "#/components/responses/RateLimited"
@@ -1498,7 +1515,7 @@
 					"Mobile"
 				],
 				"summary": "Record an SDK session and refresh Properties",
-				"description": "Increments Subscription `session_count`, advances `last_seen_at` / Contact\n`last_active_at`, and upserts first-class Properties (timezone, locale, language,\ncountry, app/OS versions). Distinct from customer Attributes.\nRequires subscription_credential once one has been issued.\n",
+				"description": "Increments Subscription `session_count`, advances `last_seen_at` / Contact\n`last_active_at`, and upserts first-class Properties (timezone, locale, language,\ncountry, app/OS versions). Distinct from customer Attributes.\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\n",
 				"operationId": "mobileSubscriptionSession",
 				"security": [
 					{
@@ -1559,6 +1576,16 @@
 					"404": {
 						"$ref": "#/components/responses/Error"
 					},
+					"409": {
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
 					"429": {
 						"$ref": "#/components/responses/RateLimited"
 					},
@@ -1577,7 +1604,7 @@
 					"Mobile"
 				],
 				"summary": "Make a subscription Inactive",
-				"description": "Marks the Subscription Inactive (`is_active=false`) so it receives nothing.\nRequires subscription_credential once one has been issued.\n",
+				"description": "Marks the Subscription Inactive (`is_active=false`) and clears its\nsubscription credential so the old row cannot be reused. The SDK must\nimmediately register a fresh Subscription on a new Anonymous contact.\nRequires a matching subscription_credential (credential-less Endpoints return 401).\n",
 				"operationId": "mobileSubscriptionLogout",
 				"security": [
 					{
@@ -1653,7 +1680,7 @@
 					"Mobile"
 				],
 				"summary": "Opt the Contact out of a Channel",
-				"description": "Records Opted out for the Subscription's Contact on the given Channel (push in V1).\nIndependent of Inactive: works after Logout while the credential remains valid.\n",
+				"description": "Records Opted out for the Subscription's Contact on the given Channel (push in V1).\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\n",
 				"operationId": "mobileSubscriptionOptOut",
 				"security": [
 					{
@@ -1701,6 +1728,16 @@
 					"404": {
 						"$ref": "#/components/responses/Error"
 					},
+					"409": {
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
 					"429": {
 						"$ref": "#/components/responses/RateLimited"
 					}
@@ -1713,7 +1750,7 @@
 					"Mobile"
 				],
 				"summary": "Clear Opted out for a Channel",
-				"description": "Clears Opted out for the Subscription's Contact on the given Channel (push in V1).\nIndependent of Inactive: works after Logout while the credential remains valid.\n",
+				"description": "Clears Opted out for the Subscription's Contact on the given Channel (push in V1).\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\n",
 				"operationId": "mobileSubscriptionOptIn",
 				"security": [
 					{
@@ -1761,6 +1798,16 @@
 					"404": {
 						"$ref": "#/components/responses/Error"
 					},
+					"409": {
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
 					"429": {
 						"$ref": "#/components/responses/RateLimited"
 					}
@@ -1773,7 +1820,7 @@
 					"Mobile"
 				],
 				"summary": "Upsert Contact Attributes for a logged-in Subscription",
-				"description": "Upserts Attributes on the Subscription's Contact. Requires App ID auth and a valid\nsubscription credential. The Contact must be logged in (have an external_user_id);\nanonymous Subscriptions are rejected. JWT is not accepted on this call — use Login first.\nSame attribute upsert semantics as PUT /contacts/{external_user_id}/attributes.\n",
+				"description": "Upserts Attributes on the Subscription's Contact. Requires App ID auth and a valid\nsubscription credential (credential-less Endpoints return 401). Inactive Subscriptions\nreturn 409 (`subscription_inactive`). The Contact must be logged in (have an\nexternal_user_id); anonymous Subscriptions are rejected. JWT is not accepted on this\ncall — use Login first. Same attribute upsert semantics as\nPUT /contacts/{external_user_id}/attributes.\n",
 				"operationId": "mobileSubscriptionUpsertAttributes",
 				"security": [
 					{
@@ -1823,6 +1870,16 @@
 					},
 					"404": {
 						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					},
 					"429": {
 						"$ref": "#/components/responses/RateLimited"

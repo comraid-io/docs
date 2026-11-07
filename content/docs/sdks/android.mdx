@@ -213,8 +213,10 @@ verification JWT from your backend.
 
 #### `logout()`
 
-Clears the Contact binding on the Subscription. Stored credential remains so Contact-level
-opt-in/out still works while Inactive.
+Makes the Subscription **Inactive** and clears its server credential. The SDK then
+registers a fresh Subscription on a new Anonymous contact. Mobile routes refuse the old
+row with `401 unauthorized` (missing/mismatched credential) or
+`409 subscription_inactive`.
 
 **Returns:** `Unit`.
 
@@ -472,10 +474,17 @@ once more and otherwise posts on the default channel, so the notification is nev
 | `ExactAlarmUnavailable` | Exact precision requested with `FallbackPolicy.FAIL` and no exact-alarm access. |
 | `ApiError` | Mobile HTTP / FCM token failure. |
 
+Mobile HTTP error codes (inside `ApiError` when the API returns them):
+
+| Code | HTTP | When |
+|------|------|------|
+| `unauthorized` | 401 | Missing or mismatched Subscription credential, or credential-less Endpoint. |
+| `subscription_inactive` | 409 | Login, opt-out/in, token, Attributes, or session on an Inactive Subscription. |
+
 ## Notes
 
 - Wire field is `external_user_id` (never the legacy OneSignal CSV header name).
-- Logout keeps the stored credential so Contact-level opt-in/out still works while Inactive.
+- After Logout the SDK registers a fresh Subscription; do not reuse the old id/credential.
 - Package namespace is `com.comraid.android`; never `com.comraide`.
 - Guides: [Acknowledgements](/guides/acknowledgements),
   [Notifications](/guides/notifications),
