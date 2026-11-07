@@ -1429,7 +1429,7 @@ components:
       properties:
         error:
           type: object
-          required: [code, message]
+          required: [code, message, request_id]
           properties:
             code:
               type: string
@@ -1439,7 +1439,9 @@ components:
               description: Human-readable explanation
             request_id:
               type: string
-              description: Optional request correlation id when available
+              description: >
+                Request correlation id; matches the X-Request-Id response header.
+                Quote it when contacting support.
     MobileRegisterSubscriptionRequest:
       type: object
       required: [platform, token]
