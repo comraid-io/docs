@@ -139,7 +139,9 @@ Forward `Activity.onRequestPermissionsResult` for `requestPermission`. Registers
 #### `register()`
 
 Fetches the FCM token and registers (or refreshes) a Subscription. Call after notification
-permission is granted, or use `requestPermission`.
+permission is granted, or use `requestPermission`. When a Subscription credential is already
+persisted (encrypted SharedPreferences), it is sent as `subscription_credential` so a repeat
+register keeps the same Subscription and Contact.
 
 **Returns:** `Unit`. Throws `ComRaidException.NotConfigured` / `ApiError`.
 
@@ -202,7 +204,8 @@ only via receive listeners.
 #### `login(externalUserId: String, jwt: String? = null)`
 
 Binds the current Subscription to a known Contact (`external_user_id`). Optional Identity
-verification JWT from your backend.
+verification JWT from your backend. Persists the External user ID with the Subscription id
+and credential so `setAttributes` works after an app restart.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -213,8 +216,10 @@ verification JWT from your backend.
 
 #### `logout()`
 
-Clears the Contact binding on the Subscription. Stored credential remains so Contact-level
-opt-in/out still works while Inactive.
+Makes the Subscription **Inactive** and clears its server credential. Clears the persisted
+Subscription id, credential, and External user ID, then immediately registers a fresh
+Subscription on a new Anonymous contact. Mobile routes refuse the old row with
+`401 unauthorized` (missing/mismatched credential) or `409 subscription_inactive`.
 
 **Returns:** `Unit`.
 
@@ -261,7 +266,7 @@ Upsert Contact Attributes for the logged-in Contact
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `attributes` | `Map<String, Any?>` | Attribute map (e.g. `plan` → `premium`). Empty map is a successful empty update. |
+| `attributes` | `Map<String, Any?>` | Attribute map (e.g. `plan` → `premium`). Empty map is a successful empty update. A `null` value removes that Attribute. |
 
 **Returns:** `Unit`. Throws `NotReady` if not logged in.
 
@@ -472,10 +477,20 @@ once more and otherwise posts on the default channel, so the notification is nev
 | `ExactAlarmUnavailable` | Exact precision requested with `FallbackPolicy.FAIL` and no exact-alarm access. |
 | `ApiError` | Mobile HTTP / FCM token failure. |
 
+Mobile HTTP error codes (inside `ApiError` when the API returns them):
+
+| Code | HTTP | When |
+|------|------|------|
+| `unauthorized` | 401 | Missing or mismatched Subscription credential, or credential-less Endpoint. |
+| `subscription_inactive` | 409 | Login, opt-out/in, token, Attributes, or session on an Inactive Subscription. |
+
 ## Notes
 
 - Wire field is `external_user_id` (never the legacy OneSignal CSV header name).
-- Logout keeps the stored credential so Contact-level opt-in/out still works while Inactive.
+- Subscription id, credential, and External user ID persist in encrypted SharedPreferences
+  across launches; `register()` sends the stored credential on refresh.
+- After Logout the SDK clears that store and registers a fresh Subscription; do not reuse
+  the old id/credential.
 - Package namespace is `com.comraid.android`; never `com.comraide`.
 - Guides: [Acknowledgements](/guides/acknowledgements),
   [Notifications](/guides/notifications),
