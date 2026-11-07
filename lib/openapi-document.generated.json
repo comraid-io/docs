@@ -760,8 +760,8 @@
 				"tags": [
 					"Messages"
 				],
-				"summary": "Cancel a scheduled message",
-				"description": "Cancels a Message while it is `scheduled`, before its audience is built or\nanything is sent. A Message that is `preparing`, `processing` or finished\nreturns 409.\n",
+				"summary": "Cancel a Message while scheduled, preparing, or processing",
+				"description": "Cancels a Message while it is `scheduled`, `preparing`, or `processing`.\nDeliveries not yet offered to the Provider become `skipped` with reason\n`cancelled`; Deliveries already sent stay sent. A finished Message\n(`completed`, `failed`, or already `cancelled`) returns 409.\n",
 				"operationId": "cancelMessage",
 				"parameters": [
 					{
