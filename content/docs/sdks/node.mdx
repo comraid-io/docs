@@ -233,7 +233,7 @@ shapes: [API Reference](/reference/api).
 | `input.type` | `string` | no | Message type label. |
 | `input.name` | `string` | no | Dashboard / reporting name. |
 | `input.priority` | `"high" \| "normal"` | no | Delivery priority. |
-| `input.ttl` | `number` | no | Time-to-live in seconds from send time (or from `send_at` when scheduled). |
+| `input.ttl` | `number` | no | Time-to-live in seconds from send time (or from `send_at` when scheduled). `0` means send now and do not store (FCM `ttl: 0s`, APNs `apns-expiration: 0`); no retries. |
 | `input.collapse_key` | `string` | no | Collapse key so later sends with the same key replace earlier ones on device. |
 | `input.data` | `Record<string, unknown>` | no | Custom data object. |
 | `input.send_at` | `string \| null` | no | Absolute UTC send time (ISO 8601). Mutually exclusive with `send_at_local`. |
