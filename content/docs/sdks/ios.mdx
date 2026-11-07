@@ -266,9 +266,22 @@ Contact).
 
 ### Properties and Attributes
 
+#### Automatically collected Properties
+
+| Field | Source |
+|-------|--------|
+| `app_version` | Host `CFBundleShortVersionString` |
+| `sdk_version` | ComRaid iOS library version |
+| `device.os` / `device.os_version` / `device.model` | `UIDevice` + hardware model id |
+| `locale` / `language` / `country` | Device locale / region |
+| `timezone` | IANA id from the device timezone |
+
+Sent on `register`, token refresh, and each debounced foreground `/session`.
+There is no public `session` method.
+
 ```swift
 await ComRaid.shared.setDeviceProperties(
-  DeviceProperties(appVersion: "1.2.3", model: "iPhone16,1", osVersion: "18.0")
+  DeviceProperties(appVersion: "1.2.3", model: "iPhone16,1")
 )
 try await ComRaid.shared.login(externalUserId: "user_123")
 try await ComRaid.shared.setAttributes(["plan": "premium", "tier": 2])
@@ -280,12 +293,12 @@ try await ComRaid.shared.setAttributes(["plan": "premium", "tier": 2])
 func setDeviceProperties(_ properties: DeviceProperties)
 ```
 
-Caches Subscription Properties for the next `register` / token refresh
-(`app_version` + `device` object).
+Optional overrides for automatically collected Properties on the next register / token /
+session call. Nil fields keep the auto-collected value.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `properties` | `DeviceProperties` | Optional `appVersion`, `model`, `osVersion`, `extras` |
+| `properties` | `DeviceProperties` | Optional overrides (`appVersion`, `sdkVersion`, `model`, `os`, `osVersion`, `locale`, `timezone`, `language`, `country`, `extras`) |
 
 **Returns:** `Void`
 
@@ -751,14 +764,10 @@ It does **not** mirror full Swift parity (for example timer pause/resume/list,
 `onPushTokenRefresh`, or direct `RemoteNotificationDisplay` builders). Prefer
 the Swift `ComRaid` actor when possible.
 
-## Not wrapped (HTTP-only)
+## Sessions
 
-`mobileSubscriptionSession`
-(`POST /mobile/subscriptions/{id}/session`) has **no** iOS SDK wrapper. Call it
-via the Mobile HTTP API /
 [`mobileSubscriptionSession`](/reference/api/mobile/mobileSubscriptionSession)
-until product work adds an SDK method — do not invent a client method from this
-page.
-
-- Session is HTTP-only on Android and React Native as well — see those SDK pages
-  and the OpenAPI Mobile tag under [API Reference](/reference/api).
+(`POST /mobile/subscriptions/{id}/session`) runs automatically on eligible
+foregrounds (debounced ~30 minutes since last background). Do not invent a
+public client method — Android and React Native inherit the same native
+behavior.
