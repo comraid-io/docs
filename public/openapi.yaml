@@ -126,7 +126,10 @@ paths:
                 attributes:
                   type: object
                   additionalProperties: true
-                  description: Free-form Customer-supplied Attribute key/value pairs (prefer PUT /contacts/{external_user_id} with attributes)
+                  description: |
+                    Free-form Customer-supplied Attribute key/value pairs (prefer PUT /contacts/{external_user_id} with attributes).
+                    Keys must be non-empty and ≤ 128 characters; values ≤ 4KB serialized; at most 200 keys per Contact.
+                    A JSON `null` value removes that Attribute.
       responses:
         "200":
           description: Updated
@@ -134,8 +137,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactResponse"
+        "400":
+          $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/Error"
 
   /contacts/{external_user_id}/preferences:
     get:
@@ -1164,7 +1171,7 @@ paths:
         return 409 (`subscription_inactive`). The Contact must be logged in (have an
         external_user_id); anonymous Subscriptions are rejected. JWT is not accepted on this
         call — use Login first. Same attribute upsert semantics as
-        PUT /contacts/{external_user_id}/attributes.
+        PUT /contacts/{external_user_id}/attributes, including JSON `null` to remove an Attribute.
       operationId: mobileSubscriptionUpsertAttributes
       security:
         - mobileAppId: []
@@ -1512,7 +1519,9 @@ components:
         attributes:
           type: object
           additionalProperties: true
-          description: Free-form Customer-supplied Attribute key/value pairs
+          description: |
+            Free-form Customer-supplied Attribute key/value pairs. Keys ≤ 128 chars;
+            values ≤ 4KB serialized; ≤ 200 keys per Contact. JSON `null` removes that Attribute.
     MobileChannelOptOutResponse:
       type: object
       required: [subscription_id, contact_id, channel, opted_out]

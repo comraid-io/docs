@@ -210,7 +210,7 @@
 									"attributes": {
 										"type": "object",
 										"additionalProperties": true,
-										"description": "Free-form Customer-supplied Attribute key/value pairs (prefer PUT /contacts/{external_user_id} with attributes)"
+										"description": "Free-form Customer-supplied Attribute key/value pairs (prefer PUT /contacts/{external_user_id} with attributes).\nKeys must be non-empty and ≤ 128 characters; values ≤ 4KB serialized; at most 200 keys per Contact.\nA JSON `null` value removes that Attribute.\n"
 									}
 								}
 							}
@@ -228,8 +228,14 @@
 							}
 						}
 					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
+					},
+					"413": {
+						"$ref": "#/components/responses/Error"
 					}
 				}
 			}
@@ -1820,7 +1826,7 @@
 					"Mobile"
 				],
 				"summary": "Upsert Contact Attributes for a logged-in Subscription",
-				"description": "Upserts Attributes on the Subscription's Contact. Requires App ID auth and a valid\nsubscription credential (credential-less Endpoints return 401). Inactive Subscriptions\nreturn 409 (`subscription_inactive`). The Contact must be logged in (have an\nexternal_user_id); anonymous Subscriptions are rejected. JWT is not accepted on this\ncall — use Login first. Same attribute upsert semantics as\nPUT /contacts/{external_user_id}/attributes.\n",
+				"description": "Upserts Attributes on the Subscription's Contact. Requires App ID auth and a valid\nsubscription credential (credential-less Endpoints return 401). Inactive Subscriptions\nreturn 409 (`subscription_inactive`). The Contact must be logged in (have an\nexternal_user_id); anonymous Subscriptions are rejected. JWT is not accepted on this\ncall — use Login first. Same attribute upsert semantics as\nPUT /contacts/{external_user_id}/attributes, including JSON `null` to remove an Attribute.\n",
 				"operationId": "mobileSubscriptionUpsertAttributes",
 				"security": [
 					{
@@ -2492,7 +2498,7 @@
 					"attributes": {
 						"type": "object",
 						"additionalProperties": true,
-						"description": "Free-form Customer-supplied Attribute key/value pairs"
+						"description": "Free-form Customer-supplied Attribute key/value pairs. Keys ≤ 128 chars;\nvalues ≤ 4KB serialized; ≤ 200 keys per Contact. JSON `null` removes that Attribute.\n"
 					}
 				}
 			},
