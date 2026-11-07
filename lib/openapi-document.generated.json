@@ -2955,7 +2955,7 @@
 						"type": "integer",
 						"minimum": 0,
 						"maximum": 2419200,
-						"description": "Time-to-live in seconds from send time (or from `send_at` when scheduled). Default 86400 (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`. Expired Messages are skipped by the worker.\n"
+						"description": "Time-to-live in seconds from send time (or from `send_at` when scheduled). Default 86400 (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`. `0` means send now and do not store (FCM `ttl: 0s`, APNs `apns-expiration: 0`); the worker offers once and does not retry. For TTL greater than 0, Deliveries past expiry are skipped as `ttl_expired`.\n"
 					},
 					"collapse_key": {
 						"type": "string",
@@ -2964,7 +2964,8 @@
 					},
 					"data": {
 						"type": "object",
-						"additionalProperties": true
+						"additionalProperties": true,
+						"description": "Custom push data. Keys must not start with the reserved `cr_` prefix.\n"
 					},
 					"send_at": {
 						"type": "string",
@@ -3002,7 +3003,8 @@
 									"image_url": {
 										"type": "string",
 										"nullable": true,
-										"description": "Public HTTPS URL for rich push images. Upload via POST /media or supply an existing CDN URL.\n"
+										"pattern": "^https?://",
+										"description": "Public http(s) URL for rich push images. Upload via POST /media or supply an existing CDN URL.\n"
 									},
 									"deep_link": {
 										"type": "string",
@@ -3150,7 +3152,7 @@
 									"type": "integer",
 									"minimum": 0,
 									"maximum": 2419200,
-									"description": "Per-recipient TTL in seconds (default 86400)."
+									"description": "Per-recipient TTL in seconds (default 86400). `0` means send now and do not store (same as Message `ttl`).\n"
 								},
 								"collapse_key": {
 									"type": "string",
@@ -3158,7 +3160,8 @@
 								},
 								"data": {
 									"type": "object",
-									"additionalProperties": true
+									"additionalProperties": true,
+									"description": "Custom push data. Keys must not start with the reserved `cr_` prefix.\n"
 								},
 								"content": {
 									"type": "object",
@@ -3183,7 +3186,8 @@
 												},
 												"image_url": {
 													"type": "string",
-													"nullable": true
+													"nullable": true,
+													"pattern": "^https?://"
 												},
 												"deep_link": {
 													"type": "string",

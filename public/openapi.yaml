@@ -1706,14 +1706,20 @@ components:
           description: >
             Time-to-live in seconds from send time (or from `send_at` when scheduled).
             Default 86400 (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`.
-            Expired Messages are skipped by the worker.
+            `0` means send now and do not store (FCM `ttl: 0s`, APNs `apns-expiration: 0`);
+            the worker offers once and does not retry. For TTL greater than 0, Deliveries
+            past expiry are skipped as `ttl_expired`.
         collapse_key:
           type: string
           maxLength: 64
           description: >
             Collapse key so later sends with the same key replace earlier ones on device.
             Mapped to FCM `collapse_key` and APNs `apns-collapse-id`.
-        data: { type: object, additionalProperties: true }
+        data:
+          type: object
+          additionalProperties: true
+          description: >
+            Custom push data. Keys must not start with the reserved `cr_` prefix.
         send_at:
           type: string
           format: date-time
@@ -1753,8 +1759,9 @@ components:
                 image_url:
                   type: string
                   nullable: true
+                  pattern: '^https?://'
                   description: >
-                    Public HTTPS URL for rich push images. Upload via POST /media
+                    Public http(s) URL for rich push images. Upload via POST /media
                     or supply an existing CDN URL.
                 deep_link:
                   type: string
@@ -1843,11 +1850,17 @@ components:
                 type: integer
                 minimum: 0
                 maximum: 2419200
-                description: Per-recipient TTL in seconds (default 86400).
+                description: >
+                  Per-recipient TTL in seconds (default 86400). `0` means send now
+                  and do not store (same as Message `ttl`).
               collapse_key:
                 type: string
                 maxLength: 64
-              data: { type: object, additionalProperties: true }
+              data:
+                type: object
+                additionalProperties: true
+                description: >
+                  Custom push data. Keys must not start with the reserved `cr_` prefix.
               content:
                 type: object
                 required: [push]
@@ -1867,7 +1880,10 @@ components:
                           tray UI from the Provider. Requires non-empty recipient `data`.
                       title: { type: string }
                       body: { type: string }
-                      image_url: { type: string, nullable: true }
+                      image_url:
+                        type: string
+                        nullable: true
+                        pattern: '^https?://'
                       deep_link: { type: string, nullable: true }
                       sound: { type: string, nullable: true }
                       subtitle: { type: string, nullable: true }
