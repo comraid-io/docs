@@ -68,10 +68,11 @@ try await ComRaid.shared.optOut() // Contact Opted out of the push Channel (all 
 try await ComRaid.shared.optIn()
 ```
 
-Logout makes the Subscription Inactive; Opted out is Contact × Channel and
-independent of Inactive. On APNs token refresh, call `setAPNsDeviceToken` then
-`onPushTokenRefresh()` (preserves Subscription identity when a credential
-exists). Wire field is `external_user_id`.
+Logout makes the Subscription Inactive and clears its credential; the SDK
+clears Keychain identity and registers a fresh Subscription afterward. Opted
+out is Contact × Channel. Forward APNs tokens with `setAPNsDeviceToken` — when
+a Subscription credential already exists, the SDK calls `/token` automatically
+(preserves Subscription identity). Wire field is `external_user_id`.
 
 <Callout>
 Never embed `cr_sk_...` in the app. Use `cr_app_...` from Push → Push settings →
@@ -89,11 +90,13 @@ clustered per lifecycle group — not one snippet per method.
 #### `configure(_:)`
 
 ```swift
-func configure(_ configuration: ComRaidConfiguration)
+func configure(_ configuration: ComRaidConfiguration) throws
 ```
 
 Persists App ID / API base / APNs environment, sets up Keychain Subscription
-storage, and starts ACK flush.
+storage (id, credential, External user ID), restores a logged-in External user
+ID when present, and starts ACK flush. Throws
+`ComRaidError.invalidConfiguration` when `appId` is blank (does not crash).
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -108,8 +111,9 @@ func setAPNsDeviceToken(_ tokenData: Data) async
 ```
 
 Stores the APNs device token from
-`application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`. Also notifies
-`addTokenRefreshListener` subscribers.
+`application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`. Notifies
+`addTokenRefreshListener` subscribers. When a Subscription credential already
+exists, also calls `/token` (same path as `onPushTokenRefresh`).
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -184,9 +188,10 @@ notifications. `requestAuthorization` is an alias of `requestPermission`.
 func register() async throws
 ```
 
-Fetches the current APNs token and creates a Subscription
-(`mobileRegisterSubscription`). Requires a prior `setAPNsDeviceToken` (or a
-token already available to the provider).
+Fetches the current APNs token and creates or refreshes a Subscription
+(`mobileRegisterSubscription`). Sends a persisted Keychain credential when
+present so a repeat register keeps the same Subscription and Contact. Requires
+a prior `setAPNsDeviceToken` (or a token already available to the provider).
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -216,7 +221,8 @@ func login(externalUserId: String, jwt: String? = nil) async throws
 ```
 
 Binds the Subscription to a known Contact. Pass Identity verification **JWT**
-when the Project requires it.
+when the Project requires it. Persists the External user ID in the Keychain with
+the Subscription id and credential so `setAttributes` works after an app restart.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -231,8 +237,11 @@ when the Project requires it.
 func logout() async throws
 ```
 
-Makes the Subscription Inactive. Keeps the stored credential so Contact-level
-opt-in/out still works while Inactive.
+Makes the Subscription **Inactive** and clears its server credential. Clears the
+Keychain Subscription id, credential, and External user ID, then immediately
+registers a fresh Subscription on a new Anonymous contact. Mobile routes refuse
+the old row with `401 unauthorized` (missing/mismatched credential) or
+`409 subscription_inactive`.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -292,7 +301,7 @@ Upserts Contact Attributes for the logged-in Contact
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `attributes` | `[String: Any]` | Attribute map (empty map is a successful empty update) |
+| `attributes` | `[String: Any]` | Attribute map (empty map is a successful empty update). Pass `NSNull()` for a key to remove that Attribute. |
 
 **Returns:** `Void`
 
@@ -525,7 +534,7 @@ present).
 
 **Returns:** `Void`
 
-### Timers (iOS-only lifecycle)
+### Timers
 
 ```swift
 let timer = try await ComRaid.shared.startTimer(
@@ -543,8 +552,8 @@ let all = try ComRaid.shared.timers()
 try ComRaid.shared.cancelTimer(id: "focus-1")
 ```
 
-`pauseTimer` / `resumeTimer` / `cancelTimer` / `timers` are local timer
-lifecycle APIs (iOS-only relative to other ComRaid mobile SDKs).
+`pauseTimer` / `resumeTimer` / `cancelTimer` / `timers` are Local notification
+timer lifecycle APIs (parity with Android and React Native).
 
 #### `startTimer(id:duration:notification:)`
 
@@ -633,7 +642,7 @@ OS-presented Notifications.
 | `categoryIdentifier(for:)` | `String` | Fixed `comraid.actions` (matches server APNs category) |
 | `registerCategories(from:)` | `Void` (async) | Merges categories into `UNUserNotificationCenter` |
 | `present(data:)` | `Void` (async throws) | Post a local tray item immediately, with `cr_image_url` attached |
-| `enrich(_:)` | `UNNotificationContent` (async) | Notification Service Extension: attach `cr_image_url`, register `comraid.actions` buttons |
+| `enrich(_:storageSuiteName:)` | `UNNotificationContent` (async) | Notification Service Extension: attach `cr_image_url`, register action buttons, send delivered ACK (pass App Group `storageSuiteName`) |
 
 Setup for images and cold-device action buttons:
 [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
@@ -698,10 +707,10 @@ back to the matching `aps` fields:
 `priority` travel on the event for parity; they are not drawn into local iOS
 content.
 
-<Callout title="Images and buttons need a Notification Service Extension">
-ComRaid marks a push as `mutable-content` when it has an image or action
-buttons. iOS only shows the image — and, on a fresh device, the
-`comraid.actions` buttons — when a Notification Service Extension adds them.
+<Callout title="Delivered, images, and buttons need a Notification Service Extension">
+ComRaid always sets `mutable-content` on alert Notifications. A Notification
+Service Extension is required for **delivered** ACKs when the app is in the
+background or killed, and for images / cold-device `comraid.actions` buttons.
 Full setup for Expo, bare React Native, and native iOS:
 [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
 </Callout>
@@ -715,26 +724,34 @@ Public `ComRaidError` cases:
 | `notConfigured` | Called before `configure` |
 | `notReady` | Missing Subscription credential or Login required (e.g. `setAttributes`) |
 | `invalidIdentifier` | Empty External user ID |
+| `invalidConfiguration(String)` | Blank App ID on `configure` |
 | `triggerMustBeInFuture` | Invalid schedule/timer duration or past trigger |
 | `timerNotFound` | Unknown timer id |
 | `timerNotPaused` | Pause/resume state mismatch |
 | `persistenceFailed` | Local store write failed after scheduling |
 | `apiError(String)` | Mobile API failure message |
 
+Mobile HTTP error codes (surfaced via `apiError` when the API returns them):
+
+| Code | HTTP | When |
+|------|------|------|
+| `unauthorized` | 401 | Missing or mismatched Subscription credential, or credential-less Endpoint. |
+| `subscription_inactive` | 409 | Login, opt-out/in, token, Attributes, or session on an Inactive Subscription. |
+
 ## Objective-C bridge
 
-`ComRaidObjCBridge` (`@objc(ComraidBridge)`) exposes a **subset** of the Swift
-API for React Native / ObjC hosts: configure (including
-`displayForegroundNotifications`), APNs token, permission, register,
-login/logout, opt-in/out, capabilities, schedule/cancel/pendingSchedules,
-`startTimer`, `setDeviceProperties`, Attributes, ACK helpers, `getToken`,
-`getInitialNotification`, `presentNotification`, `enrichNotificationRequest`
-(Notification Service Extension), receive event emitter, and
-remote handle/presentation helpers.
+`ComRaidObjCBridge` (`@objc(ComraidBridge)`) exposes the mobile host surface for
+React Native / ObjC: configure (including `displayForegroundNotifications`),
+APNs token, `onPushTokenRefresh`, permission (default or explicit option
+strings), register, login/logout, opt-in/out, capabilities,
+schedule/cancel/pendingSchedules, `startTimer` / `pauseTimer` / `resumeTimer` /
+`cancelTimer` / `timers`, `setDeviceProperties`, Attributes, ACK helpers,
+`getToken`, `getInitialNotification`, `presentNotification`,
+`enrichNotificationRequest` (Notification Service Extension), receive event
+emitter, and remote handle/presentation helpers.
 
-It does **not** mirror full Swift parity (for example timer pause/resume/list,
-`onPushTokenRefresh`, or direct `RemoteNotificationDisplay` builders). Prefer
-the Swift `ComRaid` actor when possible.
+Direct `RemoteNotificationDisplay` builders stay Swift-only. Prefer the Swift
+`ComRaid` actor when possible.
 
 ## Not wrapped (HTTP-only)
 

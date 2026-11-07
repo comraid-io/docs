@@ -59,6 +59,8 @@ Logged-in Subscriptions can upsert the same Contact attributes with `PUT /mobile
 - Upserts/creates the Contact if needed in the authenticated Project (`external_user_id` from the path).
 - Infers simple types from JSON values: string, number, boolean, datetime string, or JSON.
 - Call again on downgrade, expiry, refund, or any other audience-state change. Unspecified keys are not deleted.
+- Set a key to JSON `null` to **remove** that Attribute (API and mobile `setAttributes`). SDKs that allow nullable values send JSON null the same way.
+- Limits: non-empty keys ≤ 128 characters; values ≤ 4 KB serialized; ≤ 200 keys per Contact. Oversized JSON bodies are rejected (`413 body_too_large`, 1 MB default).
 - The Dashboard segment builder lists attribute keys from project definitions (including keys that currently have no Contact values). Definitions are not seeded — products must supply keys through the API. Combined audience sizes for multiple filters are computed when you preview targeting, not stored ahead of time.
 
 Do **not** store purchases, subscriptions, entitlements, refunds, revenue, or order state in ComRaid. Keep those in your product database. Contact attributes are for messaging audience state only.

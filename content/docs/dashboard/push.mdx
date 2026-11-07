@@ -35,7 +35,7 @@ How and when guidance: [Notifications](/guides/notifications).
 
 Overview Errors (last 24 hours) counts failed deliveries with a `failed_at` timestamp. Click the Errors number to open Push filtered to the affected Notifications (including partial failures), then open a Notification’s Failures table for provider codes and messages.
 
-Open a Notification for status summary and paged per-device delivery inspection (status and platform filters). Whole-Notification totals stay on the summary strip; a page of delivery IDs is not the complete set. The Failures section lists `error_code` and `error_message` when present (also paged). The public API get-Message response still returns the full `deliveries` array for API clients.
+Open a Notification for status summary and paged per-device delivery inspection (status and platform filters). Whole-Notification totals stay on the summary strip; a page of delivery IDs is not the complete set. The Failures section lists `error_code` and `error_message` when present (also paged). The public API lists Deliveries with cursor paging on `GET /messages/{id}/deliveries` (same status and platform filters); `GET /messages/{id}` returns summary only.
 
 - `invalid_token` — FCM permanently rejected the device token; the Endpoint is deactivated. Paste a fresh token and re-register.
 - `endpoint_inactive` — Endpoint already inactive before send.

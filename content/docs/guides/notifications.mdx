@@ -202,14 +202,25 @@ Full create and poll schemas are in the [API Reference](/reference/api/messages/
 
 ## Get message
 
-Poll status, delivery summary, and per-Endpoint delivery rows after create.
+Poll status and delivery summary after create. Per-Endpoint Deliveries are listed separately.
 
 ```http
 GET https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7
 Authorization: Bearer cr_sk_...
 ```
 
-The response includes `status_summary` (counts for `sent`, `delivered`, `opened`, `failed`, `skipped`, and optional `action_clicks`), timing, attribution ids, and a `deliveries` array. When the Notification declared actions, `status_summary.action_clicks` maps each action `id` to how many Deliveries recorded that button (first click per Delivery). Per-row `action_id` appears after an opened ack with that id — see [Acknowledgements](/guides/acknowledgements). Browse the full schema under Messages in the [API Reference](/reference/api/messages/getMessage).
+The response includes `status_summary` (nested counts for `sent`, `delivered`, and `opened`, plus `failed`, `skipped`, `total`, `ctr`, per-platform `android` / `ios` rollups, and optional `action_clicks`), timing, and attribution (`message_id`). Counts nest: `sent` is every Delivery the Provider accepted (including later delivered or opened); `delivered` is part of `sent` and `opened` is part of `delivered`; `failed` and `skipped` are separate end states; `total` is the Delivery row count. `android` and `ios` repeat the same nested counts (and CTR) split by the Delivery’s Endpoint platform; those platform totals sum to the Message totals when every Endpoint is android or ios. When the Notification declared actions, `status_summary.action_clicks` maps each action `id` to how many Deliveries recorded that button (first click per Delivery). Browse the full schema under Messages in the [API Reference](/reference/api/messages/getMessage).
+
+## List Deliveries
+
+Page per-Endpoint Deliveries for a Message. Order is `created_at` then `id` ascending. Pass `next_cursor` from a response as `cursor` to continue. Optional `status` and `platform` filters apply in SQL.
+
+```http
+GET https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7/deliveries?limit=50&status=failed&platform=android
+Authorization: Bearer cr_sk_...
+```
+
+Each row includes Contact (`contact_id`, `external_user_id`), Endpoint (`platform`, `model`), status, timestamps, and `error_code` / `error_message` when present. Per-row `action_id` appears after an opened ack with that id — see [Acknowledgements](/guides/acknowledgements). Schema: [listMessageDeliveries](/reference/api/messages/listMessageDeliveries).
 
 ## Scheduling
 
@@ -258,7 +269,7 @@ The preview response returns contact and active-endpoint counts (optionally spli
 - Single send: create → `processing` (or `scheduled`). Broadcast: create → `preparing` (or `scheduled` → `preparing` at send time) → `processing`. Inspect with GET.
 - Cancel works only while a Message is `scheduled`; any other status returns 409.
 - Message statuses: `scheduled`, `preparing` (resolving recipients), `processing` (sending), `completed`, `failed`, `cancelled`. A finished Message with at least one successful Delivery is `completed` and reports failed and skipped counts; one that reached nobody is `failed`.
-- Delivery outcomes: `queued`, `processing`, `sent` (Provider accepted), `delivered` (device ACK), `opened`, `failed` (tried and could not complete), `skipped` (never offered to the Provider — cancel, Inactive Endpoint, Opted out, Category preference block, invalid token, and equivalents).
+- Delivery outcomes: `queued`, `processing`, `sent` (Provider accepted), `delivered` (Endpoint/SDK receive ACK), `opened`, `failed` (tried and could not complete), `skipped` (never offered to the Provider — cancel, Inactive Endpoint, Opted out, Category preference block, invalid token, and equivalents).
 - `priority` is `high` or `normal`. It defaults to `high`, or to `normal` for a Data-only Notification: FCM deprioritizes apps whose high-priority pushes show nothing. Pass `priority: "high"` on a Data-only Notification only when it must arrive immediately.
 - Scheduled Notifications freeze custom segment rules when they are created.
 
