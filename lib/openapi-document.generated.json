@@ -513,11 +513,73 @@
 			}
 		},
 		"/messages": {
+			"get": {
+				"tags": [
+					"Messages"
+				],
+				"summary": "List Messages",
+				"description": "Lists Project Messages. Omit `status` for Push history (excludes `draft` and archived Drafts). Pass `status=draft` for the Drafts list.\n",
+				"operationId": "listMessages",
+				"parameters": [
+					{
+						"name": "status",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"draft",
+								"scheduled",
+								"preparing",
+								"processing",
+								"completed",
+								"failed",
+								"cancelled"
+							]
+						},
+						"description": "Filter by Message status. `draft` returns only non-archived Drafts. Other values never include drafts. Omit for Push history.\n"
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 50
+						}
+					},
+					{
+						"name": "offset",
+						"in": "query",
+						"schema": {
+							"type": "integer",
+							"minimum": 0,
+							"default": 0
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Message list",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MessageList"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					}
+				}
+			},
 			"post": {
 				"tags": [
 					"Messages"
 				],
-				"summary": "Create or schedule a message (Single send or Broadcast)",
+				"summary": "Create or schedule a message (Single send, Broadcast, or Draft)",
 				"operationId": "createMessage",
 				"parameters": [
 					{
@@ -542,7 +604,7 @@
 				},
 				"responses": {
 					"202": {
-						"description": "Accepted (new create or idempotent replay of a completed key). Replay returns the original MessageAccepted body. A Single send is built inside the request and returns `delivery_count` and `recipients`. A Broadcast returns status `preparing` without them: the worker builds its audience in chunks, and `GET /messages/{id}` reports counts once it leaves `preparing`. A Broadcast whose audience matches nobody ends as `failed` instead of returning 422 `no_active_endpoints`.\n",
+						"description": "Accepted (new create or idempotent replay of a completed key). Replay returns the original MessageAccepted body. A Single send is built inside the request and returns `delivery_count` and `recipients`. A Broadcast returns status `preparing` without them: the worker builds its audience in chunks, and `GET /messages/{id}` reports counts once it leaves `preparing`. A Broadcast whose audience matches nobody ends as `failed` instead of returning 422 `no_active_endpoints`. A Draft (`draft: true`) returns status `draft` without delivery counts.\n",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -563,6 +625,13 @@
 											"message_id": "1b2c3d4e-5f60-789a-bcde-f0123456789a",
 											"channel": "push",
 											"status": "preparing"
+										}
+									},
+									"draft": {
+										"value": {
+											"message_id": "2c3d4e5f-6071-89ab-cdef-0123456789ab",
+											"channel": "push",
+											"status": "draft"
 										}
 									}
 								}
@@ -751,6 +820,162 @@
 					},
 					"404": {
 						"$ref": "#/components/responses/Error"
+					}
+				}
+			},
+			"patch": {
+				"tags": [
+					"Messages"
+				],
+				"summary": "Update a Draft",
+				"description": "Edits a Message in `draft` status. Requires the `updated_at` loaded from GET (optimistic concurrency); a stale value returns 409. Non-draft Messages return 409.\n",
+				"operationId": "updateDraft",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/MessageDraftUpdate"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Updated Draft",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MessageDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			},
+			"delete": {
+				"tags": [
+					"Messages"
+				],
+				"summary": "Archive a Draft",
+				"description": "Archives a Draft (`deleted_at`). Non-draft Messages return 409. Archived Drafts are omitted from lists and GET returns 404.\n",
+				"operationId": "archiveDraft",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Archived",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"message_id": {
+											"type": "string",
+											"format": "uuid"
+										},
+										"status": {
+											"type": "string",
+											"enum": [
+												"draft"
+											]
+										},
+										"archived": {
+											"type": "boolean"
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/messages/{id}/send": {
+			"post": {
+				"tags": [
+					"Messages"
+				],
+				"summary": "Send a Draft",
+				"description": "Runs full create validation on a Draft, then moves the same Message row to `scheduled` or `preparing`. The Message ID does not change.\n",
+				"operationId": "sendDraft",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"202": {
+						"description": "Draft accepted for send",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MessageAccepted"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"$ref": "#/components/responses/Error"
+					},
+					"422": {
+						"$ref": "#/components/responses/ValidationError"
 					}
 				}
 			}
@@ -2867,8 +3092,13 @@
 					"channel",
 					"content"
 				],
-				"description": "Single send uses `to.external_user_ids`. Broadcast uses `targeting` with exactly one of `everyone`, `segment_id`, or `rules`. Do not put preview-only `platforms` on targeting — platform filters for sends live under `content.push.platforms`. Raw provider tokens are not a public targeting field. `to.endpoint_ids` is rejected.\n",
+				"description": "Single send uses `to.external_user_ids`. Broadcast uses `targeting` with exactly one of `everyone`, `segment_id`, or `rules`. Do not put preview-only `platforms` on targeting — platform filters for sends live under `content.push.platforms`. Raw provider tokens are not a public targeting field. `to.endpoint_ids` is rejected. Set `draft: true` to save a Draft (title and body required; audience optional; Broadcast everyone or segment only; not Data-only).\n",
 				"properties": {
+					"draft": {
+						"type": "boolean",
+						"default": false,
+						"description": "When true, save as a Draft (`status: draft`) instead of sending. Audience may be empty. Limited to push Broadcast everyone or segment_id.\n"
+					},
 					"channel": {
 						"type": "string",
 						"enum": [
@@ -2921,7 +3151,8 @@
 					},
 					"data": {
 						"type": "object",
-						"additionalProperties": true
+						"additionalProperties": true,
+						"description": "Custom push data. Keys must not start with the reserved `cr_` prefix.\n"
 					},
 					"send_at": {
 						"type": "string",
@@ -2959,7 +3190,8 @@
 									"image_url": {
 										"type": "string",
 										"nullable": true,
-										"description": "Public HTTPS URL for rich push images. Upload via POST /media or supply an existing CDN URL.\n"
+										"pattern": "^https?://",
+										"description": "Public http(s) URL for rich push images. Upload via POST /media or supply an existing CDN URL.\n"
 									},
 									"deep_link": {
 										"type": "string",
@@ -3012,6 +3244,151 @@
 					}
 				}
 			},
+			"MessageDraftUpdate": {
+				"type": "object",
+				"required": [
+					"updated_at",
+					"content"
+				],
+				"description": "Draft edit body. `updated_at` must match the value from GET (409 when stale). Same Draft shape rules as create with `draft: true`.\n",
+				"properties": {
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Optimistic concurrency token from the loaded Draft."
+					},
+					"channel": {
+						"type": "string",
+						"enum": [
+							"push"
+						]
+					},
+					"targeting": {
+						"$ref": "#/components/schemas/TargetingSpec"
+					},
+					"category": {
+						"type": "string"
+					},
+					"type": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"priority": {
+						"type": "string",
+						"enum": [
+							"high",
+							"normal"
+						]
+					},
+					"ttl": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 2419200
+					},
+					"collapse_key": {
+						"type": "string",
+						"maxLength": 64
+					},
+					"data": {
+						"type": "object",
+						"additionalProperties": true
+					},
+					"send_at": {
+						"type": "string",
+						"format": "date-time",
+						"nullable": true
+					},
+					"send_at_local": {
+						"type": "string",
+						"nullable": true
+					},
+					"content": {
+						"type": "object",
+						"required": [
+							"push"
+						],
+						"properties": {
+							"push": {
+								"type": "object",
+								"properties": {
+									"title": {
+										"type": "string"
+									},
+									"body": {
+										"type": "string"
+									},
+									"image_url": {
+										"type": "string",
+										"nullable": true,
+										"pattern": "^https?://"
+									},
+									"deep_link": {
+										"type": "string",
+										"nullable": true
+									},
+									"sound": {
+										"type": "string",
+										"nullable": true
+									},
+									"subtitle": {
+										"type": "string",
+										"nullable": true
+									},
+									"badge": {
+										"type": "integer",
+										"nullable": true,
+										"minimum": 0
+									},
+									"thread_id": {
+										"type": "string",
+										"nullable": true
+									},
+									"platforms": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"enum": [
+												"android",
+												"ios"
+											]
+										}
+									},
+									"actions": {
+										"type": "array",
+										"maxItems": 3,
+										"items": {
+											"$ref": "#/components/schemas/PushAction"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"MessageList": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"additionalProperties": true
+						}
+					},
+					"total": {
+						"type": "integer"
+					},
+					"limit": {
+						"type": "integer"
+					},
+					"offset": {
+						"type": "integer"
+					}
+				}
+			},
 			"MessageAccepted": {
 				"type": "object",
 				"required": [
@@ -3030,6 +3407,7 @@
 					"status": {
 						"type": "string",
 						"enum": [
+							"draft",
 							"scheduled",
 							"preparing",
 							"processing",
@@ -3113,7 +3491,8 @@
 								},
 								"data": {
 									"type": "object",
-									"additionalProperties": true
+									"additionalProperties": true,
+									"description": "Custom push data. Keys must not start with the reserved `cr_` prefix.\n"
 								},
 								"content": {
 									"type": "object",
@@ -3138,7 +3517,8 @@
 												},
 												"image_url": {
 													"type": "string",
-													"nullable": true
+													"nullable": true,
+													"pattern": "^https?://"
 												},
 												"deep_link": {
 													"type": "string",
@@ -3476,6 +3856,7 @@
 					"status": {
 						"type": "string",
 						"enum": [
+							"draft",
 							"scheduled",
 							"preparing",
 							"processing",

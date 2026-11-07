@@ -200,6 +200,36 @@ Successful Message creates return `202 Accepted` after durable persistence and q
 
 Full create and poll schemas are in the [API Reference](/reference/api/messages/createMessage).
 
+## Drafts
+
+A **Draft** is a Message with `status: draft` — the same row you will send later (ADR 0013). Save with `"draft": true` on create. Title and body are required; audience may be empty. Drafts are limited to a push Broadcast to Everyone or a Segment (not Data-only, Single send, or `rules`).
+
+```http
+POST https://api.comraid.io/messages
+Authorization: Bearer cr_sk_...
+Idempotency-Key: draft_promo_1
+Content-Type: application/json
+
+{
+  "channel": "push",
+  "draft": true,
+  "targeting": { "everyone": true },
+  "content": {
+    "push": {
+      "title": "Weekend sale",
+      "body": "20% off through Sunday."
+    }
+  }
+}
+```
+
+- `GET /messages?status=draft` lists non-archived Drafts. Default `GET /messages` (Push history) excludes them.
+- `PATCH /messages/{id}` edits a Draft. Send the `updated_at` you loaded; a stale value returns `409`.
+- `POST /messages/{id}/send` runs full create validation and moves the same Message to `scheduled` or `preparing`.
+- `DELETE /messages/{id}` archives a Draft (`deleted_at`). Non-draft Messages return `409`.
+
+Drafts never appear in analytics, sent counts, or Push history.
+
 ## Get message
 
 Poll status, delivery summary, and per-Endpoint delivery rows after create.
@@ -257,7 +287,7 @@ The preview response returns contact and active-endpoint counts (optionally spli
 
 - Single send: create → `processing` (or `scheduled`). Broadcast: create → `preparing` (or `scheduled` → `preparing` at send time) → `processing`. Inspect with GET.
 - Cancel works while a Message is `scheduled`, `preparing`, or `processing`; finished statuses return 409.
-- Message statuses: `scheduled`, `preparing` (resolving recipients), `processing` (sending), `completed`, `failed`, `cancelled`. A finished Message with at least one successful Delivery is `completed` and reports failed and skipped counts; one that reached nobody is `failed`.
+- Message statuses: `draft` (saved, not sent), `scheduled`, `preparing` (resolving recipients), `processing` (sending), `completed`, `failed`, `cancelled`. A finished Message with at least one successful Delivery is `completed` and reports failed and skipped counts; one that reached nobody is `failed`.
 - Delivery outcomes: `queued`, `processing`, `sent` (Provider accepted), `delivered` (device ACK), `opened`, `failed` (tried and could not complete), `skipped` (never offered to the Provider — cancel, Inactive Endpoint, Opted out, Category preference block, invalid token, and equivalents).
 - `priority` is `high` or `normal`. It defaults to `high`, or to `normal` for a Data-only Notification: FCM deprioritizes apps whose high-priority pushes show nothing. Pass `priority: "high"` on a Data-only Notification only when it must arrive immediately.
 - `ttl` is seconds from send time (or from `send_at` when scheduled); default `86400` (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`. `ttl: 0` means send now and do not store (FCM `ttl: 0s`, APNs `apns-expiration: 0`): the worker offers the Delivery once and does not retry. For TTL greater than 0, Deliveries past expiry are skipped as `ttl_expired`.
