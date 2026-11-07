@@ -5,7 +5,7 @@ description: Push Notifications are Messages on the push Channel. Create them wi
 
 ## Send modes
 
-A **Notification** is a Message on the push Channel — the name used in the Dashboard, SDKs, and these docs. The REST resources are `/messages` and `/campaigns`.
+A **Notification** is a Message on the push Channel — the name used in the Dashboard, SDKs, and these docs. The REST resources are `/messages` and `/campaigns`. A Notification reaches many Contacts; each Contact's copy is a **Delivery**.
 
 - **Single send** — `POST /messages` with `to.external_user_ids`. Same Content for every recipient.
 - **Broadcast** — `POST /messages` with `targeting` (`everyone`, `segment_id`, or `rules`). Same Content for every recipient.
