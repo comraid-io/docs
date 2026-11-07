@@ -14,7 +14,7 @@ One worker is sized to target about **10,000 Provider sends per second** for a s
 ComRaid applies Redis-backed fixed-window rate limits:
 
 - **Public product API** (API key): scoped per API key. Contact routes and the remaining product routes (`/messages`, `/campaigns`, `/segments`, `/media`) each use their own bucket.
-- **Mobile SDK** (publishable App ID): scoped by project and client IP.
+- **Mobile SDK** (publishable `X-ComRaid-App-Id`): scoped by project and client IP.
 - Default window is `1m` unless noted.
 
 Dashboard session APIs have separate auth and import limits; they are not listed here.
@@ -42,14 +42,14 @@ Default limits per project + IP, per one-minute window:
 | GET | `/mobile/notification-categories` | 120 / min |
 | POST | `/mobile/subscriptions` | 30 / min |
 | POST | `/mobile/subscriptions/{id}/token` | 30 / min |
-| POST | `/mobile/subscriptions/{id}/session` | 6 / min |
+| POST | `/mobile/subscriptions/{id}/session` | 30 / min |
 | POST | `/mobile/subscriptions/{id}/login` | 20 / min |
 | POST | `/mobile/subscriptions/{id}/logout` | 30 / min |
 | POST | `/mobile/subscriptions/{id}/opt-out` | 30 / min |
 | POST | `/mobile/subscriptions/{id}/opt-in` | 30 / min |
 | PUT | `/mobile/subscriptions/{id}/attributes` | 30 / min |
 
-Token rotation shares the subscribe bucket (30 / min). Session has its own bucket (6 / min). Login is stricter (20 / min). Delivery acknowledgements use a separate App ID + IP bucket. Full request and response schemas for every Mobile operation live in the [API Reference](/reference/api).
+Token rotation and session share the subscribe bucket (30 / min). Login is stricter (20 / min). Product API key routes, Dashboard session APIs, and delivery acknowledgements are not covered by these mobile limits. Full request and response schemas for every Mobile operation live in the [API Reference](/reference/api).
 
 ## Over-limit response
 
