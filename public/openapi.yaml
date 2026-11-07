@@ -1990,6 +1990,41 @@ components:
         never offered to the Provider (cancel, Inactive, Opted out, preference
         block, invalid token, contact mismatch, and equivalents).
       enum: [queued, processing, sent, delivered, opened, failed, skipped]
+    MessagePlatformStatusSummary:
+      type: object
+      description: >
+        Nested Delivery rollups for one Endpoint platform (`android` or `ios`).
+        Same nesting and CTR rules as the Message totals; android and ios counts
+        sum to the top-level totals when every Delivery Endpoint is android or ios.
+      properties:
+        queued: { type: integer }
+        processing: { type: integer }
+        sent:
+          type: integer
+          description: >
+            Deliveries the Provider accepted on this platform. Nested: includes
+            later delivered and opened outcomes.
+        delivered:
+          type: integer
+          description: >
+            Deliveries with a delivered or opened timestamp on this platform.
+            Nested under sent.
+        opened:
+          type: integer
+          description: >
+            Deliveries with open/action acknowledgement on this platform.
+            Nested under delivered.
+        failed: { type: integer }
+        skipped: { type: integer }
+        remaining: { type: integer }
+        total:
+          type: integer
+          description: Delivery row count for this platform.
+        ctr:
+          type: number
+          format: double
+          description: >
+            Opened ÷ delivered for this platform. Zero when delivered is zero.
     MessageStatusSummary:
       type: object
       description: >
@@ -2001,9 +2036,10 @@ components:
         Delivery row count. `delivered` uses `received_at` (API `delivered_at`)
         or `opened_at`, so an open without a prior delivered ACK still counts as
         reached. `ctr` is opened ÷ delivered (0 when delivered is 0) and never
-        exceeds 100%. `failure_reasons` counts failed Deliveries by `error_code`
-        (unknown when missing). Time-series charts and per-attempt history are
-        out of V1 for this summary.
+        exceeds 100%. `android` and `ios` repeat the same nested counts split by
+        the Delivery's Endpoint platform (one grouped query). `failure_reasons`
+        counts failed Deliveries by `error_code` (unknown when missing).
+        Time-series charts and per-attempt history are out of V1 for this summary.
       properties:
         status: { type: string }
         humanized_status: { type: string }
@@ -2039,6 +2075,10 @@ components:
           description: >
             Click-through / open rate as opened ÷ delivered. Zero when delivered
             is zero. Never uses sent in the denominator.
+        android:
+          $ref: "#/components/schemas/MessagePlatformStatusSummary"
+        ios:
+          $ref: "#/components/schemas/MessagePlatformStatusSummary"
         failure_reasons:
           type: object
           additionalProperties: { type: integer }
