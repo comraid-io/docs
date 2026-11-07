@@ -460,11 +460,57 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         "200":
-          description: Notification detail including status summary and deliveries
+          description: Notification detail including status summary (Deliveries are listed separately)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /messages/{id}/deliveries:
+    get:
+      tags: [Messages]
+      summary: List Deliveries for a Message
+      description: |
+        Cursor-paged Deliveries for one Message. Order is `created_at ASC, id ASC`.
+        Pass `next_cursor` from a previous response as `cursor` to continue.
+        Filter by Delivery `status` and Endpoint `platform` when set.
+      operationId: listMessageDeliveries
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: cursor
+          in: query
+          required: false
+          schema: { type: string }
+          description: Opaque cursor from a previous `next_cursor`
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/DeliveryStatus"
+        - name: platform
+          in: query
+          required: false
+          schema: { type: string, enum: [android, ios] }
+      responses:
+        "200":
+          description: Page of Deliveries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageDeliveryList"
+        "400":
+          $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1947,6 +1993,9 @@ components:
         channel: { type: string }
         provider: { type: string }
         platform: { type: string, nullable: true }
+        model: { type: string, nullable: true }
+        contact_id: { type: string, format: uuid }
+        external_user_id: { type: string, nullable: true }
         status: { $ref: "#/components/schemas/DeliveryStatus" }
         attempt_count: { type: integer }
         provider_message_id: { type: string, nullable: true }
@@ -1959,6 +2008,16 @@ components:
         error_message: { type: string, nullable: true }
         action_id: { type: string, nullable: true }
         action_clicked_at: { type: string, format: date-time, nullable: true }
+    MessageDeliveryList:
+      type: object
+      required: [deliveries]
+      properties:
+        deliveries:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryInspection" }
+        next_cursor:
+          type: string
+          description: Present when another page is available; pass as `cursor` on the next request
     MessageDetail:
       type: object
       properties:
@@ -1973,9 +2032,6 @@ components:
         targeting: { type: object, additionalProperties: true, nullable: true }
         timing: { type: object, additionalProperties: true }
         attribution: { type: object, additionalProperties: true }
-        deliveries:
-          type: array
-          items: { $ref: "#/components/schemas/DeliveryInspection" }
     BuiltinSegmentId:
       type: string
       description: >

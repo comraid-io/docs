@@ -202,14 +202,25 @@ Full create and poll schemas are in the [API Reference](/reference/api/messages/
 
 ## Get message
 
-Poll status, delivery summary, and per-Endpoint delivery rows after create.
+Poll status and delivery summary after create. Per-device Deliveries are listed separately.
 
 ```http
 GET https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7
 Authorization: Bearer cr_sk_...
 ```
 
-The response includes `status_summary` (counts for `sent`, `delivered`, `opened`, `failed`, `skipped`, and optional `action_clicks`), timing, attribution ids, and a `deliveries` array. When the Notification declared actions, `status_summary.action_clicks` maps each action `id` to how many Deliveries recorded that button (first click per Delivery). Per-row `action_id` appears after an opened ack with that id — see [Acknowledgements](/guides/acknowledgements). Browse the full schema under Messages in the [API Reference](/reference/api/messages/getMessage).
+The response includes `status_summary` (counts for `sent`, `delivered`, `opened`, `failed`, `skipped`, and optional `action_clicks`), timing, and attribution (`message_id`). When the Notification declared actions, `status_summary.action_clicks` maps each action `id` to how many Deliveries recorded that button (first click per Delivery). Browse the full schema under Messages in the [API Reference](/reference/api/messages/getMessage).
+
+## List Deliveries
+
+Page per-Endpoint Deliveries for a Message. Order is `created_at` then `id` ascending. Pass `next_cursor` from a response as `cursor` to continue. Optional `status` and `platform` filters apply in SQL.
+
+```http
+GET https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7/deliveries?limit=50&status=failed&platform=android
+Authorization: Bearer cr_sk_...
+```
+
+Each row includes Contact (`contact_id`, `external_user_id`), device (`platform`, `model`), status, timestamps, and `error_code` / `error_message` when present. Per-row `action_id` appears after an opened ack with that id — see [Acknowledgements](/guides/acknowledgements). Schema: [listMessageDeliveries](/reference/api/messages/listMessageDeliveries).
 
 ## Scheduling
 
