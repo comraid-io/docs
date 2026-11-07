@@ -126,7 +126,10 @@ paths:
                 attributes:
                   type: object
                   additionalProperties: true
-                  description: Free-form Customer-supplied Attribute key/value pairs (prefer PUT /contacts/{external_user_id} with attributes)
+                  description: |
+                    Free-form Customer-supplied Attribute key/value pairs (prefer PUT /contacts/{external_user_id} with attributes).
+                    Keys must be non-empty and ≤ 128 characters; values ≤ 4KB serialized; at most 200 keys per Contact.
+                    A JSON `null` value removes that Attribute.
       responses:
         "200":
           description: Updated
@@ -134,8 +137,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactResponse"
+        "400":
+          $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/Error"
 
   /contacts/{external_user_id}/preferences:
     get:
@@ -874,8 +881,11 @@ paths:
       description: |
         Registers a push token (201) or refreshes an owned active row (200).
         Present subscription_credential to update in place. Without ownership of an
-        existing active token, ComRaid deactivates and unbinds the previous endpoint
-        (last-writer-wins) and issues a new subscription_id plus credential.
+        existing active token that already has a credential, ComRaid deactivates the
+        previous endpoint (last-writer-wins) and issues a new subscription_id plus
+        credential. A credential-less Endpoint (API / Dashboard / CSV import) holding
+        the same token is taken over in place: same subscription_id and Contact, with a
+        newly issued subscription_credential.
         subscription_credential is returned only when newly issued.
         Accepts Contact Properties (locale, timezone, language, country) and
         Subscription Properties (app_version, sdk_version, device.os/os_version/model).
@@ -934,7 +944,8 @@ paths:
       summary: Attach a contact identity to a subscription
       description: |
         Upserts a contact for external_user_id and binds this subscription.
-        Requires subscription_credential once one has been issued.
+        Requires a matching subscription_credential (credential-less Endpoints return 401).
+        Inactive Subscriptions return 409 (`subscription_inactive`).
         When the project has identity_verification_required, jwt (RS256 JWT for Identity
         verification) is mandatory and must verify. When optional, omit jwt for an
         unverified bind, but any supplied invalid jwt is rejected (never downgraded).
@@ -977,6 +988,12 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          description: Subscription is Inactive (`subscription_inactive`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -989,9 +1006,10 @@ paths:
       tags: [Mobile]
       summary: Replace the push token on an existing subscription
       description: |
-        Identity-preserving token rotation. Requires subscription_credential.
-        Keeps subscription_id, contact association, verification, and delivery history.
-        Rejects the request when the new token is already owned by another active subscription.
+        Identity-preserving token rotation. Requires a matching subscription_credential
+        (credential-less Endpoints return 401). Inactive Subscriptions return 409
+        (`subscription_inactive`). Keeps subscription_id, contact association, verification,
+        and delivery history. Another active holder of the new token is made Inactive.
         Also refreshes Subscription and Contact Properties when provided (does not increment session_count).
       operationId: mobileReplaceSubscriptionToken
       security:
@@ -1026,7 +1044,11 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          $ref: "#/components/responses/Error"
+          description: Subscription is Inactive (`subscription_inactive`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -1042,7 +1064,8 @@ paths:
         Increments Subscription `session_count`, advances `last_seen_at` / Contact
         `last_active_at`, and upserts first-class Properties (timezone, locale, language,
         country, app/OS versions). Distinct from customer Attributes.
-        Requires subscription_credential once one has been issued.
+        Requires a matching subscription_credential (credential-less Endpoints return 401).
+        Inactive Subscriptions return 409 (`subscription_inactive`).
       operationId: mobileSubscriptionSession
       security:
         - mobileAppId: []
@@ -1081,6 +1104,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          description: Subscription is Inactive (`subscription_inactive`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -1093,8 +1122,10 @@ paths:
       tags: [Mobile]
       summary: Make a subscription Inactive
       description: |
-        Marks the Subscription Inactive (`is_active=false`) so it receives nothing.
-        Requires subscription_credential once one has been issued.
+        Marks the Subscription Inactive (`is_active=false`) and clears its
+        subscription credential so the old row cannot be reused. The SDK must
+        immediately register a fresh Subscription on a new Anonymous contact.
+        Requires a matching subscription_credential (credential-less Endpoints return 401).
       operationId: mobileSubscriptionLogout
       security:
         - mobileAppId: []
@@ -1141,7 +1172,8 @@ paths:
       summary: Opt the Contact out of a Channel
       description: |
         Records Opted out for the Subscription's Contact on the given Channel (push in V1).
-        Independent of Inactive: works after Logout while the credential remains valid.
+        Requires a matching subscription_credential (credential-less Endpoints return 401).
+        Inactive Subscriptions return 409 (`subscription_inactive`).
       operationId: mobileSubscriptionOptOut
       security:
         - mobileAppId: []
@@ -1169,6 +1201,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          description: Subscription is Inactive (`subscription_inactive`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -1178,7 +1216,8 @@ paths:
       summary: Clear Opted out for a Channel
       description: |
         Clears Opted out for the Subscription's Contact on the given Channel (push in V1).
-        Independent of Inactive: works after Logout while the credential remains valid.
+        Requires a matching subscription_credential (credential-less Endpoints return 401).
+        Inactive Subscriptions return 409 (`subscription_inactive`).
       operationId: mobileSubscriptionOptIn
       security:
         - mobileAppId: []
@@ -1206,6 +1245,12 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          description: Subscription is Inactive (`subscription_inactive`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -1215,9 +1260,11 @@ paths:
       summary: Upsert Contact Attributes for a logged-in Subscription
       description: |
         Upserts Attributes on the Subscription's Contact. Requires App ID auth and a valid
-        subscription credential. The Contact must be logged in (have an external_user_id);
-        anonymous Subscriptions are rejected. JWT is not accepted on this call — use Login first.
-        Same attribute upsert semantics as PUT /contacts/{external_user_id}/attributes.
+        subscription credential (credential-less Endpoints return 401). Inactive Subscriptions
+        return 409 (`subscription_inactive`). The Contact must be logged in (have an
+        external_user_id); anonymous Subscriptions are rejected. JWT is not accepted on this
+        call — use Login first. Same attribute upsert semantics as
+        PUT /contacts/{external_user_id}/attributes, including JSON `null` to remove an Attribute.
       operationId: mobileSubscriptionUpsertAttributes
       security:
         - mobileAppId: []
@@ -1247,6 +1294,12 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          description: Subscription is Inactive (`subscription_inactive`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -1354,17 +1407,21 @@ components:
       properties:
         error:
           type: object
-          required: [code, message]
+          required: [code, message, request_id]
           properties:
             code:
               type: string
-              description: Stable machine-readable error code
+              description: >
+                Stable machine-readable error code. Routing/framework codes include
+                not_found (404), method_not_allowed (405), and internal_error (500).
             message:
               type: string
               description: Human-readable explanation
             request_id:
               type: string
-              description: Optional request correlation id when available
+              description: >
+                Request correlation id; matches the X-Request-Id response header.
+                Quote this when contacting support.
     MobileRegisterSubscriptionRequest:
       type: object
       required: [platform, token]
@@ -1559,7 +1616,9 @@ components:
         attributes:
           type: object
           additionalProperties: true
-          description: Free-form Customer-supplied Attribute key/value pairs
+          description: |
+            Free-form Customer-supplied Attribute key/value pairs. Keys ≤ 128 chars;
+            values ≤ 4KB serialized; ≤ 200 keys per Contact. JSON `null` removes that Attribute.
     MobileChannelOptOutResponse:
       type: object
       required: [subscription_id, contact_id, channel, opted_out]
