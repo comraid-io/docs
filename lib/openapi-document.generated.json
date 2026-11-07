@@ -737,7 +737,7 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Notification detail including status summary and deliveries",
+						"description": "Notification detail including status summary (Deliveries are listed separately)",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -745,6 +745,88 @@
 								}
 							}
 						}
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/messages/{id}/deliveries": {
+			"get": {
+				"tags": [
+					"Messages"
+				],
+				"summary": "List Deliveries for a Message",
+				"description": "Cursor-paged Deliveries for one Message. Order is `created_at ASC, id ASC`.\nPass `next_cursor` from a previous response as `cursor` to continue.\nFilter by Delivery `status` and Endpoint `platform` when set.\n",
+				"operationId": "listMessageDeliveries",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 50
+						}
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string"
+						},
+						"description": "Opaque cursor from a previous `next_cursor`"
+					},
+					{
+						"name": "status",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/DeliveryStatus"
+						}
+					},
+					{
+						"name": "platform",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"android",
+								"ios"
+							]
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Page of Deliveries",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MessageDeliveryList"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
@@ -3416,6 +3498,18 @@
 						"type": "string",
 						"nullable": true
 					},
+					"model": {
+						"type": "string",
+						"nullable": true
+					},
+					"contact_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"external_user_id": {
+						"type": "string",
+						"nullable": true
+					},
 					"status": {
 						"$ref": "#/components/schemas/DeliveryStatus"
 					},
@@ -3470,6 +3564,24 @@
 					}
 				}
 			},
+			"MessageDeliveryList": {
+				"type": "object",
+				"required": [
+					"deliveries"
+				],
+				"properties": {
+					"deliveries": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/DeliveryInspection"
+						}
+					},
+					"next_cursor": {
+						"type": "string",
+						"description": "Present when another page is available; pass as `cursor` on the next request"
+					}
+				}
+			},
 			"MessageDetail": {
 				"type": "object",
 				"properties": {
@@ -3521,12 +3633,6 @@
 					"attribution": {
 						"type": "object",
 						"additionalProperties": true
-					},
-					"deliveries": {
-						"type": "array",
-						"items": {
-							"$ref": "#/components/schemas/DeliveryInspection"
-						}
 					}
 				}
 			},
