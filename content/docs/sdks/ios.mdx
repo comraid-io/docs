@@ -770,6 +770,6 @@ Direct `RemoteNotificationDisplay` builders stay Swift-only. Prefer the Swift
 
 [`mobileSubscriptionSession`](/reference/api/mobile/mobileSubscriptionSession)
 (`POST /mobile/subscriptions/{id}/session`) runs automatically on eligible
-foregrounds (debounced ~30 minutes since last background). Do not invent a
-public client method — Android and React Native inherit the same native
-behavior.
+foregrounds (debounced ~30 minutes since last background). It is HTTP-only:
+there is no SDK wrapper, so do not invent a public client method. Android and
+React Native inherit the same native behavior.
