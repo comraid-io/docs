@@ -473,11 +473,12 @@ paths:
   /messages/{id}/cancel:
     post:
       tags: [Messages]
-      summary: Cancel a scheduled message
+      summary: Cancel a Message while scheduled, preparing, or processing
       description: |
-        Cancels a Message while it is `scheduled`, before its audience is built or
-        anything is sent. A Message that is `preparing`, `processing` or finished
-        returns 409.
+        Cancels a Message while it is `scheduled`, `preparing`, or `processing`.
+        Deliveries not yet offered to the Provider become `skipped` with reason
+        `cancelled`; Deliveries already sent stay sent. A finished Message
+        (`completed`, `failed`, or already `cancelled`) returns 409.
       operationId: cancelMessage
       parameters:
         - name: id

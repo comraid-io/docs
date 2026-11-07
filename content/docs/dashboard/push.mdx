@@ -42,4 +42,4 @@ Open a Notification for status summary and paged per-device delivery inspection 
 - `preference_disabled` — Contact opted out of that category for push.
 - `provider_error` — transient or other provider failure after retries.
 
-Provider acceptance is not the same as device receipt or open — those need app acknowledgements. Cancel is offered only while a Notification is `scheduled` — same rule as `POST /messages/{id}/cancel`. A Broadcast shows **Preparing…** while ComRaid builds its audience, then its counts fill in.
+Provider acceptance is not the same as device receipt or open — those need app acknowledgements. Cancel is offered while a Notification is `scheduled`, `preparing`, or `processing` — same rule as `POST /messages/{id}/cancel`. Queued Deliveries are skipped; ones already sent cannot be recalled. A Broadcast shows **Preparing…** while ComRaid builds its audience, then its counts fill in.
