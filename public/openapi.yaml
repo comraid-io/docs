@@ -730,6 +730,9 @@ paths:
       description: >
         Records that the device acknowledged receipt. Provider acceptance alone
         is status `sent`; this route advances the Delivery to `delivered`.
+        Acks are accepted for 30 days after `sent_at` (or Delivery creation when
+        unsent). Repeat acks return 200 with the stored status. SDKs drop 4xx
+        responses from the ack queue.
       operationId: markDeliveryDelivered
       security: []
       parameters:
@@ -742,16 +745,40 @@ paths:
               $ref: "#/components/schemas/DeliveryAck"
       responses:
         "200":
-          description: Acknowledged as delivered
+          description: >
+            Acknowledged. Body `status` is the stored Delivery status (may already
+            be `opened` when a delivered ack cannot downgrade).
+        "400":
+          $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          description: Delivery is skipped or failed and cannot be acknowledged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "410":
+          description: >
+            Acknowledgement window expired (30 days after send, or create when
+            unsent), or the Project is deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
 
   /deliveries/{id}/opened:
     post:
       tags: [Deliveries]
       summary: Mark delivery opened
+      description: >
+        Records that the device opened the Notification (optionally with an
+        action button). Acks are accepted for 30 days after `sent_at` (or Delivery
+        creation when unsent). Repeat acks return 200 with the stored status.
+        Unknown `action_id` values return 400. SDKs drop 4xx responses from the
+        ack queue.
       operationId: markDeliveryOpened
       security: []
       parameters:
@@ -764,11 +791,31 @@ paths:
               $ref: "#/components/schemas/DeliveryAck"
       responses:
         "200":
-          description: Acknowledged
+          description: Acknowledged. Body `status` is the stored Delivery status.
+        "400":
+          description: Invalid request or `action_id` not defined on this Notification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          description: Delivery is skipped or failed and cannot be acknowledged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "410":
+          description: >
+            Acknowledgement window expired (30 days after send, or create when
+            unsent), or the Project is deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
 
   /mobile/notification-categories:
     get:
@@ -1943,6 +1990,41 @@ components:
         never offered to the Provider (cancel, Inactive, Opted out, preference
         block, invalid token, contact mismatch, and equivalents).
       enum: [queued, processing, sent, delivered, opened, failed, skipped]
+    MessagePlatformStatusSummary:
+      type: object
+      description: >
+        Nested Delivery rollups for one Endpoint platform (`android` or `ios`).
+        Same nesting and CTR rules as the Message totals; android and ios counts
+        sum to the top-level totals when every Delivery Endpoint is android or ios.
+      properties:
+        queued: { type: integer }
+        processing: { type: integer }
+        sent:
+          type: integer
+          description: >
+            Deliveries the Provider accepted on this platform. Nested: includes
+            later delivered and opened outcomes.
+        delivered:
+          type: integer
+          description: >
+            Deliveries with a delivered or opened timestamp on this platform.
+            Nested under sent.
+        opened:
+          type: integer
+          description: >
+            Deliveries with open/action acknowledgement on this platform.
+            Nested under delivered.
+        failed: { type: integer }
+        skipped: { type: integer }
+        remaining: { type: integer }
+        total:
+          type: integer
+          description: Delivery row count for this platform.
+        ctr:
+          type: number
+          format: double
+          description: >
+            Opened ÷ delivered for this platform. Zero when delivered is zero.
     MessageStatusSummary:
       type: object
       description: >
@@ -1954,9 +2036,10 @@ components:
         Delivery row count. `delivered` uses `received_at` (API `delivered_at`)
         or `opened_at`, so an open without a prior delivered ACK still counts as
         reached. `ctr` is opened ÷ delivered (0 when delivered is 0) and never
-        exceeds 100%. `failure_reasons` counts failed Deliveries by `error_code`
-        (unknown when missing). Time-series charts and per-attempt history are
-        out of V1 for this summary.
+        exceeds 100%. `android` and `ios` repeat the same nested counts split by
+        the Delivery's Endpoint platform (one grouped query). `failure_reasons`
+        counts failed Deliveries by `error_code` (unknown when missing).
+        Time-series charts and per-attempt history are out of V1 for this summary.
       properties:
         status: { type: string }
         humanized_status: { type: string }
@@ -1992,6 +2075,10 @@ components:
           description: >
             Click-through / open rate as opened ÷ delivered. Zero when delivered
             is zero. Never uses sent in the denominator.
+        android:
+          $ref: "#/components/schemas/MessagePlatformStatusSummary"
+        ios:
+          $ref: "#/components/schemas/MessagePlatformStatusSummary"
         failure_reasons:
           type: object
           additionalProperties: { type: integer }
@@ -2005,8 +2092,12 @@ components:
         provider: { type: string }
         platform: { type: string, nullable: true }
         model: { type: string, nullable: true }
-        contact_id: { type: string, format: uuid }
-        external_user_id: { type: string, nullable: true }
+        contact_id: { type: string, format: uuid, nullable: true }
+        external_user_id:
+          type: string
+          nullable: true
+          description: >
+            Contact External user ID when known; null for an Anonymous contact.
         status: { $ref: "#/components/schemas/DeliveryStatus" }
         attempt_count: { type: integer }
         provider_message_id: { type: string, nullable: true }
@@ -2015,7 +2106,12 @@ components:
         delivered_at: { type: string, format: date-time, nullable: true }
         opened_at: { type: string, format: date-time, nullable: true }
         failed_at: { type: string, format: date-time, nullable: true }
-        error_code: { type: string, nullable: true }
+        error_code:
+          type: string
+          nullable: true
+          description: >
+            Stable skip/fail code (for example opted_out, invalid_token, ttl_expired,
+            identity_unverified, cancelled, provider_error). Null after a successful send.
         error_message: { type: string, nullable: true }
         action_id: { type: string, nullable: true }
         action_clicked_at: { type: string, format: date-time, nullable: true }
