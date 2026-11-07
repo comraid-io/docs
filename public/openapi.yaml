@@ -1354,17 +1354,21 @@ components:
       properties:
         error:
           type: object
-          required: [code, message]
+          required: [code, message, request_id]
           properties:
             code:
               type: string
-              description: Stable machine-readable error code
+              description: >
+                Stable machine-readable error code. Routing/framework codes include
+                not_found (404), method_not_allowed (405), and internal_error (500).
             message:
               type: string
               description: Human-readable explanation
             request_id:
               type: string
-              description: Optional request correlation id when available
+              description: >
+                Request correlation id; matches the X-Request-Id response header.
+                Quote this when contacting support.
     MobileRegisterSubscriptionRequest:
       type: object
       required: [platform, token]
