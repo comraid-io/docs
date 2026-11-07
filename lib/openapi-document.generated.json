@@ -3148,7 +3148,7 @@
 									"data_only": {
 										"type": "boolean",
 										"default": false,
-										"description": "When true, deliver a Data-only Notification: no FCM notification block / APNs alert; optional title, body, and actions are app/SDK hints. Requires non-empty Message `data`.\n"
+										"description": "When true, deliver a Data-only Notification: no APNs alert and no system tray UI from the Provider (optional title/body/actions are app/SDK hints). Requires non-empty Message `data`. Android alerts always omit the FCM `notification` block regardless (ADR 0014 — the SDK presents `cr_*` data messages).\n"
 									},
 									"title": {
 										"type": "string"
@@ -3180,7 +3180,7 @@
 										"type": "integer",
 										"nullable": true,
 										"minimum": 0,
-										"description": "iOS app icon badge. On Android hybrid notifications, mapped to notification count when the launcher supports it.\n"
+										"description": "iOS app icon badge. On Android, sent as `cr_badge` for the SDK-drawn tray (notification count when the launcher supports it).\n"
 									},
 									"thread_id": {
 										"type": "string",
