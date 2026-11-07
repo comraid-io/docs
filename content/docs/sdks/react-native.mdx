@@ -84,9 +84,10 @@ API keys (`cr_sk_…`) or the Dashboard — **Single send**, **Broadcast**, and
 statuses include **scheduled**, **preparing**, **processing**, **completed**,
 **failed**, and **cancelled**.
 
-Logout means Inactive (Endpoint state). Channel opt-out is Contact × Channel and
-independent of Inactive — not a OneSignal-style subscription-only mute. There is
-no JS HTTP client for mobile routes (ADR 0004); identity and HTTP live in the
+Logout means Inactive (Endpoint state): the server clears the Subscription
+credential and the SDK registers a fresh Subscription. Channel opt-out is
+Contact × Channel — not a OneSignal-style subscription-only mute. There is no
+JS HTTP client for mobile routes (ADR 0004); identity and HTTP live in the
 native SDKs.
 
 ```ts
@@ -325,7 +326,10 @@ JWT.
 
 **Returns:** `Promise<void>`
 
-`logout(): Promise<void>` — clears Login. Subscription becomes **Inactive**.
+`logout(): Promise<void>` — makes the Subscription **Inactive**, clears its
+server credential, and has the native SDK register a fresh Subscription on a
+new Anonymous contact. Mobile routes refuse the old row with `401 unauthorized`
+or `409 subscription_inactive`.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -468,6 +472,13 @@ as:
 | `Error` | Native module not linked (e.g. Expo Go / missing rebuild) |
 | `TypeError` | Invalid JS arguments (`appId`, empty `externalUserId`, empty attributes, past `triggerAt`, non-positive `durationMs`, non-string `notification.data` values, etc.) |
 | Native promise rejection | Platform / network / native SDK failures forwarded from Android / iOS |
+
+Mobile HTTP error codes (forwarded from the native SDKs when the API returns them):
+
+| Code | HTTP | When |
+|------|------|------|
+| `unauthorized` | 401 | Missing or mismatched Subscription credential, or credential-less Endpoint. |
+| `subscription_inactive` | 409 | Login, opt-out/in, token, Attributes, or session on an Inactive Subscription. |
 
 ## Not in this SDK
 
