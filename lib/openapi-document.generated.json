@@ -1119,7 +1119,7 @@
 					"Campaigns"
 				],
 				"summary": "Get Campaign and child Messages",
-				"description": "Returns the Campaign, its child Messages, and `message_counts` keyed by Message status (`scheduled`, `preparing`, `processing`, `completed`, `failed`, `cancelled`).\n",
+				"description": "Returns the Campaign, its child Messages, `message_counts` keyed by Message status (`scheduled`, `preparing`, `processing`, `completed`, `failed`, `cancelled`), and `delivery_totals` (nested Delivery rollups + CTR summed across child Messages; same nesting as Message `status_summary`).\n",
 				"operationId": "getCampaign",
 				"parameters": [
 					{
@@ -1134,7 +1134,7 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Campaign detail including child Messages and per-status Message counts",
+						"description": "Campaign detail including child Messages, Message counts, and Delivery totals",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -3684,7 +3684,8 @@
 					"channel",
 					"status",
 					"messages",
-					"message_counts"
+					"message_counts",
+					"delivery_totals"
 				],
 				"properties": {
 					"campaign_id": {
@@ -3716,6 +3717,9 @@
 					},
 					"message_counts": {
 						"$ref": "#/components/schemas/CampaignMessageCounts"
+					},
+					"delivery_totals": {
+						"$ref": "#/components/schemas/CampaignDeliveryTotals"
 					},
 					"messages": {
 						"type": "array",
@@ -3751,6 +3755,52 @@
 								}
 							}
 						}
+					}
+				}
+			},
+			"CampaignDeliveryTotals": {
+				"type": "object",
+				"description": "Nested Delivery rollups summed over every child Message of the Campaign. Same nesting as Message `status_summary`: delivered ⊆ sent, opened ⊆ delivered; `ctr` is opened ÷ delivered (0 when delivered is 0).\n",
+				"required": [
+					"sent",
+					"delivered",
+					"opened",
+					"failed",
+					"skipped",
+					"total",
+					"ctr"
+				],
+				"properties": {
+					"queued": {
+						"type": "integer"
+					},
+					"processing": {
+						"type": "integer"
+					},
+					"sent": {
+						"type": "integer"
+					},
+					"failed": {
+						"type": "integer"
+					},
+					"skipped": {
+						"type": "integer"
+					},
+					"remaining": {
+						"type": "integer"
+					},
+					"delivered": {
+						"type": "integer"
+					},
+					"opened": {
+						"type": "integer"
+					},
+					"total": {
+						"type": "integer"
+					},
+					"ctr": {
+						"type": "number",
+						"format": "double"
 					}
 				}
 			},

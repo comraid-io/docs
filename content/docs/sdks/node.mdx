@@ -428,7 +428,7 @@ stay under `/messages`.
 | `campaignId` | `string` | yes | Campaign id. |
 | `options.signal` | `AbortSignal` | no | Cancellation. |
 
-**Returns:** `Promise<CampaignDetail>` including child Messages and `message_counts`.
+**Returns:** `Promise<CampaignDetail>` including child Messages, `message_counts`, and `delivery_totals` (nested Delivery rollups + CTR).
 
 #### `comraid.campaigns.cancel(campaignId, options?)` → OpenAPI [`cancelCampaign`](/reference/api/campaigns/cancelCampaign)
 

@@ -251,7 +251,7 @@ GET https://api.comraid.io/campaigns/0a1b2c3d-4e5f-6789-abcd-ef0123456789
 Authorization: Bearer cr_sk_...
 ```
 
-The response includes rollup `status`, `message_count`, `message_counts` (per Message status: `scheduled`, `preparing`, `processing`, `completed`, `failed`, `cancelled`), and the child Message rows. Full schema: [`getCampaign`](/reference/api/campaigns/getCampaign).
+The response includes rollup `status`, `message_count`, `message_counts` (per Message status: `scheduled`, `preparing`, `processing`, `completed`, `failed`, `cancelled`), `delivery_totals` (nested Delivery rollups + CTR summed across child Messages — same nesting as Message `status_summary`), and the child Message rows. Full schema: [`getCampaign`](/reference/api/campaigns/getCampaign).
 
 ## Scheduling
 
