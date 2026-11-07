@@ -304,6 +304,7 @@ for (const file of scanned) {
 			'push.send',
 			'push.broadcast',
 			'push.multiSend',
+			'push.uploadMedia',
 			'messages.get',
 			'messages.cancel',
 			'contacts.create',
@@ -344,7 +345,7 @@ for (const file of scanned) {
 			text.includes('/reference/api/media/uploadMedia') ||
 			/#tag\/media\/POST\/media/.test(text);
 		if (!mediaLinked) {
-			fail('sdks/node.mdx Not wrapped must deep-link uploadMedia (POST /media)');
+			fail('sdks/node.mdx must deep-link uploadMedia (POST /media)');
 		}
 		const campaignLinked =
 			text.includes('/reference/api/campaigns/getCampaign') ||

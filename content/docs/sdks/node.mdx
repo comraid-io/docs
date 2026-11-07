@@ -191,7 +191,7 @@ GET/HEAD/OPTIONS/PUT/DELETE).
 | `options.method` | `HttpMethod` | no | Default `GET`. |
 | `options.path` | `` `/${string}` `` | yes | Path under `baseUrl` (must start with `/`). |
 | `options.query` | `Record<string, QueryValue>` | no | Query string values. |
-| `options.body` | `unknown` | no | JSON-encoded request body. |
+| `options.body` | `unknown` | no | JSON body, or `FormData` / `Blob` for multipart (not JSON-encoded). |
 | `options.headers` | `HeadersInit` | no | Extra headers (Authorization is set by the transport). |
 | `options.idempotencyKey` | `string` | no | Sent as `Idempotency-Key`. |
 | `options.signal` | `AbortSignal` | no | Cancellation. |
@@ -200,8 +200,9 @@ GET/HEAD/OPTIONS/PUT/DELETE).
 
 #### `FetchTransport`
 
-Default HTTP transport: bearer auth, JSON encode/decode, timeouts, cancellation,
-bounded retries, and `Retry-After` handling.
+Default HTTP transport: bearer auth, JSON encode/decode (or multipart for
+`FormData` / `Blob`), timeouts, cancellation, bounded retries, and `Retry-After`
+handling.
 
 ```ts
 new FetchTransport(options: FetchTransportOptions)
@@ -268,6 +269,30 @@ status leaves `preparing`; an audience that matches nobody ends as `failed`.
 | `input.signal` | `AbortSignal` | no | Cancellation. |
 
 **Returns:** `Promise<CampaignAccepted>` (`campaign_id`, per-Message statuses, …).
+
+#### `comraid.push.uploadMedia(file, options)` → OpenAPI [`uploadMedia`](/reference/api/media/uploadMedia)
+
+Multipart upload of a JPEG or PNG (max 1 MiB) for `content.push.image_url`. The
+client checks size and type; the server remains the authority.
+
+| Param | Type | Required | Description |
+|-------|------|----------|-------------|
+| `file` | `Buffer \| Uint8Array \| Blob \| string \| Readable` | yes | Image bytes, Blob, filesystem path, or Readable stream. |
+| `options.contentType` | `"image/jpeg" \| "image/png"` | yes | Declared MIME type. |
+| `options.idempotencyKey` | `string` | no | Idempotency key. |
+| `options.signal` | `AbortSignal` | no | Cancellation. |
+
+**Returns:** `Promise<MediaUploadResponse>` (`asset_id`, public `url`).
+
+```js
+const { url } = await comraid.push.uploadMedia(imageBuffer, {
+  contentType: "image/png",
+});
+await comraid.push.send({
+  to: { external_user_ids: ["user_a"] },
+  content: { title: "Hi", body: "With image", image_url: url },
+});
+```
 
 ### Messages
 
@@ -488,7 +513,6 @@ clients (Android / iOS / React Native SDKs), not this API-key package.
 | Contacts | `listContactOptOuts` | [`GET /contacts/{external_user_id}/opt-outs`](/reference/api/contacts/listContactOptOuts) |
 | Contacts | `putContactChannelOptOut` | [`PUT /contacts/{external_user_id}/opt-outs/{channel}`](/reference/api/contacts/putContactChannelOptOut) |
 | Messages | `previewTargeting` | [`POST /messages/targeting/preview`](/reference/api/messages/previewTargeting) |
-| Media | `uploadMedia` | [`POST /media`](/reference/api/media/uploadMedia) |
 | Campaigns | `getCampaign` | [`GET /campaigns/{id}`](/reference/api/campaigns/getCampaign) |
 | Deliveries | `markDeliveryDelivered` | [`POST /deliveries/{id}/delivered`](/reference/api/deliveries/markDeliveryDelivered) |
 | Deliveries | `markDeliveryOpened` | [`POST /deliveries/{id}/opened`](/reference/api/deliveries/markDeliveryOpened) |
@@ -504,8 +528,8 @@ clients (Android / iOS / React Native SDKs), not this API-key package.
 
 Wrapped elsewhere in this package: `createContact`, `upsertContact`,
 `upsertContactAttributes`, `createMessage` (via `push.send` / `push.broadcast`),
-`getMessage`, `cancelMessage`, `createCampaign` (via `push.multiSend`), and all six
-Segment operations.
+`getMessage`, `cancelMessage`, `createCampaign` (via `push.multiSend`),
+`uploadMedia` (via `push.uploadMedia`), and all six Segment operations.
 
 ### `request()` escape hatch
 
