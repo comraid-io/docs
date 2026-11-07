@@ -84,10 +84,15 @@ API keys (`cr_sk_…`) or the Dashboard — **Single send**, **Broadcast**, and
 statuses include **scheduled**, **preparing**, **processing**, **completed**,
 **failed**, and **cancelled**.
 
-Logout means Inactive (Endpoint state). Channel opt-out is Contact × Channel and
-independent of Inactive — not a OneSignal-style subscription-only mute. There is
-no JS HTTP client for mobile routes (ADR 0004); identity and HTTP live in the
-native SDKs.
+Logout means Inactive (Endpoint state): the server clears the Subscription
+credential and the native SDK clears persisted identity (Android encrypted
+prefs / iOS Keychain) then registers a fresh Subscription. Native SDKs persist
+Subscription id, credential, and External user ID across launches and send the
+credential on `register()`. On iOS, APNs token updates via the bridge call
+`setAPNsDeviceToken`, which refreshes `/token` when a credential exists.
+Channel opt-out is Contact × Channel — not a OneSignal-style subscription-only
+mute. There is no JS HTTP client for mobile routes (ADR 0004); identity and HTTP
+live in the native SDKs.
 
 ```ts
 import { ComRaid } from '@comraid/react-native';
@@ -296,7 +301,8 @@ still call `register()` after the APNs token is forwarded natively.
 **Returns:** `Promise<boolean>` — whether permission was granted
 
 `register(): Promise<void>` — registers (or refreshes) the push Subscription
-with the current device token.
+with the current device token. Native SDKs send a persisted
+`subscription_credential` when present so refresh keeps the same Subscription.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -325,7 +331,10 @@ JWT.
 
 **Returns:** `Promise<void>`
 
-`logout(): Promise<void>` — clears Login. Subscription becomes **Inactive**.
+`logout(): Promise<void>` — makes the Subscription **Inactive**, clears its
+server credential, and has the native SDK register a fresh Subscription on a
+new Anonymous contact. Mobile routes refuse the old row with `401 unauthorized`
+or `409 subscription_inactive`.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -359,7 +368,7 @@ Attributes for the logged-in `external_user_id`. Requires Login. Values are
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `attributes` | `ContactAttributes` | yes | Non-empty plain object of attribute keys |
+| `attributes` | `ContactAttributes` | yes | Plain object of attribute keys (`string \| number \| boolean \| null`). A `null` value removes that Attribute. |
 
 **Returns:** `Promise<void>`
 
@@ -468,6 +477,13 @@ as:
 | `Error` | Native module not linked (e.g. Expo Go / missing rebuild) |
 | `TypeError` | Invalid JS arguments (`appId`, empty `externalUserId`, empty attributes, past `triggerAt`, non-positive `durationMs`, non-string `notification.data` values, etc.) |
 | Native promise rejection | Platform / network / native SDK failures forwarded from Android / iOS |
+
+Mobile HTTP error codes (forwarded from the native SDKs when the API returns them):
+
+| Code | HTTP | When |
+|------|------|------|
+| `unauthorized` | 401 | Missing or mismatched Subscription credential, or credential-less Endpoint. |
+| `subscription_inactive` | 409 | Login, opt-out/in, token, Attributes, or session on an Inactive Subscription. |
 
 ## Not in this SDK
 
