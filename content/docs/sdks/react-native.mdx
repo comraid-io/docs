@@ -349,8 +349,14 @@ await ComRaid.logout();
 
 ### Properties and Attributes
 
-`setDeviceProperties(properties: DeviceProperties): Promise<void>` — persists
-Subscription device Properties for the next register / token refresh.
+Native Android / iOS SDKs auto-collect app/SDK version, OS, model, locale,
+language, timezone and country on `register` and eligible foregrounds, and POST
+`/session` with a ~30 minute background debounce. React Native inherits that
+behavior through the native modules.
+
+`setDeviceProperties(properties: DeviceProperties): Promise<void>` — optional
+overrides for auto-collected Properties on the next native register / token /
+session call.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -490,7 +496,7 @@ Mobile HTTP error codes (forwarded from the native SDKs when the API returns the
 | Surface | Reason |
 |---------|--------|
 | Message / Campaign send (`/messages`, `/campaigns`) | Mobile SDKs own Subscriptions and delivery — use the public API or [`@comraid/node`](/sdks/node) |
-| `POST …/session` (`mobileSubscriptionSession`) | HTTP-only until a product/SDK wrapper lands — see [API Reference](/reference/api/mobile/mobileSubscriptionSession) |
+| Public JS `session` method | Native SDKs call [`/session`](/reference/api/mobile/mobileSubscriptionSession) automatically; no TurboModule method |
 | iOS-only timer pause / resume / list APIs | Not bridged on the TurboModule (`schedule` / `startTimer` / `cancel` / `pendingSchedules` only) |
 
 ## Deep links

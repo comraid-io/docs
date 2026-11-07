@@ -9,10 +9,12 @@ Package namespace `com.comraid.android`. Vocabulary: **Endpoint** / **Subscripti
 
 Use a publishable App ID (`cr_app_…`) in the mobile SDK. Keep secret API keys (`cr_sk_…`) on your backend only — never ship them in the Android app.
 
-<Callout title="Not wrapped">
-`mobileSubscriptionSession` exists in the Mobile OpenAPI but has **no SDK method** —
-call it over HTTP directly until a wrapper lands. See
-[API Reference](/reference/api/mobile/mobileSubscriptionSession).
+<Callout title="Automatic Properties and sessions">
+On `register` and eligible app foregrounds the SDK sends app/SDK version, OS, model,
+locale, language, IANA timezone and country, and POSTs
+[`/session`](/reference/api/mobile/mobileSubscriptionSession) (debounced ~30 minutes
+since last background). There is no public `session` method — use
+`setDeviceProperties` only to override auto-collected fields.
 </Callout>
 
 Server-side Notification sends (Single send, Broadcast, Multi-send) use Message / Campaign
@@ -248,14 +250,26 @@ ComRaid.optIn()
 
 ### Properties and Attributes
 
+#### Automatically collected Properties
+
+| Field | Source |
+|-------|--------|
+| `app_version` | Host app `versionName` |
+| `sdk_version` | ComRaid Android library version |
+| `device.os` / `device.os_version` / `device.model` | Android OS + `Build.MODEL` |
+| `locale` / `language` / `country` | Device locale / region |
+| `timezone` | IANA id from the device timezone |
+
+Sent on `register`, token refresh, and each debounced foreground `/session`.
+
 #### `setDeviceProperties(properties: DeviceProperties)`
 
-Persist Subscription device Properties for the next register / token refresh
-(`app_version` + `device` object).
+Optional overrides for automatically collected Properties on the next register / token /
+session call. Null fields keep the auto-collected value.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `properties` | `DeviceProperties` | Optional `appVersion`, `model`, `osVersion`, `extras`. |
+| `properties` | `DeviceProperties` | Optional overrides (`appVersion`, `sdkVersion`, `model`, `os`, `osVersion`, `locale`, `timezone`, `language`, `country`, `extras`). |
 
 **Returns:** `Unit`.
 
@@ -272,9 +286,9 @@ Upsert Contact Attributes for the logged-in Contact
 
 ```kotlin
 ComRaid.setDeviceProperties(
-  DeviceProperties(appVersion = "1.2.0", model = "Pixel 8", osVersion = "14"),
+  DeviceProperties(appVersion = "1.2.0", model = "Pixel 8"),
 )
-// included on the next register / token refresh
+// overrides hitchhike on the next register / token / session
 
 ComRaid.login("user_123")
 ComRaid.setAttributes(mapOf("plan" to "premium"))
@@ -463,7 +477,7 @@ once more and otherwise posts on the default channel, so the notification is nev
 | `ComRaidScheduleRequest` / `ComRaidScheduleResult` | Local schedule input / outcome. |
 | `SchedulePrecision` / `FallbackPolicy` | Exact vs inexact; fail vs fall back. |
 | `ComRaidCapabilities` | `notificationsEnabled`, `exactAlarmsAvailable`. |
-| `DeviceProperties` | Subscription Properties for register / token refresh. |
+| `DeviceProperties` | Overrides for auto-collected Properties on register / token / session. |
 
 ## Errors
 
