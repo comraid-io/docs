@@ -88,7 +88,7 @@ Logout means Inactive (Endpoint state): the server clears the Subscription
 credential and the native SDK clears persisted identity (Android encrypted
 prefs / iOS Keychain) then registers a fresh Subscription. Native SDKs persist
 Subscription id, credential, and External user ID across launches and send the
-credential on `register()`. On iOS, APNs token updates via the bridge call
+credential on register. On iOS, APNs token updates via the bridge call
 `setAPNsDeviceToken`, which refreshes `/token` when a credential exists.
 Channel opt-out is Contact × Channel — not a OneSignal-style subscription-only
 mute. There is no JS HTTP client for mobile routes (ADR 0004); identity and HTTP
