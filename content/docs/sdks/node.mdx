@@ -281,7 +281,7 @@ status leaves `preparing`; an audience that matches nobody ends as `failed`.
 | `options.signal` | `AbortSignal` | no | Cancellation. |
 
 **Returns:** `Promise<MessageDeliveryList>` — `deliveries` plus optional `next_cursor`.
-Each row includes Contact (`external_user_id`), device (`platform`, `model`), status,
+Each row includes Contact (`external_user_id`), Endpoint (`platform`, `model`), status,
 and `error_code` / `error_message` for failed or skipped Deliveries.
 
 ### Messages
@@ -296,7 +296,7 @@ and `error_code` / `error_message` for failed or skipped Deliveries.
 **Returns:** `Promise<MessageDetail>` — `status` is one of `scheduled`, `preparing`,
 `processing`, `completed`, `failed`, `cancelled`. A `completed` Message can still
 report failed and skipped counts. Delivery outcomes include `sent`, `delivered`,
-`opened`, `failed`, and `skipped`. Per-device rows are listed with
+`opened`, `failed`, and `skipped`. Per-Endpoint Delivery rows are listed with
 `push.listDeliveries`, not embedded on this response.
 
 #### `comraid.messages.cancel(messageId, options?)` → OpenAPI `cancelMessage`
