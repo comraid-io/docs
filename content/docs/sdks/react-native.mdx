@@ -85,10 +85,14 @@ statuses include **scheduled**, **preparing**, **processing**, **completed**,
 **failed**, and **cancelled**.
 
 Logout means Inactive (Endpoint state): the server clears the Subscription
-credential and the SDK registers a fresh Subscription. Channel opt-out is
-Contact × Channel — not a OneSignal-style subscription-only mute. There is no
-JS HTTP client for mobile routes (ADR 0004); identity and HTTP live in the
-native SDKs.
+credential and the native SDK clears persisted identity (Android encrypted
+prefs / iOS Keychain) then registers a fresh Subscription. Native SDKs persist
+Subscription id, credential, and External user ID across launches and send the
+credential on `register()`. On iOS, APNs token updates via the bridge call
+`setAPNsDeviceToken`, which refreshes `/token` when a credential exists.
+Channel opt-out is Contact × Channel — not a OneSignal-style subscription-only
+mute. There is no JS HTTP client for mobile routes (ADR 0004); identity and HTTP
+live in the native SDKs.
 
 ```ts
 import { ComRaid } from '@comraid/react-native';
@@ -297,7 +301,8 @@ still call `register()` after the APNs token is forwarded natively.
 **Returns:** `Promise<boolean>` — whether permission was granted
 
 `register(): Promise<void>` — registers (or refreshes) the push Subscription
-with the current device token.
+with the current device token. Native SDKs send a persisted
+`subscription_credential` when present so refresh keeps the same Subscription.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
