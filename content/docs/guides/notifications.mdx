@@ -202,7 +202,7 @@ Full create and poll schemas are in the [API Reference](/reference/api/messages/
 
 ## Get message
 
-Poll status and delivery summary after create. Per-device Deliveries are listed separately.
+Poll status and delivery summary after create. Per-Endpoint Deliveries are listed separately.
 
 ```http
 GET https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7
@@ -220,7 +220,7 @@ GET https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7/deliver
 Authorization: Bearer cr_sk_...
 ```
 
-Each row includes Contact (`contact_id`, `external_user_id`), device (`platform`, `model`), status, timestamps, and `error_code` / `error_message` when present. Per-row `action_id` appears after an opened ack with that id — see [Acknowledgements](/guides/acknowledgements). Schema: [listMessageDeliveries](/reference/api/messages/listMessageDeliveries).
+Each row includes Contact (`contact_id`, `external_user_id`), Endpoint (`platform`, `model`), status, timestamps, and `error_code` / `error_message` when present. Per-row `action_id` appears after an opened ack with that id — see [Acknowledgements](/guides/acknowledgements). Schema: [listMessageDeliveries](/reference/api/messages/listMessageDeliveries).
 
 ## Scheduling
 
@@ -269,7 +269,7 @@ The preview response returns contact and active-endpoint counts (optionally spli
 - Single send: create → `processing` (or `scheduled`). Broadcast: create → `preparing` (or `scheduled` → `preparing` at send time) → `processing`. Inspect with GET.
 - Cancel works only while a Message is `scheduled`; any other status returns 409.
 - Message statuses: `scheduled`, `preparing` (resolving recipients), `processing` (sending), `completed`, `failed`, `cancelled`. A finished Message with at least one successful Delivery is `completed` and reports failed and skipped counts; one that reached nobody is `failed`.
-- Delivery outcomes: `queued`, `processing`, `sent` (Provider accepted), `delivered` (device ACK), `opened`, `failed` (tried and could not complete), `skipped` (never offered to the Provider — cancel, Inactive Endpoint, Opted out, Category preference block, invalid token, and equivalents).
+- Delivery outcomes: `queued`, `processing`, `sent` (Provider accepted), `delivered` (Endpoint/SDK receive ACK), `opened`, `failed` (tried and could not complete), `skipped` (never offered to the Provider — cancel, Inactive Endpoint, Opted out, Category preference block, invalid token, and equivalents).
 - `priority` is `high` or `normal`. It defaults to `high`, or to `normal` for a Data-only Notification: FCM deprioritizes apps whose high-priority pushes show nothing. Pass `priority: "high"` on a Data-only Notification only when it must arrive immediately.
 - Scheduled Notifications freeze custom segment rules when they are created.
 
