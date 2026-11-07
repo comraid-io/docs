@@ -2052,8 +2052,12 @@ components:
         provider: { type: string }
         platform: { type: string, nullable: true }
         model: { type: string, nullable: true }
-        contact_id: { type: string, format: uuid }
-        external_user_id: { type: string, nullable: true }
+        contact_id: { type: string, format: uuid, nullable: true }
+        external_user_id:
+          type: string
+          nullable: true
+          description: >
+            Contact External user ID when known; null for an Anonymous contact.
         status: { $ref: "#/components/schemas/DeliveryStatus" }
         attempt_count: { type: integer }
         provider_message_id: { type: string, nullable: true }
@@ -2062,7 +2066,12 @@ components:
         delivered_at: { type: string, format: date-time, nullable: true }
         opened_at: { type: string, format: date-time, nullable: true }
         failed_at: { type: string, format: date-time, nullable: true }
-        error_code: { type: string, nullable: true }
+        error_code:
+          type: string
+          nullable: true
+          description: >
+            Stable skip/fail code (for example opted_out, invalid_token, ttl_expired,
+            identity_unverified, cancelled, provider_error). Null after a successful send.
         error_message: { type: string, nullable: true }
         action_id: { type: string, nullable: true }
         action_clicked_at: { type: string, format: date-time, nullable: true }

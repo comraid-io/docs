@@ -3558,11 +3558,13 @@
 					},
 					"contact_id": {
 						"type": "string",
-						"format": "uuid"
+						"format": "uuid",
+						"nullable": true
 					},
 					"external_user_id": {
 						"type": "string",
-						"nullable": true
+						"nullable": true,
+						"description": "Contact External user ID when known; null for an Anonymous contact.\n"
 					},
 					"status": {
 						"$ref": "#/components/schemas/DeliveryStatus"
@@ -3601,7 +3603,8 @@
 					},
 					"error_code": {
 						"type": "string",
-						"nullable": true
+						"nullable": true,
+						"description": "Stable skip/fail code (for example opted_out, invalid_token, ttl_expired, identity_unverified, cancelled, provider_error). Null after a successful send.\n"
 					},
 					"error_message": {
 						"type": "string",
