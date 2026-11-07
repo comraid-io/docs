@@ -126,10 +126,7 @@ paths:
                 attributes:
                   type: object
                   additionalProperties: true
-                  description: |
-                    Free-form Customer-supplied Attribute key/value pairs (prefer PUT /contacts/{external_user_id} with attributes).
-                    Keys must be non-empty and ≤ 128 characters; values ≤ 4KB serialized; at most 200 keys per Contact.
-                    A JSON `null` value removes that Attribute.
+                  description: Free-form Customer-supplied Attribute key/value pairs (prefer PUT /contacts/{external_user_id} with attributes)
       responses:
         "200":
           description: Updated
@@ -137,12 +134,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContactResponse"
-        "400":
-          $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "413":
-          $ref: "#/components/responses/Error"
 
   /contacts/{external_user_id}/preferences:
     get:
@@ -307,9 +300,41 @@ paths:
           $ref: "#/components/responses/Error"
 
   /messages:
+    get:
+      tags: [Messages]
+      summary: List Messages
+      description: >
+        Lists Project Messages. Omit `status` for Push history (excludes `draft`
+        and archived Drafts). Pass `status=draft` for the Drafts list.
+      operationId: listMessages
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [draft, scheduled, preparing, processing, completed, failed, cancelled]
+          description: >
+            Filter by Message status. `draft` returns only non-archived Drafts.
+            Other values never include drafts. Omit for Push history.
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Message list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     post:
       tags: [Messages]
-      summary: Create or schedule a message (Single send or Broadcast)
+      summary: Create or schedule a message (Single send, Broadcast, or Draft)
       operationId: createMessage
       parameters:
         - name: Idempotency-Key
@@ -336,7 +361,8 @@ paths:
             returns status `preparing` without them: the worker builds its audience in
             chunks, and `GET /messages/{id}` reports counts once it leaves `preparing`.
             A Broadcast whose audience matches nobody ends as `failed` instead of
-            returning 422 `no_active_endpoints`.
+            returning 422 `no_active_endpoints`. A Draft (`draft: true`) returns
+            status `draft` without delivery counts.
           content:
             application/json:
               schema:
@@ -354,6 +380,11 @@ paths:
                     message_id: 1b2c3d4e-5f60-789a-bcde-f0123456789a
                     channel: push
                     status: preparing
+                draft:
+                  value:
+                    message_id: 2c3d4e5f-6071-89ab-cdef-0123456789ab
+                    channel: push
+                    status: draft
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
@@ -467,7 +498,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         "200":
-          description: Notification detail including status summary (Deliveries are listed separately)
+          description: Notification detail including status summary and deliveries
           content:
             application/json:
               schema:
@@ -476,61 +507,110 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
-
-  /messages/{id}/deliveries:
-    get:
+    patch:
       tags: [Messages]
-      summary: List Deliveries for a Message
-      description: |
-        Cursor-paged Deliveries for one Message. Order is `created_at ASC, id ASC`.
-        Pass `next_cursor` from a previous response as `cursor` to continue.
-        Filter by Delivery `status` and Endpoint `platform` when set.
-      operationId: listMessageDeliveries
+      summary: Update a Draft
+      description: >
+        Edits a Message in `draft` status. Requires the `updated_at` loaded from
+        GET (optimistic concurrency); a stale value returns 409. Non-draft
+        Messages return 409.
+      operationId: updateDraft
       parameters:
         - name: id
           in: path
           required: true
           schema: { type: string, format: uuid }
-        - name: limit
-          in: query
-          required: false
-          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
-        - name: cursor
-          in: query
-          required: false
-          schema: { type: string }
-          description: Opaque cursor from a previous `next_cursor`
-        - name: status
-          in: query
-          required: false
-          schema:
-            $ref: "#/components/schemas/DeliveryStatus"
-        - name: platform
-          in: query
-          required: false
-          schema: { type: string, enum: [android, ios] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageDraftUpdate"
       responses:
         "200":
-          description: Page of Deliveries
+          description: Updated Draft
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MessageDeliveryList"
+                $ref: "#/components/schemas/MessageDetail"
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags: [Messages]
+      summary: Archive a Draft
+      description: >
+        Archives a Draft (`deleted_at`). Non-draft Messages return 409.
+        Archived Drafts are omitted from lists and GET returns 404.
+      operationId: archiveDraft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Archived
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message_id: { type: string, format: uuid }
+                  status: { type: string, enum: [draft] }
+                  archived: { type: boolean }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /messages/{id}/send:
+    post:
+      tags: [Messages]
+      summary: Send a Draft
+      description: >
+        Runs full create validation on a Draft, then moves the same Message row
+        to `scheduled` or `preparing`. The Message ID does not change.
+      operationId: sendDraft
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "202":
+          description: Draft accepted for send
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MessageAccepted"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   /messages/{id}/cancel:
     post:
       tags: [Messages]
-      summary: Cancel a scheduled message
+      summary: Cancel a Message while scheduled, preparing, or processing
       description: |
-        Cancels a Message while it is `scheduled`, before its audience is built or
-        anything is sent. A Message that is `preparing`, `processing` or finished
-        returns 409.
+        Cancels a Message while it is `scheduled`, `preparing`, or `processing`.
+        Deliveries not yet offered to the Provider become `skipped` with reason
+        `cancelled`; Deliveries already sent stay sent. A finished Message
+        (`completed`, `failed`, or already `cancelled`) returns 409.
       operationId: cancelMessage
       parameters:
         - name: id
@@ -617,6 +697,10 @@ paths:
     get:
       tags: [Campaigns]
       summary: Get Campaign and child Messages
+      description: >
+        Returns the Campaign, its child Messages, and `message_counts` keyed by
+        Message status (`scheduled`, `preparing`, `processing`, `completed`,
+        `failed`, `cancelled`).
       operationId: getCampaign
       parameters:
         - name: id
@@ -625,7 +709,7 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         "200":
-          description: Campaign detail including child Messages
+          description: Campaign detail including child Messages and per-status Message counts
           content:
             application/json:
               schema:
@@ -633,6 +717,37 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
+          $ref: "#/components/responses/Error"
+
+  /campaigns/{id}/cancel:
+    post:
+      tags: [Campaigns]
+      summary: Cancel every cancellable Message under a Campaign
+      description: |
+        Cancels each child Message that is `scheduled`, `preparing`, or
+        `processing` using the same rule as `cancelMessage`: Deliveries not yet
+        offered to the Provider become `skipped` with reason `cancelled`;
+        Deliveries already sent stay sent. Finished child Messages
+        (`completed`, `failed`, or already `cancelled`) are left unchanged.
+        Returns 409 when the Campaign has no cancellable Messages.
+      operationId: cancelCampaign
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: At least one child Message was cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignCancelled"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
           $ref: "#/components/responses/Error"
 
   /segments:
@@ -737,9 +852,6 @@ paths:
       description: >
         Records that the device acknowledged receipt. Provider acceptance alone
         is status `sent`; this route advances the Delivery to `delivered`.
-        Acks are accepted for 30 days after `sent_at` (or Delivery creation when
-        unsent). Repeat acks return 200 with the stored status. SDKs drop 4xx
-        responses from the ack queue.
       operationId: markDeliveryDelivered
       security: []
       parameters:
@@ -752,40 +864,16 @@ paths:
               $ref: "#/components/schemas/DeliveryAck"
       responses:
         "200":
-          description: >
-            Acknowledged. Body `status` is the stored Delivery status (may already
-            be `opened` when a delivered ack cannot downgrade).
-        "400":
-          $ref: "#/components/responses/Error"
+          description: Acknowledged as delivered
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
-        "409":
-          description: Delivery is skipped or failed and cannot be acknowledged
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-        "410":
-          description: >
-            Acknowledgement window expired (30 days after send, or create when
-            unsent), or the Project is deleted
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
 
   /deliveries/{id}/opened:
     post:
       tags: [Deliveries]
       summary: Mark delivery opened
-      description: >
-        Records that the device opened the Notification (optionally with an
-        action button). Acks are accepted for 30 days after `sent_at` (or Delivery
-        creation when unsent). Repeat acks return 200 with the stored status.
-        Unknown `action_id` values return 400. SDKs drop 4xx responses from the
-        ack queue.
       operationId: markDeliveryOpened
       security: []
       parameters:
@@ -798,31 +886,11 @@ paths:
               $ref: "#/components/schemas/DeliveryAck"
       responses:
         "200":
-          description: Acknowledged. Body `status` is the stored Delivery status.
-        "400":
-          description: Invalid request or `action_id` not defined on this Notification
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
+          description: Acknowledged
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
-        "409":
-          description: Delivery is skipped or failed and cannot be acknowledged
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
-        "410":
-          description: >
-            Acknowledgement window expired (30 days after send, or create when
-            unsent), or the Project is deleted
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
 
   /mobile/notification-categories:
     get:
@@ -881,11 +949,8 @@ paths:
       description: |
         Registers a push token (201) or refreshes an owned active row (200).
         Present subscription_credential to update in place. Without ownership of an
-        existing active token that already has a credential, ComRaid deactivates the
-        previous endpoint (last-writer-wins) and issues a new subscription_id plus
-        credential. A credential-less Endpoint (API / Dashboard / CSV import) holding
-        the same token is taken over in place: same subscription_id and Contact, with a
-        newly issued subscription_credential.
+        existing active token, ComRaid deactivates and unbinds the previous endpoint
+        (last-writer-wins) and issues a new subscription_id plus credential.
         subscription_credential is returned only when newly issued.
         Accepts Contact Properties (locale, timezone, language, country) and
         Subscription Properties (app_version, sdk_version, device.os/os_version/model).
@@ -944,8 +1009,7 @@ paths:
       summary: Attach a contact identity to a subscription
       description: |
         Upserts a contact for external_user_id and binds this subscription.
-        Requires a matching subscription_credential (credential-less Endpoints return 401).
-        Inactive Subscriptions return 409 (`subscription_inactive`).
+        Requires subscription_credential once one has been issued.
         When the project has identity_verification_required, jwt (RS256 JWT for Identity
         verification) is mandatory and must verify. When optional, omit jwt for an
         unverified bind, but any supplied invalid jwt is rejected (never downgraded).
@@ -988,12 +1052,6 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
-        "409":
-          description: Subscription is Inactive (`subscription_inactive`)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -1006,10 +1064,9 @@ paths:
       tags: [Mobile]
       summary: Replace the push token on an existing subscription
       description: |
-        Identity-preserving token rotation. Requires a matching subscription_credential
-        (credential-less Endpoints return 401). Inactive Subscriptions return 409
-        (`subscription_inactive`). Keeps subscription_id, contact association, verification,
-        and delivery history. Another active holder of the new token is made Inactive.
+        Identity-preserving token rotation. Requires subscription_credential.
+        Keeps subscription_id, contact association, verification, and delivery history.
+        Rejects the request when the new token is already owned by another active subscription.
         Also refreshes Subscription and Contact Properties when provided (does not increment session_count).
       operationId: mobileReplaceSubscriptionToken
       security:
@@ -1044,11 +1101,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: Subscription is Inactive (`subscription_inactive`)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
+          $ref: "#/components/responses/Error"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -1064,8 +1117,7 @@ paths:
         Increments Subscription `session_count`, advances `last_seen_at` / Contact
         `last_active_at`, and upserts first-class Properties (timezone, locale, language,
         country, app/OS versions). Distinct from customer Attributes.
-        Requires a matching subscription_credential (credential-less Endpoints return 401).
-        Inactive Subscriptions return 409 (`subscription_inactive`).
+        Requires subscription_credential once one has been issued.
       operationId: mobileSubscriptionSession
       security:
         - mobileAppId: []
@@ -1104,12 +1156,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
-        "409":
-          description: Subscription is Inactive (`subscription_inactive`)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -1122,10 +1168,8 @@ paths:
       tags: [Mobile]
       summary: Make a subscription Inactive
       description: |
-        Marks the Subscription Inactive (`is_active=false`) and clears its
-        subscription credential so the old row cannot be reused. The SDK must
-        immediately register a fresh Subscription on a new Anonymous contact.
-        Requires a matching subscription_credential (credential-less Endpoints return 401).
+        Marks the Subscription Inactive (`is_active=false`) so it receives nothing.
+        Requires subscription_credential once one has been issued.
       operationId: mobileSubscriptionLogout
       security:
         - mobileAppId: []
@@ -1172,8 +1216,7 @@ paths:
       summary: Opt the Contact out of a Channel
       description: |
         Records Opted out for the Subscription's Contact on the given Channel (push in V1).
-        Requires a matching subscription_credential (credential-less Endpoints return 401).
-        Inactive Subscriptions return 409 (`subscription_inactive`).
+        Independent of Inactive: works after Logout while the credential remains valid.
       operationId: mobileSubscriptionOptOut
       security:
         - mobileAppId: []
@@ -1201,12 +1244,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
-        "409":
-          description: Subscription is Inactive (`subscription_inactive`)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -1216,8 +1253,7 @@ paths:
       summary: Clear Opted out for a Channel
       description: |
         Clears Opted out for the Subscription's Contact on the given Channel (push in V1).
-        Requires a matching subscription_credential (credential-less Endpoints return 401).
-        Inactive Subscriptions return 409 (`subscription_inactive`).
+        Independent of Inactive: works after Logout while the credential remains valid.
       operationId: mobileSubscriptionOptIn
       security:
         - mobileAppId: []
@@ -1245,12 +1281,6 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
-        "409":
-          description: Subscription is Inactive (`subscription_inactive`)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -1260,11 +1290,9 @@ paths:
       summary: Upsert Contact Attributes for a logged-in Subscription
       description: |
         Upserts Attributes on the Subscription's Contact. Requires App ID auth and a valid
-        subscription credential (credential-less Endpoints return 401). Inactive Subscriptions
-        return 409 (`subscription_inactive`). The Contact must be logged in (have an
-        external_user_id); anonymous Subscriptions are rejected. JWT is not accepted on this
-        call — use Login first. Same attribute upsert semantics as
-        PUT /contacts/{external_user_id}/attributes, including JSON `null` to remove an Attribute.
+        subscription credential. The Contact must be logged in (have an external_user_id);
+        anonymous Subscriptions are rejected. JWT is not accepted on this call — use Login first.
+        Same attribute upsert semantics as PUT /contacts/{external_user_id}/attributes.
       operationId: mobileSubscriptionUpsertAttributes
       security:
         - mobileAppId: []
@@ -1294,12 +1322,6 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
-        "409":
-          description: Subscription is Inactive (`subscription_inactive`)
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorBody"
         "429":
           $ref: "#/components/responses/RateLimited"
 
@@ -1407,21 +1429,17 @@ components:
       properties:
         error:
           type: object
-          required: [code, message, request_id]
+          required: [code, message]
           properties:
             code:
               type: string
-              description: >
-                Stable machine-readable error code. Routing/framework codes include
-                not_found (404), method_not_allowed (405), and internal_error (500).
+              description: Stable machine-readable error code
             message:
               type: string
               description: Human-readable explanation
             request_id:
               type: string
-              description: >
-                Request correlation id; matches the X-Request-Id response header.
-                Quote this when contacting support.
+              description: Optional request correlation id when available
     MobileRegisterSubscriptionRequest:
       type: object
       required: [platform, token]
@@ -1616,9 +1634,7 @@ components:
         attributes:
           type: object
           additionalProperties: true
-          description: |
-            Free-form Customer-supplied Attribute key/value pairs. Keys ≤ 128 chars;
-            values ≤ 4KB serialized; ≤ 200 keys per Contact. JSON `null` removes that Attribute.
+          description: Free-form Customer-supplied Attribute key/value pairs
     MobileChannelOptOutResponse:
       type: object
       required: [subscription_id, contact_id, channel, opted_out]
@@ -1797,7 +1813,15 @@ components:
         one of `everyone`, `segment_id`, or `rules`. Do not put preview-only `platforms`
         on targeting — platform filters for sends live under `content.push.platforms`.
         Raw provider tokens are not a public targeting field. `to.endpoint_ids` is rejected.
+        Set `draft: true` to save a Draft (title and body required; audience optional;
+        Broadcast everyone or segment only; not Data-only).
       properties:
+        draft:
+          type: boolean
+          default: false
+          description: >
+            When true, save as a Draft (`status: draft`) instead of sending.
+            Audience may be empty. Limited to push Broadcast everyone or segment_id.
         channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         to:
           type: object
@@ -1822,14 +1846,20 @@ components:
           description: >
             Time-to-live in seconds from send time (or from `send_at` when scheduled).
             Default 86400 (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`.
-            Expired Messages are skipped by the worker.
+            `0` means send now and do not store (FCM `ttl: 0s`, APNs `apns-expiration: 0`);
+            the worker offers once and does not retry. For TTL greater than 0, Deliveries
+            past expiry are skipped as `ttl_expired`.
         collapse_key:
           type: string
           maxLength: 64
           description: >
             Collapse key so later sends with the same key replace earlier ones on device.
             Mapped to FCM `collapse_key` and APNs `apns-collapse-id`.
-        data: { type: object, additionalProperties: true }
+        data:
+          type: object
+          additionalProperties: true
+          description: >
+            Custom push data. Keys must not start with the reserved `cr_` prefix.
         send_at:
           type: string
           format: date-time
@@ -1869,8 +1899,9 @@ components:
                 image_url:
                   type: string
                   nullable: true
+                  pattern: '^https?://'
                   description: >
-                    Public HTTPS URL for rich push images. Upload via POST /media
+                    Public http(s) URL for rich push images. Upload via POST /media
                     or supply an existing CDN URL.
                 deep_link:
                   type: string
@@ -1911,6 +1942,77 @@ components:
                   description: Optional action buttons (max 3). Requires app display support.
                   items:
                     $ref: "#/components/schemas/PushAction"
+    MessageDraftUpdate:
+      type: object
+      required: [updated_at, content]
+      description: >
+        Draft edit body. `updated_at` must match the value from GET (409 when stale).
+        Same Draft shape rules as create with `draft: true`.
+      properties:
+        updated_at:
+          type: string
+          format: date-time
+          description: Optimistic concurrency token from the loaded Draft.
+        channel: { type: string, enum: [push] }
+        targeting:
+          $ref: "#/components/schemas/TargetingSpec"
+        category: { type: string }
+        type: { type: string }
+        name: { type: string }
+        priority:
+          type: string
+          enum: [high, normal]
+        ttl:
+          type: integer
+          minimum: 0
+          maximum: 2419200
+        collapse_key:
+          type: string
+          maxLength: 64
+        data:
+          type: object
+          additionalProperties: true
+        send_at:
+          type: string
+          format: date-time
+          nullable: true
+        send_at_local:
+          type: string
+          nullable: true
+        content:
+          type: object
+          required: [push]
+          properties:
+            push:
+              type: object
+              properties:
+                title: { type: string }
+                body: { type: string }
+                image_url: { type: string, nullable: true, pattern: '^https?://' }
+                deep_link: { type: string, nullable: true }
+                sound: { type: string, nullable: true }
+                subtitle: { type: string, nullable: true }
+                badge: { type: integer, nullable: true, minimum: 0 }
+                thread_id: { type: string, nullable: true }
+                platforms:
+                  type: array
+                  items: { type: string, enum: [android, ios] }
+                actions:
+                  type: array
+                  maxItems: 3
+                  items:
+                    $ref: "#/components/schemas/PushAction"
+    MessageList:
+      type: object
+      properties:
+        messages:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
     MessageAccepted:
       type: object
       required: [message_id, channel, status]
@@ -1919,7 +2021,7 @@ components:
         channel: { type: string }
         status:
           type: string
-          enum: [scheduled, preparing, processing, completed, failed, cancelled]
+          enum: [draft, scheduled, preparing, processing, completed, failed, cancelled]
         delivery_count:
           type: integer
           description: Single send only. Absent for Broadcasts, which are built after the response.
@@ -1933,12 +2035,16 @@ components:
       description: >
         Multi-send body. Each recipient is one Contact (by External user ID) with
         its own Content. The API creates one Campaign and one Message per recipient.
+        Recipients are capped at 10,000 (same Contact cap as Single-send
+        `to.external_user_ids`).
       properties:
         channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         name: { type: string, description: Optional Campaign label for inspection }
         recipients:
           type: array
           minItems: 1
+          maxItems: 10000
+          description: Per-Contact Contents. Maximum 10,000 recipients.
           items:
             type: object
             required: [external_user_id, content]
@@ -1955,11 +2061,17 @@ components:
                 type: integer
                 minimum: 0
                 maximum: 2419200
-                description: Per-recipient TTL in seconds (default 86400).
+                description: >
+                  Per-recipient TTL in seconds (default 86400). `0` means send now
+                  and do not store (same as Message `ttl`).
               collapse_key:
                 type: string
                 maxLength: 64
-              data: { type: object, additionalProperties: true }
+              data:
+                type: object
+                additionalProperties: true
+                description: >
+                  Custom push data. Keys must not start with the reserved `cr_` prefix.
               content:
                 type: object
                 required: [push]
@@ -1979,7 +2091,10 @@ components:
                           tray UI from the Provider. Requires non-empty recipient `data`.
                       title: { type: string }
                       body: { type: string }
-                      image_url: { type: string, nullable: true }
+                      image_url:
+                        type: string
+                        nullable: true
+                        pattern: '^https?://'
                       deep_link: { type: string, nullable: true }
                       sound: { type: string, nullable: true }
                       subtitle: { type: string, nullable: true }
@@ -2017,7 +2132,7 @@ components:
               delivery_count: { type: integer }
     CampaignDetail:
       type: object
-      required: [campaign_id, channel, status, messages]
+      required: [campaign_id, channel, status, messages, message_counts]
       properties:
         campaign_id: { type: string, format: uuid }
         channel: { type: string }
@@ -2027,6 +2142,8 @@ components:
         name: { type: string }
         created_at: { type: string, format: date-time }
         message_count: { type: integer }
+        message_counts:
+          $ref: "#/components/schemas/CampaignMessageCounts"
         messages:
           type: array
           items:
@@ -2040,6 +2157,27 @@ components:
               title: { type: string }
               body: { type: string }
               delivery_count: { type: integer }
+    CampaignMessageCounts:
+      type: object
+      description: >
+        Counts of child Messages under a Campaign, keyed by Message status.
+        Every status key is always present (zero when none).
+      required: [scheduled, preparing, processing, completed, failed, cancelled]
+      properties:
+        scheduled: { type: integer }
+        preparing: { type: integer }
+        processing: { type: integer }
+        completed: { type: integer }
+        failed: { type: integer }
+        cancelled: { type: integer }
+    CampaignCancelled:
+      type: object
+      required: [campaign_id, cancelled_count]
+      properties:
+        campaign_id: { type: string, format: uuid }
+        cancelled_count:
+          type: integer
+          description: Number of child Messages cancelled by this request
     DeliveryStatus:
       type: string
       description: >
@@ -2049,56 +2187,17 @@ components:
         never offered to the Provider (cancel, Inactive, Opted out, preference
         block, invalid token, contact mismatch, and equivalents).
       enum: [queued, processing, sent, delivered, opened, failed, skipped]
-    MessagePlatformStatusSummary:
-      type: object
-      description: >
-        Nested Delivery rollups for one Endpoint platform (`android` or `ios`).
-        Same nesting and CTR rules as the Message totals; android and ios counts
-        sum to the top-level totals when every Delivery Endpoint is android or ios.
-      properties:
-        queued: { type: integer }
-        processing: { type: integer }
-        sent:
-          type: integer
-          description: >
-            Deliveries the Provider accepted on this platform. Nested: includes
-            later delivered and opened outcomes.
-        delivered:
-          type: integer
-          description: >
-            Deliveries with a delivered or opened timestamp on this platform.
-            Nested under sent.
-        opened:
-          type: integer
-          description: >
-            Deliveries with open/action acknowledgement on this platform.
-            Nested under delivered.
-        failed: { type: integer }
-        skipped: { type: integer }
-        remaining: { type: integer }
-        total:
-          type: integer
-          description: Delivery row count for this platform.
-        ctr:
-          type: number
-          format: double
-          description: >
-            Opened ÷ delivered for this platform. Zero when delivered is zero.
     MessageStatusSummary:
       type: object
       description: >
-        Per-Message Delivery rollups. Counts nest: `sent` is every Delivery the
-        Provider accepted (`sent_at` set, or status sent/delivered/opened),
-        including ones later delivered or opened; `delivered` is part of `sent`
-        and `opened` is part of `delivered`. `failed` and `skipped` are separate
-        end states; `queued` and `processing` are in-flight. `total` is the
-        Delivery row count. `delivered` uses `received_at` (API `delivered_at`)
-        or `opened_at`, so an open without a prior delivered ACK still counts as
-        reached. `ctr` is opened ÷ delivered (0 when delivered is 0) and never
-        exceeds 100%. `android` and `ios` repeat the same nested counts split by
-        the Delivery's Endpoint platform (one grouped query). `failure_reasons`
-        counts failed Deliveries by `error_code` (unknown when missing).
-        Time-series charts and per-attempt history are out of V1 for this summary.
+        Per-Message Delivery rollups. `sent` is Provider-accepted handoff only and
+        must not be treated as device receipt. `delivered` counts Deliveries with
+        `received_at` set (API field `delivered_at`) or `opened_at` set, so an
+        open without a prior delivered ACK still counts as reached. `opened` is
+        open/action ACK. `ctr` is opened ÷ delivered (0 when delivered is 0) and
+        therefore never exceeds 100%. `failure_reasons` counts failed Deliveries
+        by `error_code` (unknown when missing). Time-series charts and
+        per-attempt history are out of V1 for this summary.
       properties:
         status: { type: string }
         humanized_status: { type: string }
@@ -2107,37 +2206,25 @@ components:
         sent:
           type: integer
           description: >
-            Deliveries the Provider accepted (`sent_at` set or status in
-            sent/delivered/opened). Nested: includes later delivered and opened
-            outcomes. Not device receipt alone — do not infer delivered from sent.
+            Deliveries currently in status sent (Provider accepted). Not device
+            receipt — do not infer delivered from sent.
         delivered:
           type: integer
           description: >
             Deliveries with a delivered timestamp or an opened timestamp
             (opened-without-delivered still counts, so CTR cannot exceed 100%).
-            Nested under sent.
         opened:
           type: integer
-          description: >
-            Deliveries with open/action acknowledgement. Nested under delivered.
+          description: Deliveries with open/action acknowledgement
         failed: { type: integer }
         skipped: { type: integer }
         remaining: { type: integer }
-        total:
-          type: integer
-          description: >
-            Delivery row count for the Message. With nesting,
-            queued + processing + failed + skipped + sent equals total.
         ctr:
           type: number
           format: double
           description: >
             Click-through / open rate as opened ÷ delivered. Zero when delivered
             is zero. Never uses sent in the denominator.
-        android:
-          $ref: "#/components/schemas/MessagePlatformStatusSummary"
-        ios:
-          $ref: "#/components/schemas/MessagePlatformStatusSummary"
         failure_reasons:
           type: object
           additionalProperties: { type: integer }
@@ -2150,13 +2237,6 @@ components:
         channel: { type: string }
         provider: { type: string }
         platform: { type: string, nullable: true }
-        model: { type: string, nullable: true }
-        contact_id: { type: string, format: uuid, nullable: true }
-        external_user_id:
-          type: string
-          nullable: true
-          description: >
-            Contact External user ID when known; null for an Anonymous contact.
         status: { $ref: "#/components/schemas/DeliveryStatus" }
         attempt_count: { type: integer }
         provider_message_id: { type: string, nullable: true }
@@ -2165,39 +2245,17 @@ components:
         delivered_at: { type: string, format: date-time, nullable: true }
         opened_at: { type: string, format: date-time, nullable: true }
         failed_at: { type: string, format: date-time, nullable: true }
-        error_code:
-          type: string
-          nullable: true
-          description: >
-            Stable skip/fail code (for example opted_out, invalid_token, ttl_expired,
-            identity_unverified, cancelled, provider_error). Null after a successful send.
+        error_code: { type: string, nullable: true }
         error_message: { type: string, nullable: true }
         action_id: { type: string, nullable: true }
         action_clicked_at: { type: string, format: date-time, nullable: true }
-    MessageDeliveryList:
-      type: object
-      required: [deliveries]
-      properties:
-        deliveries:
-          type: array
-          items: { $ref: "#/components/schemas/DeliveryInspection" }
-        next_cursor:
-          type: string
-          description: Present when another page is available; pass as `cursor` on the next request
     MessageDetail:
       type: object
       properties:
         message_id: { type: string, format: uuid }
-        campaign_id:
-          type: string
-          format: uuid
-          nullable: true
-          description: >
-            Present when this Message was created by a Multi-send Campaign; null for
-            Single send and Broadcast.
         status:
           type: string
-          enum: [scheduled, preparing, processing, completed, failed, cancelled]
+          enum: [draft, scheduled, preparing, processing, completed, failed, cancelled]
         status_summary: { $ref: "#/components/schemas/MessageStatusSummary" }
         recipient: { type: object, additionalProperties: true, nullable: true }
         channel: { type: string }
@@ -2205,6 +2263,9 @@ components:
         targeting: { type: object, additionalProperties: true, nullable: true }
         timing: { type: object, additionalProperties: true }
         attribution: { type: object, additionalProperties: true }
+        deliveries:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryInspection" }
     BuiltinSegmentId:
       type: string
       description: >
