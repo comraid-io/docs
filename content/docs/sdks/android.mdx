@@ -412,15 +412,15 @@ are absent (`null`) when not set — never empty strings. `priority` is always `
 ## Deep links and rich fields
 
 API `content.push.deep_link` arrives in FCM data as `cr_deep_link`. On notification open,
-read it from the payload map passed through `EXTRA_DATA_JSON` (tap / action handlers) or
-from `RemoteMessageEvent.data` / `deepLink` when you own presentation.
+the SDK brings your launch activity forward and surfaces `deepLink` on the opened listener /
+`getInitialNotification`. The SDK does **not** fire `ACTION_VIEW` or route for you — navigate
+in the host (same model as iOS).
 
 - When FCM includes a system `notification` block, Android applies sound / tag /
-  notification count from the provider; the host still reads `cr_deep_link` on open for
-  in-app navigation.
+  notification count from the provider; read `RemoteMessageEvent.deepLink` (or
+  `cr_deep_link` on the payload) on open for in-app navigation.
 - When the SDK builds the tray notification (data-first payloads or action buttons), the
-  content intent uses `cr_deep_link` when it is a valid URI and launches it after the opened
-  ACK. Host apps still own intent-filter / routing setup.
+  trampoline still opens your app and delivers the same `deepLink` on the opened event.
 
 When the SDK draws the notification (action buttons, foreground display, or
 `presentNotification`) it also applies:
