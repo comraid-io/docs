@@ -1119,6 +1119,7 @@
 					"Campaigns"
 				],
 				"summary": "Get Campaign and child Messages",
+				"description": "Returns the Campaign, its child Messages, and `message_counts` keyed by Message status (`scheduled`, `preparing`, `processing`, `completed`, `failed`, `cancelled`).\n",
 				"operationId": "getCampaign",
 				"parameters": [
 					{
@@ -1133,7 +1134,7 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Campaign detail including child Messages",
+						"description": "Campaign detail including child Messages and per-status Message counts",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1146,6 +1147,48 @@
 						"$ref": "#/components/responses/Unauthorized"
 					},
 					"404": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/campaigns/{id}/cancel": {
+			"post": {
+				"tags": [
+					"Campaigns"
+				],
+				"summary": "Cancel every cancellable Message under a Campaign",
+				"description": "Cancels each child Message that is `scheduled`, `preparing`, or\n`processing` using the same rule as `cancelMessage`: Deliveries not yet\noffered to the Provider become `skipped` with reason `cancelled`;\nDeliveries already sent stay sent. Finished child Messages\n(`completed`, `failed`, or already `cancelled`) are left unchanged.\nReturns 409 when the Campaign has no cancellable Messages.\n",
+				"operationId": "cancelCampaign",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "At least one child Message was cancelled",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/CampaignCancelled"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
 						"$ref": "#/components/responses/Error"
 					}
 				}
@@ -3436,7 +3479,7 @@
 					"channel",
 					"recipients"
 				],
-				"description": "Multi-send body. Each recipient is one Contact (by External user ID) with its own Content. The API creates one Campaign and one Message per recipient.\n",
+				"description": "Multi-send body. Each recipient is one Contact (by External user ID) with its own Content. The API creates one Campaign and one Message per recipient. Recipients are capped at 10,000 (same Contact cap as Single-send `to.external_user_ids`).\n",
 				"properties": {
 					"channel": {
 						"type": "string",
@@ -3452,6 +3495,8 @@
 					"recipients": {
 						"type": "array",
 						"minItems": 1,
+						"maxItems": 10000,
+						"description": "Per-Contact Contents. Maximum 10,000 recipients.",
 						"items": {
 							"type": "object",
 							"required": [
@@ -3638,7 +3683,8 @@
 					"campaign_id",
 					"channel",
 					"status",
-					"messages"
+					"messages",
+					"message_counts"
 				],
 				"properties": {
 					"campaign_id": {
@@ -3667,6 +3713,9 @@
 					},
 					"message_count": {
 						"type": "integer"
+					},
+					"message_counts": {
+						"$ref": "#/components/schemas/CampaignMessageCounts"
 					},
 					"messages": {
 						"type": "array",
@@ -3702,6 +3751,55 @@
 								}
 							}
 						}
+					}
+				}
+			},
+			"CampaignMessageCounts": {
+				"type": "object",
+				"description": "Counts of child Messages under a Campaign, keyed by Message status. Every status key is always present (zero when none).\n",
+				"required": [
+					"scheduled",
+					"preparing",
+					"processing",
+					"completed",
+					"failed",
+					"cancelled"
+				],
+				"properties": {
+					"scheduled": {
+						"type": "integer"
+					},
+					"preparing": {
+						"type": "integer"
+					},
+					"processing": {
+						"type": "integer"
+					},
+					"completed": {
+						"type": "integer"
+					},
+					"failed": {
+						"type": "integer"
+					},
+					"cancelled": {
+						"type": "integer"
+					}
+				}
+			},
+			"CampaignCancelled": {
+				"type": "object",
+				"required": [
+					"campaign_id",
+					"cancelled_count"
+				],
+				"properties": {
+					"campaign_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"cancelled_count": {
+						"type": "integer",
+						"description": "Number of child Messages cancelled by this request"
 					}
 				}
 			},
