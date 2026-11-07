@@ -707,10 +707,10 @@ back to the matching `aps` fields:
 `priority` travel on the event for parity; they are not drawn into local iOS
 content.
 
-<Callout title="Images and buttons need a Notification Service Extension">
-ComRaid marks a push as `mutable-content` when it has an image or action
-buttons. iOS only shows the image — and, on a fresh device, the
-`comraid.actions` buttons — when a Notification Service Extension adds them.
+<Callout title="Delivered, images, and buttons need a Notification Service Extension">
+ComRaid always sets `mutable-content` on alert Notifications. A Notification
+Service Extension is required for **delivered** ACKs when the app is in the
+background or killed, and for images / cold-device `comraid.actions` buttons.
 Full setup for Expo, bare React Native, and native iOS:
 [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
 </Callout>

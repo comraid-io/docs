@@ -33,11 +33,15 @@ dependencies {
 ```
 
 Declare `com.comraid.android.internal.ComraidMessagingService` (or a subclass) in the host
-manifest for FCM token rotation (`onPushTokenRefresh`), remote display (including action
-buttons), and durable delivered/opened ACKs. Configure FCM credentials under Push → Push
-settings → Platforms → **Android — FCM**. Related:
-[Push providers](/get-started/push-providers),
-[Notifications](/guides/notifications).
+manifest for FCM token rotation (`onPushTokenRefresh`), remote display, and durable
+delivered/opened ACKs. ComRaid never sends an FCM `notification` block on Android: every
+alert Notification is a data message, and this service presents it (title, body, image,
+actions, Category channel, sound, badge, grouping) and enqueues a delivered ACK — including
+when the app is in the background or was swiped closed (as long as the OS delivers FCM).
+Data-only Notifications are never shown. React Native on Android uses the same native
+service. Configure FCM credentials under Push → Push settings → Platforms → **Android — FCM**.
+Related: [Push providers](/get-started/push-providers), [Notifications](/guides/notifications),
+[Acknowledgements](/guides/acknowledgements).
 
 ## Getting started
 

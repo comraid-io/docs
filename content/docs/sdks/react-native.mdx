@@ -129,8 +129,10 @@ await ComRaid.logout(); // Subscription becomes Inactive
 Migrating from `@react-native-firebase/messaging` or Notifee? See
 [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase) (migrate-only —
 do not run two messaging services). Data-only Content:
-[Notifications](/guides/notifications). iOS images and cold-device action buttons
-need a Notification Service Extension — see
+[Notifications](/guides/notifications). On Android, the native messaging service
+presents alert Notifications and acks delivered in the background. On iOS,
+delivered (and images / cold-device action buttons) need a Notification Service
+Extension — see
 [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
 
 ## SubscribeBanner

@@ -27,7 +27,7 @@ await ComRaid.acknowledgeOpened(deliveryId, attributionToken, 'accept');
 await ComRaid.flushAcks();
 ```
 
-Native enqueue/flush helps only after the OS invokes app code. It does not promise killed-app receipt counts when the OS never wakes the app.
+On Android, `ComraidMessagingService` presents the Notification and enqueues the delivered ACK from a background or cold process (config from on-device storage). On iOS, alert pushes always carry `mutable-content`; delivered from background or killed requires a [Notification Service Extension](/guides/ios-images-and-action-buttons). Force-stopped Android apps and devices that treat swipe-away as force-stop still receive nothing from FCM.
 
 ## Mark delivered
 

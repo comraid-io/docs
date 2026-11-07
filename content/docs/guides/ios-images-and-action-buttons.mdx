@@ -3,9 +3,9 @@ title: Images and action buttons (iOS)
 description: Add a Notification Service Extension so iOS shows push images and cold-device action buttons — Expo, bare React Native, and native iOS.
 ---
 
-ComRaid marks a push as `mutable-content` when it has an image or action buttons. iOS only shows the image — and, on a device that has not seen the buttons yet, the action buttons — when a **Notification Service Extension** enriches the notification before the system displays it.
+ComRaid always sets `mutable-content` on alert Notifications so a **Notification Service Extension** can run. iOS only shows the image — and, on a device that has not seen the buttons yet, the action buttons — when the extension enriches the notification before the system displays it.
 
-Without the extension, OS-drawn alerts still show title, body, sound, badge, subtitle and thread. Images are missing, and action buttons may be missing the first time that category appears on the device. The extension also sends the **delivered** ACK for those mutable-content pushes (queued on failure) so delivery tracking does not depend on the host's `didReceiveRemoteNotification`.
+Without the extension, OS-drawn alerts still show title, body, sound, badge, subtitle and thread. Images are missing, action buttons may be missing the first time that category appears on the device, and **delivered** is not acknowledged from the background or a killed app. The extension sends the delivered ACK (queued on failure) so delivery tracking does not depend on the host's `didReceiveRemoteNotification`.
 
 Use `RemoteNotificationDisplay.enrich` (or the ObjC bridge) inside the extension. Pass the same App Group id you use as `storageSuiteName` in `configure` / `ComRaid.initialize` so the extension can read SDK config and the durable ACK queue. Images download over HTTP(S) with a 10 s timeout and a 5 MB cap (JPEG, PNG, GIF, or HEIC); on failure the notification shows without the attachment. Sister pages: [iOS SDK](/sdks/ios), [React Native SDK](/sdks/react-native), [Notifications](/guides/notifications).
 
