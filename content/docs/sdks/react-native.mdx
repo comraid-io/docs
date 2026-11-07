@@ -43,8 +43,9 @@ the [Android](/sdks/android) / [iOS](/sdks/ios) SDK pages for provider wiring.
             "defaultNotificationColor": "#111827"
           },
           "ios": {
-            "storageSuiteName": "com.example.app.comraid",
-            "apnsEnvironment": "sandbox"
+            "storageSuiteName": "group.com.example.app.comraid",
+            "apnsEnvironment": "sandbox",
+            "notificationServiceExtension": true
           }
         }
       ]
@@ -67,10 +68,12 @@ The plugin:
 - Adds iOS `UIBackgroundModes` `remote-notification`
 - Optionally sets `aps-environment` when `ios.apnsEnvironment` is `sandbox` or
   `production`
+- With `ios.storageSuiteName`, adds the App Group entitlement on the main app
 - With `ios.notificationServiceExtension: true`, adds a Notification Service
-  Extension for push images and cold-device action buttons, registers it with EAS
-  Build, and links the `ComRaid` pod — see
-  [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons)
+  Extension for push images, cold-device action buttons, and delivered ACK
+  (passes `storageSuiteName` into `RemoteNotificationDisplay.enrich`, App Group
+  on the extension), registers it with EAS Build, and links the `ComRaid` pod —
+  see [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons)
 
 ## Getting started
 
@@ -262,7 +265,7 @@ native SDKs. Does not register a Subscription — call
 | `options.android.defaultChannelName` | `string` | no | Android notification channel name |
 | `options.android.smallIconResourceName` | `string` | no | Drawable resource name for the small icon |
 | `options.ios.apnsEnvironment` | `'sandbox' \| 'production'` | yes on iOS | APNs environment |
-| `options.ios.storageSuiteName` | `string` | no | Optional iOS storage suite |
+| `options.ios.storageSuiteName` | `string` | no | App Group id shared with the Notification Service Extension (delivered ACK + durable queue) |
 
 **Returns:** `Promise<void>`
 
