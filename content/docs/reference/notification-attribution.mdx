@@ -27,14 +27,16 @@ Before send, ComRaid adds attribution identifiers to the FCM/APNs data payload. 
 - `cr_delivery_id` — per-Endpoint Delivery attempt.
 - `cr_attribution_token` — opaque token for Delivery acknowledgements and product joins.
 
-When the Notification includes action buttons, or is a Data-only Notification, the FCM payload has no system notification block. ComRaid then injects display helpers for the app-rendered path:
+Android FCM payloads never include a system `notification` block. Every Android Notification is a data message; the Android SDK presents non–Data-only alerts and injects display helpers:
 
 - `cr_title`, `cr_body`, optional `cr_image_url` / `cr_android_channel_id`
 - `cr_actions` — JSON string of `[{ "id", "text", "icon?" }]`
-- optional `cr_sound`, `cr_badge` (integer as a string), `cr_thread_id`, and `cr_priority` (`normal` only; absent means high). APNs Data-only payloads carry the same keys except `cr_priority`.
-- `cr_data_only` — `"true"` for a Data-only Notification
+- optional `cr_sound`, `cr_subtitle`, `cr_badge` (integer as a string), `cr_thread_id`, and `cr_priority` (`normal` only; absent means high)
+- `cr_data_only` — `"true"` for a Data-only Notification (never auto-shown)
 
-First-class `content.push.deep_link` is delivered as `cr_deep_link` in the same FCM/APNs data payload (alongside attribution keys). Apps read it on open to navigate; ComRaid does not auto-route. When the OS draws the notification, `sound`, `subtitle`, `badge` and `thread_id` map to provider presentation (APNs / FCM Android notification) instead of `cr_*` keys.
+APNs alert Notifications keep presentation in `aps` (sound, subtitle, badge, thread-id). APNs Data-only payloads carry the same `cr_*` presentation hints except `cr_priority` / `cr_android_channel_id`. Alert APNs always sets `mutable-content` so a Notification Service Extension can ack delivered.
+
+First-class `content.push.deep_link` is delivered as `cr_deep_link` in the same FCM/APNs data payload (alongside attribution keys). Apps read it on open to navigate; ComRaid does not auto-route.
 
 See [React Native SDK](/sdks/react-native) for displaying those buttons and [Acknowledgements](/guides/acknowledgements) for recording which button was tapped.
 
