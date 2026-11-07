@@ -522,7 +522,7 @@ const campaign = await comraid.request({
 const preview = await comraid.request({
   method: "POST",
   path: "/messages/targeting/preview",
-  body: { targeting: { everyone: true } },
+  body: { everyone: true },
   idempotencyKey: comraid.createIdempotencyKey(),
 });
 ```
