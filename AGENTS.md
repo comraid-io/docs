@@ -41,7 +41,7 @@ pnpm run check:all
 pnpm run build        # opennextjs-cloudflare build → build:next (check:all + sync:openapi + next build) → .open-next/
 ```
 
-Cloudflare hosting uses **`@opennextjs/cloudflare`** (`wrangler.jsonc` → `.open-next/worker.js` + `.open-next/assets`). Prefer `pnpm run build:cloudflare` / `preview` / `deploy:staging` over raw `wrangler deploy`. See README cutover notes (ticket 13) before flipping docs.comraid.io.
+Cloudflare hosting uses **`@opennextjs/cloudflare`** (`wrangler.jsonc` → `.open-next/worker.js` + `.open-next/assets`). Prefer `pnpm run build:cloudflare` / `preview` / `deploy:staging` over raw `wrangler deploy`. Workers Builds deploys `main` to docs.comraid.io; keep the static-assets incremental cache in `open-next.config.ts` (see README → Production).
 
 ## Checks
 
