@@ -315,8 +315,8 @@ report failed and skipped counts. Delivery outcomes include `sent`, `delivered`,
 | `messageId` | `string` | yes | Message id. |
 | `options.signal` | `AbortSignal` | no | Cancellation. |
 
-**Returns:** `Promise<MessageCancelled>`. Only a `scheduled` Message can be cancelled;
-any other status rejects with a 409 conflict.
+**Returns:** `Promise<MessageCancelled>`. Cancel works while the Message is
+`scheduled`, `preparing`, or `processing`; finished statuses reject with a 409 conflict.
 
 ### Contacts and attributes
 

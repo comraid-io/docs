@@ -226,14 +226,14 @@ A `send_at_local` Message stays `scheduled` until that clock time first occurs a
 
 ## Cancel
 
-Cancel a Message only while it is still `scheduled`. Once it is `preparing` or `processing`, cancel returns `409 conflict`.
+Cancel a Message while it is `scheduled`, `preparing`, or `processing`. Queued Deliveries (including local-time ones waiting on a future `available_at`) become `skipped` with reason `cancelled`; Deliveries already sent stay sent and cannot be recalled. This is how you stop a wrong local-time send during its ~26h window.
 
 ```http
 POST https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7/cancel
 Authorization: Bearer cr_sk_...
 ```
 
-On success the body reports `status: "cancelled"`. If the Message is already completed, failed, or cancelled, the API returns `409 conflict`.
+On success the body reports `status: "cancelled"`. Sent and skipped counts stay visible on the Message. If the Message is already completed, failed, or cancelled, the API returns `409 conflict`.
 
 ## Preview targeting
 
@@ -256,7 +256,7 @@ The preview response returns contact and active-endpoint counts (optionally spli
 ## Lifecycle and outcomes
 
 - Single send: create → `processing` (or `scheduled`). Broadcast: create → `preparing` (or `scheduled` → `preparing` at send time) → `processing`. Inspect with GET.
-- Cancel works only while a Message is `scheduled`; any other status returns 409.
+- Cancel works while a Message is `scheduled`, `preparing`, or `processing`; finished statuses return 409.
 - Message statuses: `scheduled`, `preparing` (resolving recipients), `processing` (sending), `completed`, `failed`, `cancelled`. A finished Message with at least one successful Delivery is `completed` and reports failed and skipped counts; one that reached nobody is `failed`.
 - Delivery outcomes: `queued`, `processing`, `sent` (Provider accepted), `delivered` (device ACK), `opened`, `failed` (tried and could not complete), `skipped` (never offered to the Provider — cancel, Inactive Endpoint, Opted out, Category preference block, invalid token, and equivalents).
 - `priority` is `high` or `normal`. It defaults to `high`, or to `normal` for a Data-only Notification: FCM deprioritizes apps whose high-priority pushes show nothing. Pass `priority: "high"` on a Data-only Notification only when it must arrive immediately.
