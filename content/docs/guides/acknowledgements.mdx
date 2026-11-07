@@ -74,9 +74,13 @@ Content-Type: application/json
 
 ## Behavior
 
-- Both endpoints are safe to retry — timestamps are set once.
+- Both endpoints are safe to retry — timestamps are set once. A repeat ack returns **200** with the **stored** Delivery status (not the requested one when they differ; delivered never downgrades opened).
+- Acks are accepted for **30 days** after the Delivery's `sent_at` (or creation time when it was never sent). Later requests, and acks for a deleted Project, return **410**.
+- An ack on a `skipped` or `failed` Delivery returns **409**.
+- Unknown `action_id` on opened → **400**. Bad or missing attribution token → **401**.
+- Official SDKs drop 4xx responses from the durable ack queue (no endless retry on client errors).
 - Marking opened also marks delivered.
 - Send the Delivery-scoped attribution token from the payload (`cr_delivery_id`, `cr_attribution_token`) — do not ship your Project API key in the mobile binary.
 - On React Native, prefer `ComRaid.acknowledgeDelivered` / `acknowledgeOpened` so the native durable queue can flush retries across restarts.
 
-Acknowledgements are telemetry about communication, not proof of purchase or conversion. Store product conversions in your own database using attribution IDs. Schemas: [API Reference](/reference/api).
+Acknowledgements are telemetry about communication, not proof of purchase or conversion. Store product conversions in your own database using attribution IDs. Schemas: [markDeliveryDelivered](/reference/api/deliveries/markDeliveryDelivered), [markDeliveryOpened](/reference/api/deliveries/markDeliveryOpened).

@@ -730,6 +730,9 @@ paths:
       description: >
         Records that the device acknowledged receipt. Provider acceptance alone
         is status `sent`; this route advances the Delivery to `delivered`.
+        Acks are accepted for 30 days after `sent_at` (or Delivery creation when
+        unsent). Repeat acks return 200 with the stored status. SDKs drop 4xx
+        responses from the ack queue.
       operationId: markDeliveryDelivered
       security: []
       parameters:
@@ -742,16 +745,40 @@ paths:
               $ref: "#/components/schemas/DeliveryAck"
       responses:
         "200":
-          description: Acknowledged as delivered
+          description: >
+            Acknowledged. Body `status` is the stored Delivery status (may already
+            be `opened` when a delivered ack cannot downgrade).
+        "400":
+          $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          description: Delivery is skipped or failed and cannot be acknowledged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "410":
+          description: >
+            Acknowledgement window expired (30 days after send, or create when
+            unsent), or the Project is deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
 
   /deliveries/{id}/opened:
     post:
       tags: [Deliveries]
       summary: Mark delivery opened
+      description: >
+        Records that the device opened the Notification (optionally with an
+        action button). Acks are accepted for 30 days after `sent_at` (or Delivery
+        creation when unsent). Repeat acks return 200 with the stored status.
+        Unknown `action_id` values return 400. SDKs drop 4xx responses from the
+        ack queue.
       operationId: markDeliveryOpened
       security: []
       parameters:
@@ -764,11 +791,31 @@ paths:
               $ref: "#/components/schemas/DeliveryAck"
       responses:
         "200":
-          description: Acknowledged
+          description: Acknowledged. Body `status` is the stored Delivery status.
+        "400":
+          description: Invalid request or `action_id` not defined on this Notification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          description: Delivery is skipped or failed and cannot be acknowledged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "410":
+          description: >
+            Acknowledgement window expired (30 days after send, or create when
+            unsent), or the Project is deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
 
   /mobile/notification-categories:
     get:
@@ -1946,14 +1993,17 @@ components:
     MessageStatusSummary:
       type: object
       description: >
-        Per-Message Delivery rollups. `sent` is Provider-accepted handoff only and
-        must not be treated as device receipt. `delivered` counts Deliveries with
-        `received_at` set (API field `delivered_at`) or `opened_at` set, so an
-        open without a prior delivered ACK still counts as reached. `opened` is
-        open/action ACK. `ctr` is opened ÷ delivered (0 when delivered is 0) and
-        therefore never exceeds 100%. `failure_reasons` counts failed Deliveries
-        by `error_code` (unknown when missing). Time-series charts and
-        per-attempt history are out of V1 for this summary.
+        Per-Message Delivery rollups. Counts nest: `sent` is every Delivery the
+        Provider accepted (`sent_at` set, or status sent/delivered/opened),
+        including ones later delivered or opened; `delivered` is part of `sent`
+        and `opened` is part of `delivered`. `failed` and `skipped` are separate
+        end states; `queued` and `processing` are in-flight. `total` is the
+        Delivery row count. `delivered` uses `received_at` (API `delivered_at`)
+        or `opened_at`, so an open without a prior delivered ACK still counts as
+        reached. `ctr` is opened ÷ delivered (0 when delivered is 0) and never
+        exceeds 100%. `failure_reasons` counts failed Deliveries by `error_code`
+        (unknown when missing). Time-series charts and per-attempt history are
+        out of V1 for this summary.
       properties:
         status: { type: string }
         humanized_status: { type: string }
@@ -1962,19 +2012,27 @@ components:
         sent:
           type: integer
           description: >
-            Deliveries currently in status sent (Provider accepted). Not device
-            receipt — do not infer delivered from sent.
+            Deliveries the Provider accepted (`sent_at` set or status in
+            sent/delivered/opened). Nested: includes later delivered and opened
+            outcomes. Not device receipt alone — do not infer delivered from sent.
         delivered:
           type: integer
           description: >
             Deliveries with a delivered timestamp or an opened timestamp
             (opened-without-delivered still counts, so CTR cannot exceed 100%).
+            Nested under sent.
         opened:
           type: integer
-          description: Deliveries with open/action acknowledgement
+          description: >
+            Deliveries with open/action acknowledgement. Nested under delivered.
         failed: { type: integer }
         skipped: { type: integer }
         remaining: { type: integer }
+        total:
+          type: integer
+          description: >
+            Delivery row count for the Message. With nesting,
+            queued + processing + failed + skipped + sent equals total.
         ctr:
           type: number
           format: double
@@ -2022,6 +2080,13 @@ components:
       type: object
       properties:
         message_id: { type: string, format: uuid }
+        campaign_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >
+            Present when this Message was created by a Multi-send Campaign; null for
+            Single send and Broadcast.
         status:
           type: string
           enum: [scheduled, preparing, processing, completed, failed, cancelled]
