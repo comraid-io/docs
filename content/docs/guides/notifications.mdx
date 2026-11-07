@@ -209,7 +209,7 @@ GET https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7
 Authorization: Bearer cr_sk_...
 ```
 
-The response includes `status_summary` (counts for `sent`, `delivered`, `opened`, `failed`, `skipped`, and optional `action_clicks`), timing, and attribution (`message_id`). When the Notification declared actions, `status_summary.action_clicks` maps each action `id` to how many Deliveries recorded that button (first click per Delivery). Browse the full schema under Messages in the [API Reference](/reference/api/messages/getMessage).
+The response includes `status_summary` (nested counts for `sent`, `delivered`, and `opened`, plus `failed`, `skipped`, `total`, and optional `action_clicks`), timing, and attribution (`message_id`). Counts nest: `sent` is every Delivery the Provider accepted (including later delivered or opened); `delivered` is part of `sent` and `opened` is part of `delivered`; `failed` and `skipped` are separate end states; `total` is the Delivery row count. When the Notification declared actions, `status_summary.action_clicks` maps each action `id` to how many Deliveries recorded that button (first click per Delivery). Browse the full schema under Messages in the [API Reference](/reference/api/messages/getMessage).
 
 ## List Deliveries
 
