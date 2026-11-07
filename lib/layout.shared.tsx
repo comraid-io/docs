@@ -26,6 +26,10 @@ export function baseOptions(): BaseLayoutProps {
 				url: apiBase,
 				external: true,
 			},
+			{
+				text: 'Privacy',
+				url: '/privacy',
+			},
 		],
 	};
 }
