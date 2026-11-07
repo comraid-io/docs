@@ -263,12 +263,12 @@ status leaves `preparing`; an audience that matches nobody ends as `failed`.
 
 | Param | Type | Required | Description |
 |-------|------|----------|-------------|
-| `input.recipients` | `PushMultiSendRecipient[]` | yes | Non-empty; each entry has `external_user_id` + `content` (and optional per-recipient `ttl`, `collapse_key`, …). |
+| `input.recipients` | `PushMultiSendRecipient[]` | yes | Non-empty; max 10,000. Each entry has `external_user_id` + `content` (and optional per-recipient `ttl`, `collapse_key`, …). |
 | `input.name` | `string` | no | Campaign name. |
 | `input.idempotencyKey` | `string` | no | Idempotency key. |
 | `input.signal` | `AbortSignal` | no | Cancellation. |
 
-**Returns:** `Promise<CampaignAccepted>` (`campaign_id`, per-Message statuses, …).
+**Returns:** `Promise<CampaignAccepted>` (`campaign_id`, per-Message statuses, …). Recipients are capped at 10,000.
 
 #### `comraid.push.uploadMedia(file, options)` → OpenAPI [`uploadMedia`](/reference/api/media/uploadMedia)
 
@@ -514,6 +514,7 @@ clients (Android / iOS / React Native SDKs), not this API-key package.
 | Contacts | `putContactChannelOptOut` | [`PUT /contacts/{external_user_id}/opt-outs/{channel}`](/reference/api/contacts/putContactChannelOptOut) |
 | Messages | `previewTargeting` | [`POST /messages/targeting/preview`](/reference/api/messages/previewTargeting) |
 | Campaigns | `getCampaign` | [`GET /campaigns/{id}`](/reference/api/campaigns/getCampaign) |
+| Campaigns | `cancelCampaign` | [`POST /campaigns/{id}/cancel`](/reference/api/campaigns/cancelCampaign) |
 | Deliveries | `markDeliveryDelivered` | [`POST /deliveries/{id}/delivered`](/reference/api/deliveries/markDeliveryDelivered) |
 | Deliveries | `markDeliveryOpened` | [`POST /deliveries/{id}/opened`](/reference/api/deliveries/markDeliveryOpened) |
 | Mobile | `mobileListCategories` | [`GET /mobile/notification-categories`](/reference/api/mobile/mobileListCategories) |

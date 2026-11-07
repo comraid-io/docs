@@ -189,7 +189,7 @@ Content-Type: application/json
 }
 ```
 
-A successful create returns `202 Accepted` with `campaign_id`, rollup `status`, `message_count`, and per-recipient child Message rows. Full create and poll schemas are in the [API Reference](/reference/api/campaigns/createCampaign). Inspect later with [`GET /campaigns/{id}`](/reference/api/campaigns/getCampaign). Child Messages use the same outcome vocabulary as Single send and Broadcast.
+A successful create returns `202 Accepted` with `campaign_id`, rollup `status`, `message_count`, and per-recipient child Message rows. Recipients are capped at **10,000** (same Contact cap as Single send). Full create and poll schemas are in the [API Reference](/reference/api/campaigns/createCampaign). Inspect later with [`GET /campaigns/{id}`](/reference/api/campaigns/getCampaign). Child Messages use the same outcome vocabulary as Single send and Broadcast.
 
 ## Response
 
@@ -197,6 +197,7 @@ Successful Message creates return `202 Accepted` after durable persistence and q
 
 - **Single send:** the body includes `message_id`, rollup `status`, `delivery_count`, and per-recipient rows. A list of `external_user_ids` is capped at 10,000.
 - **Broadcast:** the body includes only `message_id` and status `preparing` (or `scheduled`). ComRaid builds the audience in the background, so there is no Contact cap and no `delivery_count` in the response. Read counts with `GET /messages/{id}` once the status leaves `preparing`. Sending starts while later parts of a large audience are still being built. A Broadcast whose audience matches nobody ends as `failed`.
+- **Multi-send:** `recipients` is capped at 10,000. The create body includes `campaign_id`, rollup `status`, `message_count`, and per-recipient child Message rows.
 
 Full create and poll schemas are in the [API Reference](/reference/api/messages/createMessage).
 
@@ -210,6 +211,17 @@ Authorization: Bearer cr_sk_...
 ```
 
 The response includes `status_summary` (counts for `sent`, `delivered`, `opened`, `failed`, `skipped`, and optional `action_clicks`), timing, attribution ids, and a `deliveries` array. When the Notification declared actions, `status_summary.action_clicks` maps each action `id` to how many Deliveries recorded that button (first click per Delivery). Per-row `action_id` appears after an opened ack with that id — see [Acknowledgements](/guides/acknowledgements). Browse the full schema under Messages in the [API Reference](/reference/api/messages/getMessage).
+
+## Get Campaign
+
+Poll a Multi-send Campaign and its child Messages.
+
+```http
+GET https://api.comraid.io/campaigns/0a1b2c3d-4e5f-6789-abcd-ef0123456789
+Authorization: Bearer cr_sk_...
+```
+
+The response includes rollup `status`, `message_count`, `message_counts` (per Message status: `scheduled`, `preparing`, `processing`, `completed`, `failed`, `cancelled`), and the child Message rows. Full schema: [`getCampaign`](/reference/api/campaigns/getCampaign).
 
 ## Scheduling
 
@@ -234,6 +246,15 @@ Authorization: Bearer cr_sk_...
 ```
 
 On success the body reports `status: "cancelled"`. Sent and skipped counts stay visible on the Message. If the Message is already completed, failed, or cancelled, the API returns `409 conflict`.
+
+Cancel every cancellable child Message under a Campaign with the same rule:
+
+```http
+POST https://api.comraid.io/campaigns/0a1b2c3d-4e5f-6789-abcd-ef0123456789/cancel
+Authorization: Bearer cr_sk_...
+```
+
+On success the body reports `campaign_id` and `cancelled_count`. Finished child Messages stay as they are. If none are cancellable, the API returns `409 conflict`. Schema: [`cancelCampaign`](/reference/api/campaigns/cancelCampaign).
 
 ## Preview targeting
 
