@@ -1,17 +1,37 @@
 ---
 title: Rate limits
-description: Request quotas and retry guidance.
+description: Request quotas, send capacity, and retry guidance.
 ---
 
-Operational rate limits protect publishable mobile endpoints. Limits are scoped by project and client IP, and return a clear 429 when exceeded.
+Operational rate limits protect public API and mobile endpoints. Limits are fixed operational safeguards (not plan tiers or billing quotas). Over the limit, the API returns `429` with `Retry-After`.
+
+## Send capacity
+
+One worker is sized to target about **10,000 Provider sends per second** for a single Project (FCM's per-project quota), with a per-Project token bucket and batched Delivery status writes. The **measured** end-to-end figure on a production-sized Railway service is **pending load test** — Docs will state that number when the run is recorded (never "millions"). Multi-worker scale-out is later.
 
 ## Overview
 
-ComRaid applies Redis-backed fixed-window rate limits to public mobile routes that only require a publishable `X-ComRaid-App-Id`. These are operational safeguards, not billing quotas.
+ComRaid applies Redis-backed fixed-window rate limits:
 
-- Scoped by project (from the App ID) and client IP (via `X-Forwarded-For` / `X-Real-IP` when present).
-- Each route has its own counter and limit.
-- Default window is `1m`.
+- **Public product API** (API key): scoped per API key. Contact routes and the remaining product routes (`/messages`, `/campaigns`, `/segments`, `/media`) each use their own bucket.
+- **Mobile SDK** (publishable `X-ComRaid-App-Id`): scoped by project and client IP.
+- Default window is `1m` unless noted.
+
+Dashboard session APIs have separate auth and import limits; they are not listed here.
+
+## Public API (API key)
+
+Per API key, per one-minute window. Two keys never share a bucket. Limits are configurable by ComRaid (env), not per plan.
+
+| Route group | Paths | Default limit |
+|-------------|-------|---------------|
+| Contacts | `/contacts`, `/endpoints`, contact opt-outs and preferences | 300 / min |
+| Messages | `/messages` | 300 / min |
+| Campaigns | `/campaigns` | 300 / min |
+| Segments | `/segments` | 300 / min |
+| Media | `/media` | 60 / min |
+
+Media uploads use a tighter bucket so a single key cannot flood object storage. Message creates and sends share the Messages bucket.
 
 ## Mobile endpoints
 
@@ -22,14 +42,18 @@ Default limits per project + IP, per one-minute window:
 | GET | `/mobile/notification-categories` | 120 / min |
 | POST | `/mobile/subscriptions` | 30 / min |
 | POST | `/mobile/subscriptions/{id}/token` | 30 / min |
-| POST | `/mobile/subscriptions/{id}/session` | 30 / min |
+| POST | `/mobile/subscriptions/{id}/session` | 6 / min |
 | POST | `/mobile/subscriptions/{id}/login` | 20 / min |
 | POST | `/mobile/subscriptions/{id}/logout` | 30 / min |
 | POST | `/mobile/subscriptions/{id}/opt-out` | 30 / min |
 | POST | `/mobile/subscriptions/{id}/opt-in` | 30 / min |
 | PUT | `/mobile/subscriptions/{id}/attributes` | 30 / min |
 
-Token rotation and session share the subscribe bucket (30 / min). Login is stricter (20 / min). Product API key routes, Dashboard session APIs, and delivery acknowledgements are not covered by these mobile limits. Full request and response schemas for every Mobile operation live in the [API Reference](/reference/api).
+Token rotation shares the subscribe bucket (30 / min). Session has its own bucket (6 / min; the SDK calls it at most once per foreground, debounced to about every 30 minutes). Login is stricter (20 / min). Product API key routes and Dashboard session APIs are not covered by these mobile limits.
+
+### Delivery acknowledgements
+
+Delivered and opened acknowledgements are limited to 300 / min per App ID and IP. Full request and response schemas for every Mobile operation live in the [API Reference](/reference/api).
 
 ## Over-limit response
 
@@ -44,9 +68,11 @@ Content-Type: application/json
   "error": {
     "code": "rate_limited",
     "message": "Too many requests. Retry after 42 seconds.",
-    "request_id": "req_..."
+    "request_id": "hostname/abc123-000001"
   }
 }
 ```
+
+If the limiter itself is temporarily unavailable, the API returns `503` with code `service_unavailable`. Retry with backoff; the SDKs do this for you.
 
 See [Errors](/reference/errors) for the shared error shape and status codes.

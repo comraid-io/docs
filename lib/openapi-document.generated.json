@@ -210,7 +210,7 @@
 									"attributes": {
 										"type": "object",
 										"additionalProperties": true,
-										"description": "Free-form messaging audience key/value pairs (prefer PUT /contacts/{external_user_id} with attributes)"
+										"description": "Free-form Customer-supplied Attribute key/value pairs (prefer PUT /contacts/{external_user_id} with attributes).\nKeys must be non-empty and ≤ 128 characters; values ≤ 4KB serialized; at most 200 keys per Contact.\nA JSON `null` value removes that Attribute.\n"
 									}
 								}
 							}
@@ -228,8 +228,14 @@
 							}
 						}
 					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
+					},
+					"413": {
+						"$ref": "#/components/responses/Error"
 					}
 				}
 			}
@@ -390,6 +396,37 @@
 			}
 		},
 		"/contacts/{external_user_id}/endpoints": {
+			"get": {
+				"tags": [
+					"Endpoints"
+				],
+				"summary": "List endpoints for a Contact",
+				"description": "Returns Endpoints for the Contact identified by `external_user_id`. Provider tokens (`address`) are omitted.\n",
+				"operationId": "listContactEndpoints",
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/ExternalUserId"
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Endpoint list",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/EndpointListResponse"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			},
 			"post": {
 				"tags": [
 					"Endpoints"
@@ -482,11 +519,73 @@
 			}
 		},
 		"/messages": {
+			"get": {
+				"tags": [
+					"Messages"
+				],
+				"summary": "List Messages",
+				"description": "Lists Project Messages. Omit `status` for Push history (excludes `draft` and archived Drafts). Pass `status=draft` for the Drafts list.\n",
+				"operationId": "listMessages",
+				"parameters": [
+					{
+						"name": "status",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"draft",
+								"scheduled",
+								"preparing",
+								"processing",
+								"completed",
+								"failed",
+								"cancelled"
+							]
+						},
+						"description": "Filter by Message status. `draft` returns only non-archived Drafts. Other values never include drafts. Omit for Push history.\n"
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 50
+						}
+					},
+					{
+						"name": "offset",
+						"in": "query",
+						"schema": {
+							"type": "integer",
+							"minimum": 0,
+							"default": 0
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Message list",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MessageList"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					}
+				}
+			},
 			"post": {
 				"tags": [
 					"Messages"
 				],
-				"summary": "Create or schedule a message (Single send or Broadcast)",
+				"summary": "Create or schedule a message (Single send, Broadcast, or Draft)",
 				"operationId": "createMessage",
 				"parameters": [
 					{
@@ -511,20 +610,34 @@
 				},
 				"responses": {
 					"202": {
-						"description": "Accepted (new create or idempotent replay of a completed key). Replay returns the original MessageAccepted body.\n",
+						"description": "Accepted (new create or idempotent replay of a completed key). Replay returns the original MessageAccepted body. A Single send is built inside the request and returns `delivery_count` and `recipients`. A Broadcast returns status `preparing` without them: the worker builds its audience in chunks, and `GET /messages/{id}` reports counts once it leaves `preparing`. A Broadcast whose audience matches nobody ends as `failed` instead of returning 422 `no_active_endpoints`. A Draft (`draft: true`) returns status `draft` without delivery counts.\n",
 						"content": {
 							"application/json": {
 								"schema": {
 									"$ref": "#/components/schemas/MessageAccepted"
 								},
 								"examples": {
-									"queued": {
+									"singleSend": {
 										"value": {
 											"message_id": "0a1b2c3d-4e5f-6789-abcd-ef0123456789",
 											"channel": "push",
-											"status": "queued",
+											"status": "processing",
 											"delivery_count": 1,
 											"recipients": []
+										}
+									},
+									"broadcast": {
+										"value": {
+											"message_id": "1b2c3d4e-5f60-789a-bcde-f0123456789a",
+											"channel": "push",
+											"status": "preparing"
+										}
+									},
+									"draft": {
+										"value": {
+											"message_id": "2c3d4e5f-6071-89ab-cdef-0123456789ab",
+											"channel": "push",
+											"status": "draft"
 										}
 									}
 								}
@@ -554,7 +667,7 @@
 				"tags": [
 					"Messages"
 				],
-				"summary": "Preview targeting audience",
+				"summary": "Preview Broadcast targeting",
 				"description": "Evaluates a Broadcast targeting selector without creating a message. `platforms` is preview-only and filters endpoint counts; it is not a targeting selector and must not be sent under `targeting` on create.\n",
 				"operationId": "previewTargeting",
 				"requestBody": {
@@ -566,7 +679,7 @@
 							},
 							"examples": {
 								"builtinSegment": {
-									"summary": "Built-in subscribed audience",
+									"summary": "Built-in subscribed Segment",
 									"value": {
 										"segment_id": "seg_sys_subscribed",
 										"platforms": [
@@ -699,7 +812,7 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Notification detail including status summary and deliveries",
+						"description": "Notification detail including status summary (Deliveries are listed separately)",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -715,6 +828,244 @@
 						"$ref": "#/components/responses/Error"
 					}
 				}
+			},
+			"patch": {
+				"tags": [
+					"Messages"
+				],
+				"summary": "Update a Draft",
+				"description": "Edits a Message in `draft` status. Requires the `updated_at` loaded from GET (optimistic concurrency); a stale value returns 409. Non-draft Messages return 409.\n",
+				"operationId": "updateDraft",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/MessageDraftUpdate"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Updated Draft",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MessageDetail"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			},
+			"delete": {
+				"tags": [
+					"Messages"
+				],
+				"summary": "Archive a Draft",
+				"description": "Archives a Draft (`deleted_at`). Non-draft Messages return 409. Archived Drafts are omitted from lists and GET returns 404.\n",
+				"operationId": "archiveDraft",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Archived",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"message_id": {
+											"type": "string",
+											"format": "uuid"
+										},
+										"status": {
+											"type": "string",
+											"enum": [
+												"draft"
+											]
+										},
+										"archived": {
+											"type": "boolean"
+										}
+									}
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/messages/{id}/send": {
+			"post": {
+				"tags": [
+					"Messages"
+				],
+				"summary": "Send a Draft",
+				"description": "Runs full create validation on a Draft, then moves the same Message row to `scheduled` or `preparing`. The Message ID does not change.\n",
+				"operationId": "sendDraft",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"202": {
+						"description": "Draft accepted for send",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MessageAccepted"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"$ref": "#/components/responses/Error"
+					},
+					"422": {
+						"$ref": "#/components/responses/ValidationError"
+					}
+				}
+			}
+		},
+		"/messages/{id}/deliveries": {
+			"get": {
+				"tags": [
+					"Messages"
+				],
+				"summary": "List Deliveries for a Message",
+				"description": "Cursor-paged Deliveries for one Message. Order is `created_at ASC, id ASC`.\nPass `next_cursor` from a previous response as `cursor` to continue.\nFilter by Delivery `status` and Endpoint `platform` when set.\n",
+				"operationId": "listMessageDeliveries",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 100,
+							"default": 50
+						}
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string"
+						},
+						"description": "Opaque cursor from a previous `next_cursor`"
+					},
+					{
+						"name": "status",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"$ref": "#/components/schemas/DeliveryStatus"
+						}
+					},
+					{
+						"name": "platform",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"android",
+								"ios"
+							]
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Page of Deliveries",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MessageDeliveryList"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
 			}
 		},
 		"/messages/{id}/cancel": {
@@ -722,8 +1073,8 @@
 				"tags": [
 					"Messages"
 				],
-				"summary": "Cancel a queued, scheduled, or processing message",
-				"description": "Stops work that has not entered provider dispatch. Already-sent\ndeliveries are not recalled. Unstarted deliveries are marked skipped.\n",
+				"summary": "Cancel a Message while scheduled, preparing, or processing",
+				"description": "Cancels a Message while it is `scheduled`, `preparing`, or `processing`.\nDeliveries not yet offered to the Provider become `skipped` with reason\n`cancelled`; Deliveries already sent stay sent. A finished Message\n(`completed`, `failed`, or already `cancelled`) returns 409.\n",
 				"operationId": "cancelMessage",
 				"parameters": [
 					{
@@ -816,13 +1167,13 @@
 												{
 													"message_id": "11111111-1111-4111-8111-111111111111",
 													"external_user_id": "user_a",
-													"status": "queued",
+													"status": "processing",
 													"delivery_count": 1
 												},
 												{
 													"message_id": "22222222-2222-4222-8222-222222222222",
 													"external_user_id": "user_b",
-													"status": "queued",
+													"status": "processing",
 													"delivery_count": 1
 												}
 											]
@@ -856,6 +1207,7 @@
 					"Campaigns"
 				],
 				"summary": "Get Campaign and child Messages",
+				"description": "Returns the Campaign, its child Messages, `message_counts` keyed by Message status (`scheduled`, `preparing`, `processing`, `completed`, `failed`, `cancelled`), and `delivery_totals` (nested Delivery rollups + CTR summed across child Messages; same nesting as Message `status_summary`).\n",
 				"operationId": "getCampaign",
 				"parameters": [
 					{
@@ -870,7 +1222,7 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Campaign detail including child Messages",
+						"description": "Campaign detail including child Messages, Message counts, and Delivery totals",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -883,6 +1235,48 @@
 						"$ref": "#/components/responses/Unauthorized"
 					},
 					"404": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/campaigns/{id}/cancel": {
+			"post": {
+				"tags": [
+					"Campaigns"
+				],
+				"summary": "Cancel every cancellable Message under a Campaign",
+				"description": "Cancels each child Message that is `scheduled`, `preparing`, or\n`processing` using the same rule as `cancelMessage`: Deliveries not yet\noffered to the Provider become `skipped` with reason `cancelled`;\nDeliveries already sent stay sent. Finished child Messages\n(`completed`, `failed`, or already `cancelled`) are left unchanged.\nReturns 409 when the Campaign has no cancellable Messages.\n",
+				"operationId": "cancelCampaign",
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "At least one child Message was cancelled",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/CampaignCancelled"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
 						"$ref": "#/components/responses/Error"
 					}
 				}
@@ -1058,7 +1452,7 @@
 					"Deliveries"
 				],
 				"summary": "Mark delivery delivered (device acknowledgement)",
-				"description": "Records that the device acknowledged receipt. Provider acceptance alone is status `sent`; this route advances the Delivery to `delivered`.\n",
+				"description": "Records that the device acknowledged receipt. Provider acceptance alone is status `sent`; this route advances the Delivery to `delivered`. Acks are accepted for 30 days after `sent_at` (or Delivery creation when unsent). Repeat acks return 200 with the stored status. SDKs drop 4xx responses from the ack queue.\n",
 				"operationId": "markDeliveryDelivered",
 				"security": [],
 				"parameters": [
@@ -1078,13 +1472,36 @@
 				},
 				"responses": {
 					"200": {
-						"description": "Acknowledged as delivered"
+						"description": "Acknowledged. Body `status` is the stored Delivery status (may already be `opened` when a delivered ack cannot downgrade).\n"
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
 					"404": {
 						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Delivery is skipped or failed and cannot be acknowledged",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"410": {
+						"description": "Acknowledgement window expired (30 days after send, or create when unsent), or the Project is deleted\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					}
 				}
 			}
@@ -1095,6 +1512,7 @@
 					"Deliveries"
 				],
 				"summary": "Mark delivery opened",
+				"description": "Records that the device opened the Notification (optionally with an action button). Acks are accepted for 30 days after `sent_at` (or Delivery creation when unsent). Repeat acks return 200 with the stored status. Unknown `action_id` values return 400. SDKs drop 4xx responses from the ack queue.\n",
 				"operationId": "markDeliveryOpened",
 				"security": [],
 				"parameters": [
@@ -1114,13 +1532,43 @@
 				},
 				"responses": {
 					"200": {
-						"description": "Acknowledged"
+						"description": "Acknowledged. Body `status` is the stored Delivery status."
+					},
+					"400": {
+						"description": "Invalid request or `action_id` not defined on this Notification",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
 					"404": {
 						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Delivery is skipped or failed and cannot be acknowledged",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"410": {
+						"description": "Acknowledgement window expired (30 days after send, or create when unsent), or the Project is deleted\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					}
 				}
 			}
@@ -1225,7 +1673,7 @@
 					"Mobile"
 				],
 				"summary": "Register or refresh a device subscription (FCM token)",
-				"description": "Registers a push token (201) or refreshes an owned active row (200).\nPresent subscription_credential to update in place. Without ownership of an\nexisting active token, ComRaid deactivates and unbinds the previous endpoint\n(last-writer-wins) and issues a new subscription_id plus credential.\nsubscription_credential is returned only when newly issued.\n",
+				"description": "Registers a push token (201) or refreshes an owned active row (200).\nPresent subscription_credential to update in place. Without ownership of an\nexisting active token that already has a credential, ComRaid deactivates the\nprevious endpoint (last-writer-wins) and issues a new subscription_id plus\ncredential. A credential-less Endpoint (API / Dashboard / CSV import) holding\nthe same token is taken over in place: same subscription_id and Contact, with a\nnewly issued subscription_credential.\nsubscription_credential is returned only when newly issued.\nAccepts Contact Properties (locale, timezone, language, country) and\nSubscription Properties (app_version, sdk_version, device.os/os_version/model).\nCreate sets first_app_version and session_count=1; refresh updates current_*\nProperties and preserves first_app_version (does not increment session_count).\n",
 				"operationId": "mobileRegisterSubscription",
 				"security": [
 					{
@@ -1304,7 +1752,7 @@
 					"Mobile"
 				],
 				"summary": "Attach a contact identity to a subscription",
-				"description": "Upserts a contact for external_user_id and binds this subscription.\nRequires subscription_credential once one has been issued.\nWhen the project has identity_verification_required, jwt (RS256 JWT for Identity\nverification) is mandatory and must verify. When optional, omit jwt for an\nunverified bind, but any supplied invalid jwt is rejected (never downgraded).\n",
+				"description": "Upserts a contact for external_user_id and binds this subscription.\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\nWhen the project has identity_verification_required, jwt (RS256 JWT for Identity\nverification) is mandatory and must verify. When optional, omit jwt for an\nunverified bind, but any supplied invalid jwt is rejected (never downgraded).\n",
 				"operationId": "mobileSubscriptionLogin",
 				"security": [
 					{
@@ -1367,6 +1815,16 @@
 					"404": {
 						"$ref": "#/components/responses/Error"
 					},
+					"409": {
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
 					"429": {
 						"$ref": "#/components/responses/RateLimited"
 					},
@@ -1385,7 +1843,7 @@
 					"Mobile"
 				],
 				"summary": "Replace the push token on an existing subscription",
-				"description": "Identity-preserving token rotation. Requires subscription_credential.\nKeeps subscription_id, contact association, verification, and delivery history.\nRejects the request when the new token is already owned by another active subscription.\n",
+				"description": "Identity-preserving token rotation. Requires a matching subscription_credential\n(credential-less Endpoints return 401). Inactive Subscriptions return 409\n(`subscription_inactive`). Keeps subscription_id, contact association, verification,\nand delivery history. Another active holder of the new token is made Inactive.\nAlso refreshes Subscription and Contact Properties when provided (does not increment session_count).\n",
 				"operationId": "mobileReplaceSubscriptionToken",
 				"security": [
 					{
@@ -1440,7 +1898,103 @@
 						"$ref": "#/components/responses/Error"
 					},
 					"409": {
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimited"
+					},
+					"500": {
 						"$ref": "#/components/responses/Error"
+					},
+					"503": {
+						"$ref": "#/components/responses/ServiceUnavailable"
+					}
+				}
+			}
+		},
+		"/mobile/subscriptions/{id}/session": {
+			"post": {
+				"tags": [
+					"Mobile"
+				],
+				"summary": "Record an SDK session and refresh Properties",
+				"description": "Increments Subscription `session_count`, advances `last_seen_at` / Contact\n`last_active_at`, and upserts first-class Properties (timezone, locale, language,\ncountry, app/OS versions). Distinct from customer Attributes.\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\n",
+				"operationId": "mobileSubscriptionSession",
+				"security": [
+					{
+						"mobileAppId": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/MobileSessionRequest"
+							},
+							"example": {
+								"subscription_credential": "high-entropy-secret",
+								"app_version": "2.0.0",
+								"locale": "en-US",
+								"timezone": "America/New_York",
+								"language": "en",
+								"country": "US",
+								"device": {
+									"os": "Android",
+									"os_version": "14",
+									"model": "Pixel 8"
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Session recorded",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/MobileSessionResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					},
 					"429": {
 						"$ref": "#/components/responses/RateLimited"
@@ -1460,7 +2014,7 @@
 					"Mobile"
 				],
 				"summary": "Make a subscription Inactive",
-				"description": "Marks the Subscription Inactive (`is_active=false`) so it receives nothing.\nRequires subscription_credential once one has been issued.\n",
+				"description": "Marks the Subscription Inactive (`is_active=false`) and clears its\nsubscription credential so the old row cannot be reused. The SDK must\nimmediately register a fresh Subscription on a new Anonymous contact.\nRequires a matching subscription_credential (credential-less Endpoints return 401).\n",
 				"operationId": "mobileSubscriptionLogout",
 				"security": [
 					{
@@ -1536,7 +2090,7 @@
 					"Mobile"
 				],
 				"summary": "Opt the Contact out of a Channel",
-				"description": "Records Opted out for the Subscription's Contact on the given Channel (push in V1).\nIndependent of Inactive: works after Logout while the credential remains valid.\n",
+				"description": "Records Opted out for the Subscription's Contact on the given Channel (push in V1).\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\n",
 				"operationId": "mobileSubscriptionOptOut",
 				"security": [
 					{
@@ -1584,6 +2138,16 @@
 					"404": {
 						"$ref": "#/components/responses/Error"
 					},
+					"409": {
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
 					"429": {
 						"$ref": "#/components/responses/RateLimited"
 					}
@@ -1596,7 +2160,7 @@
 					"Mobile"
 				],
 				"summary": "Clear Opted out for a Channel",
-				"description": "Clears Opted out for the Subscription's Contact on the given Channel (push in V1).\nIndependent of Inactive: works after Logout while the credential remains valid.\n",
+				"description": "Clears Opted out for the Subscription's Contact on the given Channel (push in V1).\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\n",
 				"operationId": "mobileSubscriptionOptIn",
 				"security": [
 					{
@@ -1643,6 +2207,89 @@
 					},
 					"404": {
 						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimited"
+					}
+				}
+			}
+		},
+		"/mobile/subscriptions/{id}/attributes": {
+			"put": {
+				"tags": [
+					"Mobile"
+				],
+				"summary": "Upsert Contact Attributes for a logged-in Subscription",
+				"description": "Upserts Attributes on the Subscription's Contact. Requires App ID auth and a valid\nsubscription credential (credential-less Endpoints return 401). Inactive Subscriptions\nreturn 409 (`subscription_inactive`). The Contact must be logged in (have an\nexternal_user_id); anonymous Subscriptions are rejected. JWT is not accepted on this\ncall — use Login first. Same attribute upsert semantics as\nPUT /contacts/{external_user_id}/attributes, including JSON `null` to remove an Attribute.\n",
+				"operationId": "mobileSubscriptionUpsertAttributes",
+				"security": [
+					{
+						"mobileAppId": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/MobileAttributesUpsertRequest"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Updated",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ContactResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"403": {
+						"$ref": "#/components/responses/Error"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Subscription is Inactive (`subscription_inactive`)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					},
 					"429": {
 						"$ref": "#/components/responses/RateLimited"
@@ -1811,12 +2458,13 @@
 						"type": "object",
 						"required": [
 							"code",
-							"message"
+							"message",
+							"request_id"
 						],
 						"properties": {
 							"code": {
 								"type": "string",
-								"description": "Stable machine-readable error code"
+								"description": "Stable machine-readable error code. Routing/framework codes include not_found (404), method_not_allowed (405), and internal_error (500).\n"
 							},
 							"message": {
 								"type": "string",
@@ -1824,7 +2472,7 @@
 							},
 							"request_id": {
 								"type": "string",
-								"description": "Optional request correlation id when available"
+								"description": "Request correlation id; matches the X-Request-Id response header. Quote it when contacting support.\n"
 							}
 						}
 					}
@@ -1866,17 +2514,48 @@
 					},
 					"app_version": {
 						"type": "string",
-						"description": "Stored under metadata.app_version when provided"
+						"description": "Subscription Property current_app_version (and first_app_version on create). Also stored under metadata.app_version for legacy clients.\n"
+					},
+					"sdk_version": {
+						"type": "string",
+						"description": "Subscription Property sdk_version"
+					},
+					"locale": {
+						"type": "string",
+						"description": "Contact Property locale (BCP 47), e.g. en-US"
+					},
+					"timezone": {
+						"type": "string",
+						"description": "Contact Property timezone (IANA), e.g. America/New_York"
+					},
+					"language": {
+						"type": "string",
+						"description": "Contact Property language (ISO 639), e.g. en"
+					},
+					"country": {
+						"type": "string",
+						"description": "Contact Property country (ISO 3166-1 alpha-2), e.g. US"
 					},
 					"device": {
 						"type": "object",
 						"additionalProperties": true,
-						"description": "Stored under metadata.device when provided"
+						"description": "Device facts. Recognized keys os, os_version, model become Subscription Properties; the whole object is also stored under metadata.device.\n",
+						"properties": {
+							"os": {
+								"type": "string"
+							},
+							"os_version": {
+								"type": "string"
+							},
+							"model": {
+								"type": "string"
+							}
+						}
 					},
 					"metadata": {
 						"type": "object",
 						"additionalProperties": true,
-						"description": "Free-form metadata merged with device and app_version"
+						"description": "Free-form metadata merged with device and app_version (not Properties)"
 					},
 					"subscription_credential": {
 						"type": "string",
@@ -1919,9 +2598,35 @@
 					"app_version": {
 						"type": "string"
 					},
+					"sdk_version": {
+						"type": "string"
+					},
+					"locale": {
+						"type": "string"
+					},
+					"timezone": {
+						"type": "string"
+					},
+					"language": {
+						"type": "string"
+					},
+					"country": {
+						"type": "string"
+					},
 					"device": {
 						"type": "object",
-						"additionalProperties": true
+						"additionalProperties": true,
+						"properties": {
+							"os": {
+								"type": "string"
+							},
+							"os_version": {
+								"type": "string"
+							},
+							"model": {
+								"type": "string"
+							}
+						}
 					},
 					"metadata": {
 						"type": "object",
@@ -1930,6 +2635,72 @@
 					"subscription_credential": {
 						"type": "string",
 						"description": "Required ownership credential for this subscription"
+					}
+				}
+			},
+			"MobileSessionRequest": {
+				"type": "object",
+				"required": [
+					"subscription_credential"
+				],
+				"properties": {
+					"subscription_credential": {
+						"type": "string"
+					},
+					"app_version": {
+						"type": "string"
+					},
+					"sdk_version": {
+						"type": "string"
+					},
+					"locale": {
+						"type": "string"
+					},
+					"timezone": {
+						"type": "string"
+					},
+					"language": {
+						"type": "string"
+					},
+					"country": {
+						"type": "string"
+					},
+					"device": {
+						"type": "object",
+						"additionalProperties": true,
+						"properties": {
+							"os": {
+								"type": "string"
+							},
+							"os_version": {
+								"type": "string"
+							},
+							"model": {
+								"type": "string"
+							}
+						}
+					}
+				}
+			},
+			"MobileSessionResponse": {
+				"type": "object",
+				"required": [
+					"subscription_id",
+					"session_count",
+					"last_seen_at"
+				],
+				"properties": {
+					"subscription_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"session_count": {
+						"type": "integer",
+						"minimum": 1
+					},
+					"last_seen_at": {
+						"type": "string",
+						"format": "date-time"
 					}
 				}
 			},
@@ -2119,6 +2890,23 @@
 					}
 				}
 			},
+			"MobileAttributesUpsertRequest": {
+				"type": "object",
+				"required": [
+					"subscription_credential",
+					"attributes"
+				],
+				"properties": {
+					"subscription_credential": {
+						"type": "string"
+					},
+					"attributes": {
+						"type": "object",
+						"additionalProperties": true,
+						"description": "Free-form Customer-supplied Attribute key/value pairs. Keys ≤ 128 chars;\nvalues ≤ 4KB serialized; ≤ 200 keys per Contact. JSON `null` removes that Attribute.\n"
+					}
+				}
+			},
 			"MobileChannelOptOutResponse": {
 				"type": "object",
 				"required": [
@@ -2241,10 +3029,20 @@
 						"type": "string"
 					},
 					"locale": {
-						"type": "string"
+						"type": "string",
+						"description": "Contact Property locale"
 					},
 					"timezone": {
-						"type": "string"
+						"type": "string",
+						"description": "Contact Property timezone (IANA)"
+					},
+					"language": {
+						"type": "string",
+						"description": "Contact Property language"
+					},
+					"country": {
+						"type": "string",
+						"description": "Contact Property country"
 					},
 					"metadata": {
 						"type": "object",
@@ -2253,7 +3051,7 @@
 					"attributes": {
 						"type": "object",
 						"additionalProperties": true,
-						"description": "Free-form messaging audience key/value pairs; keys auto-register as project attribute definitions"
+						"description": "Customer-supplied Attributes (not SDK Properties); keys auto-register as project attribute definitions"
 					}
 				}
 			},
@@ -2264,10 +3062,20 @@
 						"type": "string"
 					},
 					"locale": {
-						"type": "string"
+						"type": "string",
+						"description": "Contact Property locale"
 					},
 					"timezone": {
-						"type": "string"
+						"type": "string",
+						"description": "Contact Property timezone (IANA)"
+					},
+					"language": {
+						"type": "string",
+						"description": "Contact Property language"
+					},
+					"country": {
+						"type": "string",
+						"description": "Contact Property country"
 					},
 					"metadata": {
 						"type": "object",
@@ -2276,7 +3084,7 @@
 					"attributes": {
 						"type": "object",
 						"additionalProperties": true,
-						"description": "Free-form messaging audience key/value pairs; omitted keys are left unchanged"
+						"description": "Customer-supplied Attributes (not SDK Properties); omitted keys are left unchanged"
 					}
 				}
 			},
@@ -2470,14 +3278,70 @@
 					}
 				}
 			},
+			"EndpointSummary": {
+				"type": "object",
+				"required": [
+					"endpoint_id",
+					"channel",
+					"provider",
+					"is_active"
+				],
+				"properties": {
+					"endpoint_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"channel": {
+						"type": "string"
+					},
+					"provider": {
+						"type": "string"
+					},
+					"platform": {
+						"type": "string",
+						"nullable": true
+					},
+					"is_active": {
+						"type": "boolean"
+					},
+					"created_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"last_seen_at": {
+						"type": "string",
+						"format": "date-time",
+						"nullable": true
+					}
+				}
+			},
+			"EndpointListResponse": {
+				"type": "object",
+				"required": [
+					"endpoints"
+				],
+				"properties": {
+					"endpoints": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/EndpointSummary"
+						}
+					}
+				}
+			},
 			"MessageCreate": {
 				"type": "object",
 				"required": [
 					"channel",
 					"content"
 				],
-				"description": "Single send uses `to.external_user_ids`. Broadcast uses `targeting` with exactly one of `everyone`, `segment_id`, or `rules`. Do not put preview-only `platforms` on targeting — platform filters for sends live under `content.push.platforms`.\n",
+				"description": "Single send uses `to.external_user_ids`. Broadcast uses `targeting` with exactly one of `everyone`, `segment_id`, or `rules`. Do not put preview-only `platforms` on targeting — platform filters for sends live under `content.push.platforms`. Raw provider tokens are not a public targeting field. `to.endpoint_ids` is rejected. Set `draft: true` to save a Draft (title and body required; audience optional; Broadcast everyone or segment only; not Data-only).\n",
 				"properties": {
+					"draft": {
+						"type": "boolean",
+						"default": false,
+						"description": "When true, save as a Draft (`status: draft`) instead of sending. Audience may be empty. Limited to push Broadcast everyone or segment_id.\n"
+					},
 					"channel": {
 						"type": "string",
 						"enum": [
@@ -2514,16 +3378,36 @@
 						"enum": [
 							"high",
 							"normal"
-						]
+						],
+						"description": "Default `high`, or `normal` when `content.push.data_only` is true."
+					},
+					"ttl": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 2419200,
+						"description": "Time-to-live in seconds from send time (or from `send_at` when scheduled). Default 86400 (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`. `0` means send now and do not store (FCM `ttl: 0s`, APNs `apns-expiration: 0`); the worker offers once and does not retry. For TTL greater than 0, Deliveries past expiry are skipped as `ttl_expired`.\n"
+					},
+					"collapse_key": {
+						"type": "string",
+						"maxLength": 64,
+						"description": "Collapse key so later sends with the same key replace earlier ones on device. Mapped to FCM `collapse_key` and APNs `apns-collapse-id`.\n"
 					},
 					"data": {
 						"type": "object",
-						"additionalProperties": true
+						"additionalProperties": true,
+						"description": "Custom push data. Keys must not start with the reserved `cr_` prefix.\n"
 					},
 					"send_at": {
 						"type": "string",
 						"format": "date-time",
-						"nullable": true
+						"nullable": true,
+						"description": "Absolute UTC send time. Mutually exclusive with `send_at_local`.\n"
+					},
+					"send_at_local": {
+						"type": "string",
+						"nullable": true,
+						"description": "Local wall-clock datetime without timezone (e.g. `2026-10-22T09:00:00`). Delivered when that clock time occurs in each recipient Contact's `timezone` Property. Contacts without a timezone (or with an invalid IANA name) fall back to UTC. Mutually exclusive with `send_at`.\n",
+						"example": "2026-10-22T09:00:00"
 					},
 					"content": {
 						"type": "object",
@@ -2533,11 +3417,13 @@
 						"properties": {
 							"push": {
 								"type": "object",
-								"required": [
-									"title",
-									"body"
-								],
+								"description": "Push Content. When `data_only` is false or omitted, `title` and `body` are required. When `data_only` is true, top-level Message `data` must be a non-empty object; `title`/`body` are optional app hints and actions remain allowed. The Provider does not present system tray UI for data-only.\n",
 								"properties": {
+									"data_only": {
+										"type": "boolean",
+										"default": false,
+										"description": "When true, deliver a Data-only Notification: no APNs alert and no system tray UI from the Provider (optional title/body/actions are app/SDK hints). Requires non-empty Message `data`. Android alerts always omit the FCM `notification` block regardless (ADR 0014 — the SDK presents `cr_*` data messages).\n"
+									},
 									"title": {
 										"type": "string"
 									},
@@ -2547,7 +3433,34 @@
 									"image_url": {
 										"type": "string",
 										"nullable": true,
-										"description": "Public HTTPS URL for rich push images. Upload via POST /media or supply an existing CDN URL.\n"
+										"pattern": "^https?://",
+										"description": "Public http(s) URL for rich push images. Upload via POST /media or supply an existing CDN URL.\n"
+									},
+									"deep_link": {
+										"type": "string",
+										"nullable": true,
+										"description": "First-class deep link / launch URL delivered as `cr_deep_link` in the push data payload for both Android and iOS.\n"
+									},
+									"sound": {
+										"type": "string",
+										"nullable": true,
+										"description": "Custom notification sound resource name packaged in the app. When omitted, APNs uses `default`.\n"
+									},
+									"subtitle": {
+										"type": "string",
+										"nullable": true,
+										"description": "iOS alert subtitle (ignored on Android system notifications)."
+									},
+									"badge": {
+										"type": "integer",
+										"nullable": true,
+										"minimum": 0,
+										"description": "iOS app icon badge. On Android, sent as `cr_badge` for the SDK-drawn tray (notification count when the launcher supports it).\n"
+									},
+									"thread_id": {
+										"type": "string",
+										"nullable": true,
+										"description": "iOS `thread-id` for notification grouping. On Android, mapped to the notification tag.\n"
 									},
 									"platforms": {
 										"type": "array",
@@ -2574,6 +3487,151 @@
 					}
 				}
 			},
+			"MessageDraftUpdate": {
+				"type": "object",
+				"required": [
+					"updated_at",
+					"content"
+				],
+				"description": "Draft edit body. `updated_at` must match the value from GET (409 when stale). Same Draft shape rules as create with `draft: true`.\n",
+				"properties": {
+					"updated_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Optimistic concurrency token from the loaded Draft."
+					},
+					"channel": {
+						"type": "string",
+						"enum": [
+							"push"
+						]
+					},
+					"targeting": {
+						"$ref": "#/components/schemas/TargetingSpec"
+					},
+					"category": {
+						"type": "string"
+					},
+					"type": {
+						"type": "string"
+					},
+					"name": {
+						"type": "string"
+					},
+					"priority": {
+						"type": "string",
+						"enum": [
+							"high",
+							"normal"
+						]
+					},
+					"ttl": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 2419200
+					},
+					"collapse_key": {
+						"type": "string",
+						"maxLength": 64
+					},
+					"data": {
+						"type": "object",
+						"additionalProperties": true
+					},
+					"send_at": {
+						"type": "string",
+						"format": "date-time",
+						"nullable": true
+					},
+					"send_at_local": {
+						"type": "string",
+						"nullable": true
+					},
+					"content": {
+						"type": "object",
+						"required": [
+							"push"
+						],
+						"properties": {
+							"push": {
+								"type": "object",
+								"properties": {
+									"title": {
+										"type": "string"
+									},
+									"body": {
+										"type": "string"
+									},
+									"image_url": {
+										"type": "string",
+										"nullable": true,
+										"pattern": "^https?://"
+									},
+									"deep_link": {
+										"type": "string",
+										"nullable": true
+									},
+									"sound": {
+										"type": "string",
+										"nullable": true
+									},
+									"subtitle": {
+										"type": "string",
+										"nullable": true
+									},
+									"badge": {
+										"type": "integer",
+										"nullable": true,
+										"minimum": 0
+									},
+									"thread_id": {
+										"type": "string",
+										"nullable": true
+									},
+									"platforms": {
+										"type": "array",
+										"items": {
+											"type": "string",
+											"enum": [
+												"android",
+												"ios"
+											]
+										}
+									},
+									"actions": {
+										"type": "array",
+										"maxItems": 3,
+										"items": {
+											"$ref": "#/components/schemas/PushAction"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"MessageList": {
+				"type": "object",
+				"properties": {
+					"messages": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"additionalProperties": true
+						}
+					},
+					"total": {
+						"type": "integer"
+					},
+					"limit": {
+						"type": "integer"
+					},
+					"offset": {
+						"type": "integer"
+					}
+				}
+			},
 			"MessageAccepted": {
 				"type": "object",
 				"required": [
@@ -2592,20 +3650,22 @@
 					"status": {
 						"type": "string",
 						"enum": [
-							"queued",
+							"draft",
 							"scheduled",
+							"preparing",
 							"processing",
 							"completed",
-							"partial_complete",
 							"failed",
 							"cancelled"
 						]
 					},
 					"delivery_count": {
-						"type": "integer"
+						"type": "integer",
+						"description": "Single send only. Absent for Broadcasts, which are built after the response."
 					},
 					"recipients": {
 						"type": "array",
+						"description": "Single send only. Absent for Broadcasts.",
 						"items": {
 							"type": "object",
 							"additionalProperties": true
@@ -2619,7 +3679,7 @@
 					"channel",
 					"recipients"
 				],
-				"description": "Multi-send body. Each recipient is one Contact (by External user ID) with its own Content. The API creates one Campaign and one Message per recipient.\n",
+				"description": "Multi-send body. Each recipient is one Contact (by External user ID) with its own Content. The API creates one Campaign and one Message per recipient. Recipients are capped at 10,000 (same Contact cap as Single-send `to.external_user_ids`).\n",
 				"properties": {
 					"channel": {
 						"type": "string",
@@ -2635,6 +3695,8 @@
 					"recipients": {
 						"type": "array",
 						"minItems": 1,
+						"maxItems": 10000,
+						"description": "Per-Contact Contents. Maximum 10,000 recipients.",
 						"items": {
 							"type": "object",
 							"required": [
@@ -2659,11 +3721,23 @@
 									"enum": [
 										"high",
 										"normal"
-									]
+									],
+									"description": "Default `high`, or `normal` when `content.push.data_only` is true."
+								},
+								"ttl": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 2419200,
+									"description": "Per-recipient TTL in seconds (default 86400). `0` means send now and do not store (same as Message `ttl`).\n"
+								},
+								"collapse_key": {
+									"type": "string",
+									"maxLength": 64
 								},
 								"data": {
 									"type": "object",
-									"additionalProperties": true
+									"additionalProperties": true,
+									"description": "Custom push data. Keys must not start with the reserved `cr_` prefix.\n"
 								},
 								"content": {
 									"type": "object",
@@ -2673,11 +3747,13 @@
 									"properties": {
 										"push": {
 											"type": "object",
-											"required": [
-												"title",
-												"body"
-											],
+											"description": "Per-recipient Push Content. Same `data_only` rules as Message create: title/body required unless `data_only` is true (then recipient `data` must be a non-empty object).\n",
 											"properties": {
+												"data_only": {
+													"type": "boolean",
+													"default": false,
+													"description": "When true, Data-only Notification for this recipient; no system tray UI from the Provider. Requires non-empty recipient `data`.\n"
+												},
 												"title": {
 													"type": "string"
 												},
@@ -2685,6 +3761,28 @@
 													"type": "string"
 												},
 												"image_url": {
+													"type": "string",
+													"nullable": true,
+													"pattern": "^https?://"
+												},
+												"deep_link": {
+													"type": "string",
+													"nullable": true
+												},
+												"sound": {
+													"type": "string",
+													"nullable": true
+												},
+												"subtitle": {
+													"type": "string",
+													"nullable": true
+												},
+												"badge": {
+													"type": "integer",
+													"nullable": true,
+													"minimum": 0
+												},
+												"thread_id": {
 													"type": "string",
 													"nullable": true
 												},
@@ -2736,7 +3834,6 @@
 							"queued",
 							"processing",
 							"completed",
-							"partial_complete",
 							"failed",
 							"cancelled"
 						]
@@ -2764,11 +3861,10 @@
 								"status": {
 									"type": "string",
 									"enum": [
-										"queued",
 										"scheduled",
+										"preparing",
 										"processing",
 										"completed",
-										"partial_complete",
 										"failed",
 										"cancelled"
 									]
@@ -2787,7 +3883,9 @@
 					"campaign_id",
 					"channel",
 					"status",
-					"messages"
+					"messages",
+					"message_counts",
+					"delivery_totals"
 				],
 				"properties": {
 					"campaign_id": {
@@ -2803,7 +3901,6 @@
 							"queued",
 							"processing",
 							"completed",
-							"partial_complete",
 							"failed",
 							"cancelled"
 						]
@@ -2817,6 +3914,12 @@
 					},
 					"message_count": {
 						"type": "integer"
+					},
+					"message_counts": {
+						"$ref": "#/components/schemas/CampaignMessageCounts"
+					},
+					"delivery_totals": {
+						"$ref": "#/components/schemas/CampaignDeliveryTotals"
 					},
 					"messages": {
 						"type": "array",
@@ -2833,11 +3936,10 @@
 								"status": {
 									"type": "string",
 									"enum": [
-										"queued",
 										"scheduled",
+										"preparing",
 										"processing",
 										"completed",
-										"partial_complete",
 										"failed",
 										"cancelled"
 									]
@@ -2856,6 +3958,101 @@
 					}
 				}
 			},
+			"CampaignDeliveryTotals": {
+				"type": "object",
+				"description": "Nested Delivery rollups summed over every child Message of the Campaign. Same nesting as Message `status_summary`: delivered ⊆ sent, opened ⊆ delivered; `ctr` is opened ÷ delivered (0 when delivered is 0).\n",
+				"required": [
+					"sent",
+					"delivered",
+					"opened",
+					"failed",
+					"skipped",
+					"total",
+					"ctr"
+				],
+				"properties": {
+					"queued": {
+						"type": "integer"
+					},
+					"processing": {
+						"type": "integer"
+					},
+					"sent": {
+						"type": "integer"
+					},
+					"failed": {
+						"type": "integer"
+					},
+					"skipped": {
+						"type": "integer"
+					},
+					"remaining": {
+						"type": "integer"
+					},
+					"delivered": {
+						"type": "integer"
+					},
+					"opened": {
+						"type": "integer"
+					},
+					"total": {
+						"type": "integer"
+					},
+					"ctr": {
+						"type": "number",
+						"format": "double"
+					}
+				}
+			},
+			"CampaignMessageCounts": {
+				"type": "object",
+				"description": "Counts of child Messages under a Campaign, keyed by Message status. Every status key is always present (zero when none).\n",
+				"required": [
+					"scheduled",
+					"preparing",
+					"processing",
+					"completed",
+					"failed",
+					"cancelled"
+				],
+				"properties": {
+					"scheduled": {
+						"type": "integer"
+					},
+					"preparing": {
+						"type": "integer"
+					},
+					"processing": {
+						"type": "integer"
+					},
+					"completed": {
+						"type": "integer"
+					},
+					"failed": {
+						"type": "integer"
+					},
+					"cancelled": {
+						"type": "integer"
+					}
+				}
+			},
+			"CampaignCancelled": {
+				"type": "object",
+				"required": [
+					"campaign_id",
+					"cancelled_count"
+				],
+				"properties": {
+					"campaign_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"cancelled_count": {
+						"type": "integer",
+						"description": "Number of child Messages cancelled by this request"
+					}
+				}
+			},
 			"DeliveryStatus": {
 				"type": "string",
 				"description": "Customer-facing Delivery outcome. `sent` means the Provider accepted the handoff; `delivered` means the device acknowledged receipt; `opened` is open/action ACK. `failed` is tried and could not complete; `skipped` was never offered to the Provider (cancel, Inactive, Opted out, preference block, invalid token, contact mismatch, and equivalents).\n",
@@ -2869,8 +4066,51 @@
 					"skipped"
 				]
 			},
+			"MessagePlatformStatusSummary": {
+				"type": "object",
+				"description": "Nested Delivery rollups for one Endpoint platform (`android` or `ios`). Same nesting and CTR rules as the Message totals; android and ios counts sum to the top-level totals when every Delivery Endpoint is android or ios.\n",
+				"properties": {
+					"queued": {
+						"type": "integer"
+					},
+					"processing": {
+						"type": "integer"
+					},
+					"sent": {
+						"type": "integer",
+						"description": "Deliveries the Provider accepted on this platform. Nested: includes later delivered and opened outcomes.\n"
+					},
+					"delivered": {
+						"type": "integer",
+						"description": "Deliveries with a delivered or opened timestamp on this platform. Nested under sent.\n"
+					},
+					"opened": {
+						"type": "integer",
+						"description": "Deliveries with open/action acknowledgement on this platform. Nested under delivered.\n"
+					},
+					"failed": {
+						"type": "integer"
+					},
+					"skipped": {
+						"type": "integer"
+					},
+					"remaining": {
+						"type": "integer"
+					},
+					"total": {
+						"type": "integer",
+						"description": "Delivery row count for this platform."
+					},
+					"ctr": {
+						"type": "number",
+						"format": "double",
+						"description": "Opened ÷ delivered for this platform. Zero when delivered is zero.\n"
+					}
+				}
+			},
 			"MessageStatusSummary": {
 				"type": "object",
+				"description": "Per-Message Delivery rollups. Counts nest: `sent` is every Delivery the Provider accepted (`sent_at` set, or status sent/delivered/opened), including ones later delivered or opened; `delivered` is part of `sent` and `opened` is part of `delivered`. `failed` and `skipped` are separate end states; `queued` and `processing` are in-flight. `total` is the Delivery row count. `delivered` uses `received_at` (API `delivered_at`) or `opened_at`, so an open without a prior delivered ACK still counts as reached. `ctr` is opened ÷ delivered (0 when delivered is 0) and never exceeds 100%. `android` and `ios` repeat the same nested counts split by the Delivery's Endpoint platform (one grouped query). `failure_reasons` counts failed Deliveries by `error_code` (unknown when missing). Time-series charts and per-attempt history are out of V1 for this summary.\n",
 				"properties": {
 					"status": {
 						"type": "string"
@@ -2886,13 +4126,15 @@
 					},
 					"sent": {
 						"type": "integer",
-						"description": "Deliveries currently in status sent (Provider accepted)"
+						"description": "Deliveries the Provider accepted (`sent_at` set or status in sent/delivered/opened). Nested: includes later delivered and opened outcomes. Not device receipt alone — do not infer delivered from sent.\n"
 					},
 					"delivered": {
-						"type": "integer"
+						"type": "integer",
+						"description": "Deliveries with a delivered timestamp or an opened timestamp (opened-without-delivered still counts, so CTR cannot exceed 100%). Nested under sent.\n"
 					},
 					"opened": {
-						"type": "integer"
+						"type": "integer",
+						"description": "Deliveries with open/action acknowledgement. Nested under delivered.\n"
 					},
 					"failed": {
 						"type": "integer"
@@ -2902,6 +4144,28 @@
 					},
 					"remaining": {
 						"type": "integer"
+					},
+					"total": {
+						"type": "integer",
+						"description": "Delivery row count for the Message. With nesting, queued + processing + failed + skipped + sent equals total.\n"
+					},
+					"ctr": {
+						"type": "number",
+						"format": "double",
+						"description": "Click-through / open rate as opened ÷ delivered. Zero when delivered is zero. Never uses sent in the denominator.\n"
+					},
+					"android": {
+						"$ref": "#/components/schemas/MessagePlatformStatusSummary"
+					},
+					"ios": {
+						"$ref": "#/components/schemas/MessagePlatformStatusSummary"
+					},
+					"failure_reasons": {
+						"type": "object",
+						"additionalProperties": {
+							"type": "integer"
+						},
+						"description": "Counts of failed Deliveries keyed by error_code (unknown when blank)"
 					},
 					"action_clicks": {
 						"type": "object",
@@ -2927,6 +4191,20 @@
 					"platform": {
 						"type": "string",
 						"nullable": true
+					},
+					"model": {
+						"type": "string",
+						"nullable": true
+					},
+					"contact_id": {
+						"type": "string",
+						"format": "uuid",
+						"nullable": true
+					},
+					"external_user_id": {
+						"type": "string",
+						"nullable": true,
+						"description": "Contact External user ID when known; null for an Anonymous contact.\n"
 					},
 					"status": {
 						"$ref": "#/components/schemas/DeliveryStatus"
@@ -2965,7 +4243,8 @@
 					},
 					"error_code": {
 						"type": "string",
-						"nullable": true
+						"nullable": true,
+						"description": "Stable skip/fail code (for example opted_out, invalid_token, ttl_expired, identity_unverified, cancelled, provider_error). Null after a successful send.\n"
 					},
 					"error_message": {
 						"type": "string",
@@ -2982,6 +4261,24 @@
 					}
 				}
 			},
+			"MessageDeliveryList": {
+				"type": "object",
+				"required": [
+					"deliveries"
+				],
+				"properties": {
+					"deliveries": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/DeliveryInspection"
+						}
+					},
+					"next_cursor": {
+						"type": "string",
+						"description": "Present when another page is available; pass as `cursor` on the next request"
+					}
+				}
+			},
 			"MessageDetail": {
 				"type": "object",
 				"properties": {
@@ -2989,14 +4286,20 @@
 						"type": "string",
 						"format": "uuid"
 					},
+					"campaign_id": {
+						"type": "string",
+						"format": "uuid",
+						"nullable": true,
+						"description": "Present when this Message was created by a Multi-send Campaign; null for Single send and Broadcast.\n"
+					},
 					"status": {
 						"type": "string",
 						"enum": [
-							"queued",
+							"draft",
 							"scheduled",
+							"preparing",
 							"processing",
 							"completed",
-							"partial_complete",
 							"failed",
 							"cancelled"
 						]
@@ -3028,30 +4331,24 @@
 					"attribution": {
 						"type": "object",
 						"additionalProperties": true
-					},
-					"deliveries": {
-						"type": "array",
-						"items": {
-							"$ref": "#/components/schemas/DeliveryInspection"
-						}
 					}
 				}
 			},
 			"BuiltinSegmentId": {
 				"type": "string",
-				"description": "Built-in system segment identifiers. Prefixed with `seg_sys_`. Cannot be updated or archived via segment CRUD; valid as `targeting.segment_id`.\n",
+				"description": "Built-in system segment identifiers. Prefixed with `seg_sys_`. Cannot be updated or archived via segment CRUD; valid as `targeting.segment_id`. `seg_sys_dormant` is Active Endpoints not seen recently (never called Inactive; Inactive is Endpoint-only).\n",
 				"enum": [
 					"seg_sys_subscribed",
 					"seg_sys_active",
 					"seg_sys_engaged",
-					"seg_sys_inactive",
+					"seg_sys_dormant",
 					"seg_sys_android",
 					"seg_sys_ios"
 				]
 			},
 			"TargetingSpec": {
 				"type": "object",
-				"description": "Broadcast audience selector for message create. Exactly one of `everyone`,\n`segment_id`, or `rules` is required. External user ID lists belong on\n`to.external_user_ids` (Single send), not here. Does not include preview-only\nfields such as `platforms`.\n\n`everyone` means all Active Endpoints on the Message's Channel.\nBuilt-in segments use string IDs (`seg_sys_*`); saved segments use UUIDs.\n",
+				"description": "Broadcast targeting selector for message create. Exactly one of `everyone`,\n`segment_id`, or `rules` is required. External user ID lists belong on\n`to.external_user_ids` (Single send), not here. Does not include preview-only\nfields such as `platforms`.\n\n`everyone` means all Active Endpoints on the Message's Channel.\nBuilt-in segments use string IDs (`seg_sys_*`); saved segments use UUIDs.\n",
 				"properties": {
 					"everyone": {
 						"type": "boolean",
@@ -3092,6 +4389,10 @@
 									]
 								},
 								"description": "Preview-only filter for endpoint platform counts. Not accepted on message create targeting; use content.push.platforms instead.\n"
+							},
+							"category": {
+								"type": "string",
+								"description": "Optional Notification Category slug. When set, preview counts exclude Contacts with that Category preference disabled (same offerability filter as Broadcast create). Omitted → Active + not Opted out only.\n"
 							}
 						}
 					}
@@ -3150,7 +4451,8 @@
 									"type": "string"
 								},
 								"op": {
-									"type": "string"
+									"type": "string",
+									"description": "Condition operator. For `contact_attribute`: `eq`, `neq`, `in`,\n`exists`, `not_exists`, and typed comparisons `gt`, `gte`, `lt`,\n`lte` (numbers use `number_value`; RFC3339 datetimes use\n`datetime_value`; other strings use `string_value`).\nContact Properties: `contact.locale`, `contact.timezone`,\n`contact.language`, `contact.country` (string ops); `contact.last_active`,\n`contact.first_seen` (RFC3339 comparisons, plus `within` / `not_within`\nwith a positive integer day count for relative windows).\nSubscription Properties on endpoints: `endpoint.current_app_version`,\n`endpoint.first_app_version`, `endpoint.os`, `endpoint.os_version`,\n`endpoint.model`, `endpoint.sdk_version` (string ops);\n`endpoint.session_count` (numeric comparisons);\n`endpoint.last_seen`, `endpoint.first_seen` (RFC3339 comparisons).\nBuiltin `seg_sys_dormant` is the not-recently-seen Dormant Segment (never\ncalled Inactive; Inactive is Endpoint-only).\n"
 								},
 								"value": {}
 							}

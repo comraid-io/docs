@@ -30,7 +30,7 @@ Under Push settings → Categories, admins define Android notification channels 
 - **Name** — shown in Android channel settings. The API `category` slug is derived from the name automatically.
 - **Description** — optional; shown in Android channel settings.
 - **Importance** — `none`, `min`, `low`, `default`, `high`, or `max`.
-- **Sound** — optional Android sound resource name packaged in the app. ComRaid stores the name only; it does not host or upload audio files. Leave empty for the platform default.
+- **Sound** — optional Android sound resource name packaged in the app (`res/raw`, for example `chime`). ComRaid stores the name only; it does not host or upload audio files. Leave empty for the platform default. On Android 8+ this is the only way to set a push sound. Android fixes a channel's sound when the channel is first created on a device, so to change the sound for existing installs, create a new category.
 - **Lights** — whether the channel requests LED lights when the device supports them.
 - **Vibration** — `true` (platform default), `false` (off), or a custom pattern as an array of millisecond durations.
 - **Default** — at most one active default. Omitting `category` on a send uses this slug.

@@ -304,8 +304,11 @@ for (const file of scanned) {
 			'push.send',
 			'push.broadcast',
 			'push.multiSend',
-			'messages.get',
-			'messages.cancel',
+			'push.uploadMedia',
+			'push.get',
+			'push.cancel',
+			'campaigns.get',
+			'campaigns.cancel',
 			'contacts.create',
 			'contacts.upsert',
 			'contacts.endpoints.register',
@@ -344,7 +347,7 @@ for (const file of scanned) {
 			text.includes('/reference/api/media/uploadMedia') ||
 			/#tag\/media\/POST\/media/.test(text);
 		if (!mediaLinked) {
-			fail('sdks/node.mdx Not wrapped must deep-link uploadMedia (POST /media)');
+			fail('sdks/node.mdx must deep-link uploadMedia (POST /media)');
 		}
 		const campaignLinked =
 			text.includes('/reference/api/campaigns/getCampaign') ||
@@ -393,6 +396,10 @@ for (const file of scanned) {
 			'flushAcks',
 			'schedule',
 			'startTimer',
+			'pauseTimer',
+			'resumeTimer',
+			'cancelTimer',
+			'timers',
 			'cancel',
 			'pendingSchedules',
 		];
@@ -406,6 +413,8 @@ for (const file of scanned) {
 			'NotReady',
 			'InvalidSchedule',
 			'ExactAlarmUnavailable',
+			'TimerNotFound',
+			'TimerNotPaused',
 			'ApiError',
 		]) {
 			if (!t.includes(err)) {
@@ -473,6 +482,10 @@ for (const file of scanned) {
 			'flushAcks',
 			'ComRaid.schedule',
 			'startTimer',
+			'pauseTimer',
+			'resumeTimer',
+			'cancelTimer',
+			'timers',
 			'pendingSchedules',
 			'ConfigureOptions',
 			'apnsEnvironment',
@@ -578,6 +591,7 @@ for (const file of scanned) {
 			'cancelTimer',
 			'timers',
 			'RemoteNotificationDisplay',
+			'invalidConfiguration',
 		]) {
 			if (!t.includes(method)) {
 				fail(`sdks/ios.mdx must document ${method}`);

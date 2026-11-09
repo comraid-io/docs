@@ -3,7 +3,7 @@ title: Push
 description: Compose and send Notifications in the Dashboard.
 ---
 
-Configure FCM, compose Notifications, inspect deliveries, and cancel unstarted sends.
+Configure FCM, compose Notifications, inspect deliveries, and cancel scheduled sends.
 
 ## FCM setup
 
@@ -13,13 +13,20 @@ The same Push settings page also has Categories, Identity verification, and Noti
 
 ## Compose
 
-- Choose a system targeting set (including **All eligible contacts**) or a custom Segment. Broad sends require an explicit acknowledgement. Details: [Contacts and segments](/dashboard/audience).
+- Choose a system targeting set (including **All eligible contacts**) or a custom Segment. Details: [Contacts and segments](/dashboard/audience).
 - Preview Contact and active-Endpoint counts before send.
 - **Send test** picks from the Project’s Test devices list and sends the draft synchronously. The outcome (accepted, invalid token, or credential/config error) shows inline. Test sends write no Message or Delivery rows and do not move metrics; they ignore Opted out and communication preferences.
-- Optional schedule, platforms, priority, category, and image.
+- Optional schedule, in one of two modes (see [Scheduling](/guides/notifications#scheduling)):
+  - **Schedule send** alone — a fixed time: everyone receives it at the same instant (for example 9 PM IST).
+  - **Schedule send** with **Use each recipient’s local time** — each Contact receives it at that clock time in their own timezone (for example 9 PM wherever they are). Contacts without a timezone are treated as UTC.
+- Optional platforms, priority, category, and image.
+- Optional deep link (delivered as `cr_deep_link` in push data) and `collapse_key` (later sends with the same key replace earlier ones on the Endpoint).
+- Optional sound, badge, and thread / tag. On Android 8+ the category's sound plays instead of the per-Notification sound.
 - Optional custom data as key/value pairs (sent as the Notification `data` object, max 4KB). Leave empty to omit. Do not use keys with the `cr_` prefix — ComRaid injects attribution fields at send time.
-- Optional action buttons (up to 3): stable id + label. Android action sends omit the system notification — without app display of `cr_actions`, users may see nothing. iOS alerts can still show; buttons need the `comraid.actions` category. See [React Native SDK](/sdks/react-native). Dashboard preview is illustrative. Detail shows per-button click counts after opened acks with `action_id`.
-- Images: use **Select image** to upload JPEG/PNG (≤1MB) to project media storage, or paste a publicly reachable HTTP(S) URL. Use **Remove image** to clear the selection.
+- Optional action buttons (up to 3): stable id + label. Android action sends omit the system notification, so the app draws them: the ComRaid Android and React Native SDKs do this through `ComraidMessagingService`; an app with its own messaging service must display `cr_actions` itself or Contacts see nothing. iOS alerts can still show; buttons need the `comraid.actions` category. See [React Native SDK](/sdks/react-native). Dashboard preview is illustrative. Detail shows per-button click counts after opened acks with `action_id`.
+- Images: use **Select image** to upload JPEG/PNG (≤1MB) to project media storage, or paste a publicly reachable HTTP(S) URL. Use **Remove image** to clear the selection. iOS shows the image only when the app ships a Notification Service Extension — see [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
+
+The composer cannot send a [Data-only Notification](/guides/notifications#data-only-notifications). Set `content.push.data_only: true` through the API (`POST /messages` or `POST /campaigns`) or [`@comraid/node`](/sdks/node) instead.
 
 For Single send (explicit `external_user_id` lists), use `POST /messages` with `to.external_user_ids`. Broadcast targets a Segment (or system set) as one Message. For per-Contact contents use `POST /campaigns` (Multi-send). Message lifecycle statuses include `scheduled`, `preparing`, `processing`, `completed`, `failed`, and `cancelled`. Delivery outcomes are sent, delivered, opened, failed, and skipped.
 
@@ -29,11 +36,11 @@ How and when guidance: [Notifications](/guides/notifications).
 
 Overview Errors (last 24 hours) counts failed deliveries with a `failed_at` timestamp. Click the Errors number to open Push filtered to the affected Notifications (including partial failures), then open a Notification’s Failures table for provider codes and messages.
 
-Open a Notification for status summary and paged per-device delivery inspection (status and platform filters). Whole-Notification totals stay on the summary strip; a page of delivery IDs is not the complete set. The Failures section lists `error_code` and `error_message` when present (also paged). The public API get-Message response still returns the full `deliveries` array for API clients.
+Open a Notification for status summary and paged per-Endpoint Delivery inspection (status and platform filters). Whole-Notification totals stay on the summary strip; a page of delivery IDs is not the complete set. The Failures section lists `error_code` and `error_message` when present (also paged). The public API lists Deliveries with cursor paging on `GET /messages/{id}/deliveries` (same status and platform filters); `GET /messages/{id}` returns summary only.
 
-- `invalid_token` — FCM permanently rejected the device token; the Endpoint is deactivated. Paste a fresh token and re-register.
+- `invalid_token` — FCM permanently rejected the push token; the Endpoint is deactivated. Paste a fresh token and re-register.
 - `endpoint_inactive` — Endpoint already inactive before send.
 - `preference_disabled` — Contact opted out of that category for push.
 - `provider_error` — transient or other provider failure after retries.
 
-Provider acceptance is not the same as device receipt or open — those need app acknowledgements. Cancel works for `scheduled` and `processing` — same semantics as `POST /messages/{id}/cancel`.
+Provider acceptance is not the same as Endpoint receipt or open — those need app acknowledgements. Cancel is offered while a Notification is `scheduled`, `preparing`, or `processing` — same rule as `POST /messages/{id}/cancel`. Queued Deliveries are skipped; ones already sent cannot be recalled. A Broadcast shows **Preparing…** while ComRaid builds its audience, then its counts fill in.
