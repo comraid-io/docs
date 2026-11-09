@@ -14,9 +14,24 @@ export function shouldInitClarity(isProd: boolean, projectId: string | undefined
 }
 
 /**
- * Inject the Clarity tag. Consent is set before the script loads and cookies stay
- * off (denied), so no banner is needed. Balanced masking is a Clarity project
- * setting, not something this code controls.
+ * Tell Clarity what the visitor chose. Clarity only writes cookies once consent is
+ * granted; until then it stays in its denied (cookie-free) state.
+ */
+export function setClarityConsent(granted: boolean): void {
+	if (typeof window === 'undefined' || !window.clarity) {
+		return;
+	}
+	const value = granted ? 'granted' : 'denied';
+	window.clarity('consentv2', {
+		ad_Storage: value,
+		analytics_Storage: value,
+	});
+}
+
+/**
+ * Inject the Clarity tag. Consent is set (denied) before the script loads, so nothing
+ * is stored until the visitor accepts in the cookie banner. Balanced masking is a
+ * Clarity project setting, not something this code controls.
  */
 export function loadClarity(projectId: string): void {
 	const id = projectId.trim();
