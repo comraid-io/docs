@@ -126,7 +126,7 @@ paths:
                 attributes:
                   type: object
                   additionalProperties: true
-                  description: Free-form Customer-supplied Attribute key/value pairs (prefer PUT /contacts/{external_user_id} with attributes)
+                  description: Free-form messaging audience key/value pairs (prefer PUT /contacts/{external_user_id} with attributes)
       responses:
         "200":
           description: Updated
@@ -231,26 +231,6 @@ paths:
           $ref: "#/components/responses/Error"
 
   /contacts/{external_user_id}/endpoints:
-    get:
-      tags: [Endpoints]
-      summary: List endpoints for a Contact
-      description: >
-        Returns Endpoints for the Contact identified by `external_user_id`.
-        Provider tokens (`address`) are omitted.
-      operationId: listContactEndpoints
-      parameters:
-        - $ref: "#/components/parameters/ExternalUserId"
-      responses:
-        "200":
-          description: Endpoint list
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/EndpointListResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/Error"
     post:
       tags: [Endpoints]
       summary: Register FCM endpoint
@@ -330,11 +310,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/MessageAccepted"
               examples:
-                processing:
+                queued:
                   value:
                     message_id: 0a1b2c3d-4e5f-6789-abcd-ef0123456789
                     channel: push
-                    status: processing
+                    status: queued
                     delivery_count: 1
                     recipients: []
         "400":
@@ -351,7 +331,7 @@ paths:
   /messages/targeting/preview:
     post:
       tags: [Messages]
-      summary: Preview Broadcast targeting
+      summary: Preview targeting audience
       description: >
         Evaluates a Broadcast targeting selector without creating a message.
         `platforms` is preview-only and filters endpoint counts; it is not a
@@ -365,7 +345,7 @@ paths:
               $ref: "#/components/schemas/TargetingPreviewRequest"
             examples:
               builtinSegment:
-                summary: Built-in subscribed Segment
+                summary: Built-in subscribed audience
                 value:
                   segment_id: seg_sys_subscribed
                   platforms: [android, ios]
@@ -463,7 +443,7 @@ paths:
   /messages/{id}/cancel:
     post:
       tags: [Messages]
-      summary: Cancel a scheduled or processing message
+      summary: Cancel a queued, scheduled, or processing message
       description: |
         Stops work that has not entered provider dispatch. Already-sent
         deliveries are not recalled. Unstarted deliveries are marked skipped.
@@ -532,11 +512,11 @@ paths:
                     messages:
                       - message_id: 11111111-1111-4111-8111-111111111111
                         external_user_id: user_a
-                        status: processing
+                        status: queued
                         delivery_count: 1
                       - message_id: 22222222-2222-4222-8222-222222222222
                         external_user_id: user_b
-                        status: processing
+                        status: queued
                         delivery_count: 1
         "400":
           $ref: "#/components/responses/ValidationError"
@@ -773,10 +753,6 @@ paths:
         existing active token, ComRaid deactivates and unbinds the previous endpoint
         (last-writer-wins) and issues a new subscription_id plus credential.
         subscription_credential is returned only when newly issued.
-        Accepts Contact Properties (locale, timezone, language, country) and
-        Subscription Properties (app_version, sdk_version, device.os/os_version/model).
-        Create sets first_app_version and session_count=1; refresh updates current_*
-        Properties and preserves first_app_version (does not increment session_count).
       operationId: mobileRegisterSubscription
       security:
         - mobileAppId: []
@@ -888,7 +864,6 @@ paths:
         Identity-preserving token rotation. Requires subscription_credential.
         Keeps subscription_id, contact association, verification, and delivery history.
         Rejects the request when the new token is already owned by another active subscription.
-        Also refreshes Subscription and Contact Properties when provided (does not increment session_count).
       operationId: mobileReplaceSubscriptionToken
       security:
         - mobileAppId: []
@@ -922,60 +897,6 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          $ref: "#/components/responses/Error"
-        "429":
-          $ref: "#/components/responses/RateLimited"
-        "500":
-          $ref: "#/components/responses/Error"
-        "503":
-          $ref: "#/components/responses/ServiceUnavailable"
-
-  /mobile/subscriptions/{id}/session:
-    post:
-      tags: [Mobile]
-      summary: Record an SDK session and refresh Properties
-      description: |
-        Increments Subscription `session_count`, advances `last_seen_at` / Contact
-        `last_active_at`, and upserts first-class Properties (timezone, locale, language,
-        country, app/OS versions). Distinct from customer Attributes.
-        Requires subscription_credential once one has been issued.
-      operationId: mobileSubscriptionSession
-      security:
-        - mobileAppId: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/MobileSessionRequest"
-            example:
-              subscription_credential: high-entropy-secret
-              app_version: "2.0.0"
-              locale: en-US
-              timezone: America/New_York
-              language: en
-              country: US
-              device:
-                os: Android
-                os_version: "14"
-                model: Pixel 8
-      responses:
-        "200":
-          description: Session recorded
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MobileSessionResponse"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
           $ref: "#/components/responses/Error"
         "429":
           $ref: "#/components/responses/RateLimited"
@@ -1100,47 +1021,6 @@ paths:
           $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/Error"
-        "429":
-          $ref: "#/components/responses/RateLimited"
-
-  /mobile/subscriptions/{id}/attributes:
-    put:
-      tags: [Mobile]
-      summary: Upsert Contact Attributes for a logged-in Subscription
-      description: |
-        Upserts Attributes on the Subscription's Contact. Requires App ID auth and a valid
-        subscription credential. The Contact must be logged in (have an external_user_id);
-        anonymous Subscriptions are rejected. JWT is not accepted on this call — use Login first.
-        Same attribute upsert semantics as PUT /contacts/{external_user_id}/attributes.
-      operationId: mobileSubscriptionUpsertAttributes
-      security:
-        - mobileAppId: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/MobileAttributesUpsertRequest"
-      responses:
-        "200":
-          description: Updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ContactResponse"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
         "429":
@@ -1280,38 +1160,15 @@ components:
           description: Required when provider is apns (or ios without an explicit fcm provider)
         app_version:
           type: string
-          description: >
-            Subscription Property current_app_version (and first_app_version on create).
-            Also stored under metadata.app_version for legacy clients.
-        sdk_version:
-          type: string
-          description: Subscription Property sdk_version
-        locale:
-          type: string
-          description: Contact Property locale (BCP 47), e.g. en-US
-        timezone:
-          type: string
-          description: Contact Property timezone (IANA), e.g. America/New_York
-        language:
-          type: string
-          description: Contact Property language (ISO 639), e.g. en
-        country:
-          type: string
-          description: Contact Property country (ISO 3166-1 alpha-2), e.g. US
+          description: Stored under metadata.app_version when provided
         device:
           type: object
           additionalProperties: true
-          description: >
-            Device facts. Recognized keys os, os_version, model become Subscription
-            Properties; the whole object is also stored under metadata.device.
-          properties:
-            os: { type: string }
-            os_version: { type: string }
-            model: { type: string }
+          description: Stored under metadata.device when provided
         metadata:
           type: object
           additionalProperties: true
-          description: Free-form metadata merged with device and app_version (not Properties)
+          description: Free-form metadata merged with device and app_version
         subscription_credential:
           type: string
           description: >
@@ -1330,49 +1187,15 @@ components:
           type: string
           enum: [sandbox, production]
         app_version: { type: string }
-        sdk_version: { type: string }
-        locale: { type: string }
-        timezone: { type: string }
-        language: { type: string }
-        country: { type: string }
         device:
           type: object
           additionalProperties: true
-          properties:
-            os: { type: string }
-            os_version: { type: string }
-            model: { type: string }
         metadata:
           type: object
           additionalProperties: true
         subscription_credential:
           type: string
           description: Required ownership credential for this subscription
-    MobileSessionRequest:
-      type: object
-      required: [subscription_credential]
-      properties:
-        subscription_credential: { type: string }
-        app_version: { type: string }
-        sdk_version: { type: string }
-        locale: { type: string }
-        timezone: { type: string }
-        language: { type: string }
-        country: { type: string }
-        device:
-          type: object
-          additionalProperties: true
-          properties:
-            os: { type: string }
-            os_version: { type: string }
-            model: { type: string }
-    MobileSessionResponse:
-      type: object
-      required: [subscription_id, session_count, last_seen_at]
-      properties:
-        subscription_id: { type: string, format: uuid }
-        session_count: { type: integer, minimum: 1 }
-        last_seen_at: { type: string, format: date-time }
     MobileReplaceTokenResponse:
       type: object
       required: [subscription_id, anonymous, platform, provider, verified, token_version]
@@ -1447,15 +1270,6 @@ components:
       properties:
         subscription_credential: { type: string }
         channel: { type: string, enum: [push], default: push }
-    MobileAttributesUpsertRequest:
-      type: object
-      required: [subscription_credential, attributes]
-      properties:
-        subscription_credential: { type: string }
-        attributes:
-          type: object
-          additionalProperties: true
-          description: Free-form Customer-supplied Attribute key/value pairs
     MobileChannelOptOutResponse:
       type: object
       required: [subscription_id, contact_id, channel, opted_out]
@@ -1507,28 +1321,24 @@ components:
       properties:
         external_user_id: { type: string }
         name: { type: string }
-        locale: { type: string, description: Contact Property locale }
-        timezone: { type: string, description: Contact Property timezone (IANA) }
-        language: { type: string, description: Contact Property language }
-        country: { type: string, description: Contact Property country }
+        locale: { type: string }
+        timezone: { type: string }
         metadata: { type: object, additionalProperties: true }
         attributes:
           type: object
           additionalProperties: true
-          description: Customer-supplied Attributes (not SDK Properties); keys auto-register as project attribute definitions
+          description: Free-form messaging audience key/value pairs; keys auto-register as project attribute definitions
     ContactUpsert:
       type: object
       properties:
         name: { type: string }
-        locale: { type: string, description: Contact Property locale }
-        timezone: { type: string, description: Contact Property timezone (IANA) }
-        language: { type: string, description: Contact Property language }
-        country: { type: string, description: Contact Property country }
+        locale: { type: string }
+        timezone: { type: string }
         metadata: { type: object, additionalProperties: true }
         attributes:
           type: object
           additionalProperties: true
-          description: Customer-supplied Attributes (not SDK Properties); omitted keys are left unchanged
+          description: Free-form messaging audience key/value pairs; omitted keys are left unchanged
     ContactResponse:
       type: object
       properties:
@@ -1607,33 +1417,14 @@ components:
           type: object
           additionalProperties: true
           description: For APNs include apns_environment (sandbox or production)
-    EndpointSummary:
-      type: object
-      required: [endpoint_id, channel, provider, is_active]
-      properties:
-        endpoint_id: { type: string, format: uuid }
-        channel: { type: string }
-        provider: { type: string }
-        platform: { type: string, nullable: true }
-        is_active: { type: boolean }
-        created_at: { type: string, format: date-time }
-        last_seen_at: { type: string, format: date-time, nullable: true }
-    EndpointListResponse:
-      type: object
-      required: [endpoints]
-      properties:
-        endpoints:
-          type: array
-          items:
-            $ref: "#/components/schemas/EndpointSummary"
     MessageCreate:
       type: object
       required: [channel, content]
       description: >
-        Single send uses `to.external_user_ids`. Broadcast uses `targeting` with exactly
-        one of `everyone`, `segment_id`, or `rules`. Do not put preview-only `platforms`
-        on targeting — platform filters for sends live under `content.push.platforms`.
-        Raw provider tokens are not a public targeting field. `to.endpoint_ids` is rejected.
+        Single send uses `to.external_user_ids`. Broadcast uses `targeting` with
+        exactly one of `everyone`, `segment_id`, or `rules`. Do not put preview-only
+        `platforms` on targeting — platform filters for sends live under
+        `content.push.platforms`.
       properties:
         channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         to:
@@ -1648,59 +1439,17 @@ components:
         category: { type: string }
         type: { type: string }
         name: { type: string }
-        priority:
-          type: string
-          enum: [high, normal]
-          description: Default `high`, or `normal` when `content.push.data_only` is true.
-        ttl:
-          type: integer
-          minimum: 0
-          maximum: 2419200
-          description: >
-            Time-to-live in seconds from send time (or from `send_at` when scheduled).
-            Default 86400 (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`.
-            Expired Messages are skipped by the worker.
-        collapse_key:
-          type: string
-          maxLength: 64
-          description: >
-            Collapse key so later sends with the same key replace earlier ones on device.
-            Mapped to FCM `collapse_key` and APNs `apns-collapse-id`.
+        priority: { type: string, enum: [high, normal] }
         data: { type: object, additionalProperties: true }
-        send_at:
-          type: string
-          format: date-time
-          nullable: true
-          description: >
-            Absolute UTC send time. Mutually exclusive with `send_at_local`.
-        send_at_local:
-          type: string
-          nullable: true
-          description: >
-            Local wall-clock datetime without timezone (e.g. `2026-10-22T09:00:00`).
-            Delivered when that clock time occurs in each recipient Contact's
-            `timezone` Property. Contacts without a timezone (or with an invalid
-            IANA name) fall back to UTC. Mutually exclusive with `send_at`.
-          example: "2026-10-22T09:00:00"
+        send_at: { type: string, format: date-time, nullable: true }
         content:
           type: object
           required: [push]
           properties:
             push:
               type: object
-              description: >
-                Push Content. When `data_only` is false or omitted, `title` and `body`
-                are required. When `data_only` is true, top-level Message `data` must be
-                a non-empty object; `title`/`body` are optional app hints and actions
-                remain allowed. The Provider does not present system tray UI for data-only.
+              required: [title, body]
               properties:
-                data_only:
-                  type: boolean
-                  default: false
-                  description: >
-                    When true, deliver a Data-only Notification: no FCM notification block
-                    / APNs alert; optional title, body, and actions are app/SDK hints.
-                    Requires non-empty Message `data`.
                 title: { type: string }
                 body: { type: string }
                 image_url:
@@ -1709,35 +1458,6 @@ components:
                   description: >
                     Public HTTPS URL for rich push images. Upload via POST /media
                     or supply an existing CDN URL.
-                deep_link:
-                  type: string
-                  nullable: true
-                  description: >
-                    First-class deep link / launch URL delivered as `cr_deep_link` in
-                    the push data payload for both Android and iOS.
-                sound:
-                  type: string
-                  nullable: true
-                  description: >
-                    Custom notification sound resource name packaged in the app.
-                    When omitted, APNs uses `default`.
-                subtitle:
-                  type: string
-                  nullable: true
-                  description: iOS alert subtitle (ignored on Android system notifications).
-                badge:
-                  type: integer
-                  nullable: true
-                  minimum: 0
-                  description: >
-                    iOS app icon badge. On Android hybrid notifications, mapped to
-                    notification count when the launcher supports it.
-                thread_id:
-                  type: string
-                  nullable: true
-                  description: >
-                    iOS `thread-id` for notification grouping. On Android, mapped to
-                    the notification tag.
                 platforms:
                   type: array
                   items: { type: string, enum: [android, ios] }
@@ -1756,7 +1476,7 @@ components:
         channel: { type: string }
         status:
           type: string
-          enum: [scheduled, preparing, processing, completed, failed, cancelled]
+          enum: [queued, scheduled, processing, completed, partial_complete, failed, cancelled]
         delivery_count: { type: integer }
         recipients:
           type: array
@@ -1781,18 +1501,7 @@ components:
               category: { type: string }
               type: { type: string }
               name: { type: string }
-              priority:
-                type: string
-                enum: [high, normal]
-                description: Default `high`, or `normal` when `content.push.data_only` is true.
-              ttl:
-                type: integer
-                minimum: 0
-                maximum: 2419200
-                description: Per-recipient TTL in seconds (default 86400).
-              collapse_key:
-                type: string
-                maxLength: 64
+              priority: { type: string, enum: [high, normal] }
               data: { type: object, additionalProperties: true }
               content:
                 type: object
@@ -1800,25 +1509,11 @@ components:
                 properties:
                   push:
                     type: object
-                    description: >
-                      Per-recipient Push Content. Same `data_only` rules as Message create:
-                      title/body required unless `data_only` is true (then recipient `data`
-                      must be a non-empty object).
+                    required: [title, body]
                     properties:
-                      data_only:
-                        type: boolean
-                        default: false
-                        description: >
-                          When true, Data-only Notification for this recipient; no system
-                          tray UI from the Provider. Requires non-empty recipient `data`.
                       title: { type: string }
                       body: { type: string }
                       image_url: { type: string, nullable: true }
-                      deep_link: { type: string, nullable: true }
-                      sound: { type: string, nullable: true }
-                      subtitle: { type: string, nullable: true }
-                      badge: { type: integer, nullable: true, minimum: 0 }
-                      thread_id: { type: string, nullable: true }
                       platforms:
                         type: array
                         items: { type: string, enum: [android, ios] }
@@ -1835,7 +1530,7 @@ components:
         channel: { type: string }
         status:
           type: string
-          enum: [queued, processing, completed, failed, cancelled]
+          enum: [queued, processing, completed, partial_complete, failed, cancelled]
         message_count: { type: integer }
         messages:
           type: array
@@ -1847,7 +1542,7 @@ components:
               external_user_id: { type: string }
               status:
                 type: string
-                enum: [scheduled, preparing, processing, completed, failed, cancelled]
+                enum: [queued, scheduled, processing, completed, partial_complete, failed, cancelled]
               delivery_count: { type: integer }
     CampaignDetail:
       type: object
@@ -1857,7 +1552,7 @@ components:
         channel: { type: string }
         status:
           type: string
-          enum: [queued, processing, completed, failed, cancelled]
+          enum: [queued, processing, completed, partial_complete, failed, cancelled]
         name: { type: string }
         created_at: { type: string, format: date-time }
         message_count: { type: integer }
@@ -1870,7 +1565,7 @@ components:
               external_user_id: { type: string }
               status:
                 type: string
-                enum: [scheduled, preparing, processing, completed, failed, cancelled]
+                enum: [queued, scheduled, processing, completed, partial_complete, failed, cancelled]
               title: { type: string }
               body: { type: string }
               delivery_count: { type: integer }
@@ -1885,46 +1580,17 @@ components:
       enum: [queued, processing, sent, delivered, opened, failed, skipped]
     MessageStatusSummary:
       type: object
-      description: >
-        Per-Message Delivery rollups. `sent` is Provider-accepted handoff only and
-        must not be treated as device receipt. `delivered` counts Deliveries with
-        `received_at` set (API field `delivered_at`) or `opened_at` set, so an
-        open without a prior delivered ACK still counts as reached. `opened` is
-        open/action ACK. `ctr` is opened ÷ delivered (0 when delivered is 0) and
-        therefore never exceeds 100%. `failure_reasons` counts failed Deliveries
-        by `error_code` (unknown when missing). Time-series charts and
-        per-attempt history are out of V1 for this summary.
       properties:
         status: { type: string }
         humanized_status: { type: string }
         queued: { type: integer }
         processing: { type: integer }
-        sent:
-          type: integer
-          description: >
-            Deliveries currently in status sent (Provider accepted). Not device
-            receipt — do not infer delivered from sent.
-        delivered:
-          type: integer
-          description: >
-            Deliveries with a delivered timestamp or an opened timestamp
-            (opened-without-delivered still counts, so CTR cannot exceed 100%).
-        opened:
-          type: integer
-          description: Deliveries with open/action acknowledgement
+        sent: { type: integer, description: Deliveries currently in status sent (Provider accepted) }
+        delivered: { type: integer }
+        opened: { type: integer }
         failed: { type: integer }
         skipped: { type: integer }
         remaining: { type: integer }
-        ctr:
-          type: number
-          format: double
-          description: >
-            Click-through / open rate as opened ÷ delivered. Zero when delivered
-            is zero. Never uses sent in the denominator.
-        failure_reasons:
-          type: object
-          additionalProperties: { type: integer }
-          description: Counts of failed Deliveries keyed by error_code (unknown when blank)
         action_clicks: { type: object, additionalProperties: { type: integer } }
     DeliveryInspection:
       type: object
@@ -1951,7 +1617,7 @@ components:
         message_id: { type: string, format: uuid }
         status:
           type: string
-          enum: [scheduled, preparing, processing, completed, failed, cancelled]
+          enum: [queued, scheduled, processing, completed, partial_complete, failed, cancelled]
         status_summary: { $ref: "#/components/schemas/MessageStatusSummary" }
         recipient: { type: object, additionalProperties: true, nullable: true }
         channel: { type: string }
@@ -1967,19 +1633,17 @@ components:
       description: >
         Built-in system segment identifiers. Prefixed with `seg_sys_`. Cannot be
         updated or archived via segment CRUD; valid as `targeting.segment_id`.
-        `seg_sys_dormant` is Active Endpoints not seen recently (never called
-        Inactive; Inactive is Endpoint-only).
       enum:
         - seg_sys_subscribed
         - seg_sys_active
         - seg_sys_engaged
-        - seg_sys_dormant
+        - seg_sys_inactive
         - seg_sys_android
         - seg_sys_ios
     TargetingSpec:
       type: object
       description: |
-        Broadcast targeting selector for message create. Exactly one of `everyone`,
+        Broadcast audience selector for message create. Exactly one of `everyone`,
         `segment_id`, or `rules` is required. External user ID lists belong on
         `to.external_user_ids` (Single send), not here. Does not include preview-only
         fields such as `platforms`.
@@ -2009,12 +1673,6 @@ components:
               description: >
                 Preview-only filter for endpoint platform counts. Not accepted on
                 message create targeting; use content.push.platforms instead.
-            category:
-              type: string
-              description: >
-                Optional Notification Category slug. When set, preview counts exclude
-                Contacts with that Category preference disabled (same offerability
-                filter as Broadcast create). Omitted → Active + not Opted out only.
     TargetingPreviewResponse:
       type: object
       required: [contacts, active_endpoints, android_endpoints, ios_endpoints]
@@ -2036,24 +1694,7 @@ components:
             properties:
               field: { type: string }
               key: { type: string }
-              op:
-                type: string
-                description: |
-                  Condition operator. For `contact_attribute`: `eq`, `neq`, `in`,
-                  `exists`, `not_exists`, and typed comparisons `gt`, `gte`, `lt`,
-                  `lte` (numbers use `number_value`; RFC3339 datetimes use
-                  `datetime_value`; other strings use `string_value`).
-                  Contact Properties: `contact.locale`, `contact.timezone`,
-                  `contact.language`, `contact.country` (string ops); `contact.last_active`,
-                  `contact.first_seen` (RFC3339 comparisons, plus `within` / `not_within`
-                  with a positive integer day count for relative windows).
-                  Subscription Properties on endpoints: `endpoint.current_app_version`,
-                  `endpoint.first_app_version`, `endpoint.os`, `endpoint.os_version`,
-                  `endpoint.model`, `endpoint.sdk_version` (string ops);
-                  `endpoint.session_count` (numeric comparisons);
-                  `endpoint.last_seen`, `endpoint.first_seen` (RFC3339 comparisons).
-                  Builtin `seg_sys_dormant` is the not-recently-seen Dormant Segment (never
-                  called Inactive; Inactive is Endpoint-only).
+              op: { type: string }
               value: {}
     MediaUploadResponse:
       type: object
