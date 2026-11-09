@@ -34,6 +34,16 @@ export default function PrivacyPage() {
 					Clarity is operated by Microsoft. See Microsoft’s Clarity
 					documentation for how recordings are processed.
 				</p>
+				<h2>More about privacy</h2>
+				<p>
+					For how ComRaid handles personal data across the Dashboard, API and
+					website, read the{' '}
+					<a href="https://comraid.io/privacy">Privacy Policy</a>. See also the{' '}
+					<a href="https://comraid.io/terms">Terms and Conditions</a> and the{' '}
+					<a href="https://comraid.io/dpa">Data Processing Agreement</a>. To ask
+					for an account to be deleted, use{' '}
+					<a href="https://comraid.io/account-deletion">Account deletion</a>.
+				</p>
 			</article>
 		</main>
 	);

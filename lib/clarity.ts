@@ -50,10 +50,12 @@ export function loadClarity(projectId: string): void {
 	document.head.appendChild(script);
 }
 
-/** Production builds only; no-op when NEXT_PUBLIC_CLARITY_PROJECT_ID is unset. */
+/** Clarity project "ComRaid Docs". The id is public (it ships in the page), so it lives in code. */
+const CLARITY_PROJECT_ID = 'zb13v7pdfs';
+
+/** Production builds only. */
 export function initClarity(): void {
-	const projectId = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID;
-	if (projectId && shouldInitClarity(process.env.NODE_ENV === 'production', projectId)) {
-		loadClarity(projectId);
+	if (shouldInitClarity(process.env.NODE_ENV === 'production', CLARITY_PROJECT_ID)) {
+		loadClarity(CLARITY_PROJECT_ID);
 	}
 }
