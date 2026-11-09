@@ -185,17 +185,19 @@ notifications. `requestAuthorization` is an alias of `requestPermission`.
 #### `register()`
 
 ```swift
-func register() async throws
+func register(tokenWaitTimeout: TimeInterval = 10) async throws
 ```
 
 Fetches the current APNs token and creates or refreshes a Subscription
 (`mobileRegisterSubscription`). Sends a persisted Keychain credential when
-present so a repeat register keeps the same Subscription and Contact. Requires
-a prior `setAPNsDeviceToken` (or a token already available to the provider).
+present so a repeat register keeps the same Subscription and Contact. When no
+APNs token is stored yet, waits up to `tokenWaitTimeout` (default 10 seconds) for
+`setAPNsDeviceToken`. On timeout it throws `tokenTimeout` and still registers
+automatically when the token later arrives.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| — | — | — |
+| `tokenWaitTimeout` | `TimeInterval` | Seconds to wait for the APNs token before throwing `tokenTimeout` (default 10) |
 
 **Returns:** `Void`
 
@@ -652,7 +654,7 @@ OS-presented Notifications.
 |--------|---------|---------|
 | `content(from:)` | `UNMutableNotificationContent` | Title/body/subtitle/userInfo, `cr_sound` / `cr_badge` / `cr_thread_id` (+ category when actions present) |
 | `categories(from:)` | `[UNNotificationCategory]` | Action buttons from payload |
-| `categoryIdentifier(for:)` | `String` | Fixed `comraid.actions` (matches server APNs category) |
+| `categoryIdentifier(for:)` | `String` | Stable per button set: `comraid.actions.<hash>`, so each push can carry its own actions |
 | `registerCategories(from:)` | `Void` (async) | Merges categories into `UNUserNotificationCenter` |
 | `present(data:)` | `Void` (async throws) | Post a local tray item immediately, with `cr_image_url` attached |
 | `enrich(_:storageSuiteName:)` | `UNNotificationContent` (async) | Notification Service Extension: attach `cr_image_url`, register action buttons, send delivered ACK (pass App Group `storageSuiteName`) |
@@ -736,6 +738,7 @@ Public `ComRaidError` cases:
 |------|------|
 | `notConfigured` | Called before `configure` |
 | `notReady` | Missing Subscription credential or Login required (e.g. `setAttributes`) |
+| `tokenTimeout` | APNs token did not arrive within `tokenWaitTimeout` during `register` (React Native rejects with code `tokenTimeout`) |
 | `invalidIdentifier` | Empty External user ID |
 | `invalidConfiguration(String)` | Blank App ID on `configure` |
 | `triggerMustBeInFuture` | Invalid schedule/timer duration or past trigger |

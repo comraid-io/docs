@@ -53,7 +53,7 @@ Content-Type: application/json
 - On Android, ComRaid resolves the category to an `android_channel_id` and sends it through FCM.
 - On Android 8+ the category's channel decides the sound; `content.push.sound` only applies on iOS and Android 7 and older. To play a different sound on Android, send in a category with that sound. See [Android SDK](/sdks/android#deep-links-and-rich-fields).
 - Missing or inactive categories are rejected before enqueue.
-- `image_url` must be a publicly reachable HTTP(S) URL (devices fetch it). Upload via [`POST /media`](/reference/api/media/uploadMedia) (API key) or the Dashboard composer, or host the file yourself and paste the URL. On iOS the image shows when the app has a Notification Service Extension — see [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
+- `image_url` must be a publicly reachable HTTP(S) URL (Endpoints fetch it). Upload via [`POST /media`](/reference/api/media/uploadMedia) (API key) or the Dashboard composer, or host the file yourself and paste the URL. On iOS the image shows when the app has a Notification Service Extension — see [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
 - Optional `actions` (max 3): stable `id` + label `text` (optional Android `icon`: a drawable name in the app). Without `data_only`, actions still use today’s hybrid path (Android data-oriented; APNs may still alert). Prefer explicit `data_only: true` when the OS must not draw. See [React Native SDK](/sdks/react-native) and [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase).
 
 ## Data-only Notifications
@@ -90,7 +90,7 @@ Content-Type: application/json
 }
 ```
 
-- Delivered is recorded on device/SDK receive ACK; opened is not implied by receive (CTR stays meaningful).
+- Delivered is recorded when the SDK sends its receive ACK; opened is not implied by receive (CTR stays meaningful).
 - Android force-stopped apps and iOS background delivery are best-effort — see [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase).
 - Schemas: [API Reference](/reference/api/messages/createMessage).
 
@@ -262,7 +262,7 @@ Every send mode takes one of two schedules. Omit both to send right away. They a
 | **Fixed time** | `send_at` — an RFC3339 instant with an offset or `Z` | `"2026-11-07T21:00:00+05:30"` (9 PM IST) | Every recipient at the same instant. A Contact in London gets it at 3:30 PM their time. |
 | **Recipient's local time** | `send_at_local` — a date and clock time with **no** offset | `"2026-11-07T21:00:00"` | Each Contact at 9 PM on 7 November in their own `timezone` Property. A Contact without a valid timezone is treated as UTC. |
 
-Use a fixed time for things that happen at one moment for everyone (a live match, a sale that opens at 9 PM IST). Use the recipient's local time for things that should land at a sensible hour wherever the user is (a 9 PM daily digest).
+Use a fixed time for things that happen at one moment for everyone (a live match, a sale that opens at 9 PM IST). Use the recipient's local time for things that should land at a sensible hour wherever the Contact is (a 9 PM daily digest).
 
 A `send_at_local` Message stays `scheduled` until that clock time first occurs anywhere on Earth (UTC+14); each Contact's Delivery is then released at their own local 9 PM, so one Message can take up to about a day to finish.
 
@@ -309,7 +309,7 @@ The preview response returns contact and active-endpoint counts (optionally spli
 - Single send: create → `processing` (or `scheduled`). Broadcast: create → `preparing` (or `scheduled` → `preparing` at send time) → `processing`. Inspect with GET.
 - Cancel works while a Message is `scheduled`, `preparing`, or `processing`; finished statuses return 409.
 - Message statuses: `draft` (saved, not sent), `scheduled`, `preparing` (resolving recipients), `processing` (sending), `completed`, `failed`, `cancelled`. A finished Message with at least one successful Delivery is `completed` and reports failed and skipped counts; one that reached nobody is `failed`.
-- Delivery outcomes: `queued`, `processing`, `sent` (Provider accepted), `delivered` (device ACK), `opened`, `failed` (tried and could not complete), `skipped` (never offered to the Provider — cancel, Inactive Endpoint, Opted out, Category preference block, invalid token, and equivalents).
+- Delivery outcomes: `queued`, `processing`, `sent` (Provider accepted), `delivered` (Endpoint ACK), `opened`, `failed` (tried and could not complete), `skipped` (never offered to the Provider — cancel, Inactive Endpoint, Opted out, Category preference block, invalid token, and equivalents).
 - `priority` is `high` or `normal`. It defaults to `high`, or to `normal` for a Data-only Notification: FCM deprioritizes apps whose high-priority pushes show nothing. Pass `priority: "high"` on a Data-only Notification only when it must arrive immediately.
 - `ttl` is seconds from send time (or from `send_at` when scheduled); default `86400` (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`. `ttl: 0` means send now and do not store (FCM `ttl: 0s`, APNs `apns-expiration: 0`): the worker offers the Delivery once and does not retry. For TTL greater than 0, Deliveries past expiry are skipped as `ttl_expired`.
 - Scheduled Notifications freeze custom segment rules when they are created.

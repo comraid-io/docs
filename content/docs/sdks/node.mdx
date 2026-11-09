@@ -280,7 +280,8 @@ Same optional fields as `send`, except targeting is `targeting` instead of `to`.
 
 **Returns:** `Promise<MessageAccepted>` with `message_id` and status `preparing` (or
 `scheduled`). ComRaid builds the audience in the background, so there is no
-`delivery_count` and no 10,000-Contact cap. Read counts with `push.get` once the
+`delivery_count` and no 10,000-Contact cap (only Single-send and Multi-send are
+capped at 10,000 recipients). Read counts with `push.get` once the
 status leaves `preparing`; an audience that matches nobody ends as `failed`.
 
 #### `comraid.push.multiSend(input)` → OpenAPI `createCampaign`

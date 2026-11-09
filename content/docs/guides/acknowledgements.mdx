@@ -5,7 +5,7 @@ description: Optional mobile acknowledgements for delivered, opened, and action-
 
 ## Why acknowledgements?
 
-Provider acceptance alone is Delivery status **sent**. It does not mean the device displayed or opened the Notification. App-side acknowledgements advance the Delivery to `delivered` and `opened`. Dashboard open rate is **opened ÷ delivered**.
+Provider acceptance alone is Delivery status **sent**. It does not mean the Endpoint displayed or opened the Notification. App-side acknowledgements advance the Delivery to `delivered` and `opened`. Dashboard open rate is **opened ÷ delivered**.
 
 When a Notification includes action buttons, a button tap should call the opened endpoint with `action_id`. That marks the Delivery opened and records the first click for that button (per-Delivery, first write wins).
 
@@ -27,7 +27,7 @@ await ComRaid.acknowledgeOpened(deliveryId, attributionToken, 'accept');
 await ComRaid.flushAcks();
 ```
 
-On Android, `ComraidMessagingService` presents the Notification and enqueues the delivered ACK from a background or cold process (config from on-device storage). On iOS, alert pushes always carry `mutable-content`; delivered from background or killed requires a [Notification Service Extension](/guides/ios-images-and-action-buttons). Force-stopped Android apps and devices that treat swipe-away as force-stop still receive nothing from FCM.
+On Android, `ComraidMessagingService` presents the Notification and enqueues the delivered ACK from a background or cold process (config from on-device storage). On iOS, alert pushes always carry `mutable-content`; delivered from background or killed requires a [Notification Service Extension](/guides/ios-images-and-action-buttons). Force-stopped Android apps and Endpoints that treat swipe-away as force-stop still receive nothing from FCM.
 
 ## Mark delivered
 

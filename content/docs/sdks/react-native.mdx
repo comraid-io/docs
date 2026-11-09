@@ -293,11 +293,12 @@ exact-alarm capability from the native SDK.
 | — | — | — | No parameters |
 
 **Returns:** `Promise<Capabilities>` — `platform`, `notificationsEnabled`,
-`authorizationStatus`, `exactAlarmsAvailable`
+`authorizationStatus` (`authorized`, `denied`, or on Android `notDetermined` before the first prompt), `exactAlarmsAvailable`
 
 `requestNotificationPermission(): Promise<boolean>` — requests OS notification
-permission. On Android, a grant typically registers the Subscription; on iOS,
-still call `register()` after the APNs token is forwarded natively.
+permission only; it does not register a Subscription. Call `register()` after a
+grant. On iOS, make sure the APNs token is forwarded natively first (the Expo
+config plugin does this after prebuild).
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
