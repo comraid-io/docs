@@ -568,21 +568,22 @@ await comraid.contacts.endpoints.deactivate("11111111-1111-4111-8111-11111111111
 
 | Param | Type | Required | Description |
 |-------|------|----------|-------------|
+| `options.include_archived` | `boolean` | no | When true, include archived Segments. |
 | `options.signal` | `AbortSignal` | no | Cancellation. |
 
-**Returns:** `Promise<SegmentListResponse>` (`{ segments: SegmentSummary[] }`).
+**Returns:** `Promise<SegmentListResponse>` (`{ segments: SegmentSummary[] }`, each with `updated_at`).
 
 #### `comraid.segments.create(input)` → OpenAPI `createSegment`
 
 | Param | Type | Required | Description |
 |-------|------|----------|-------------|
 | `input.name` | `string` | yes | Segment name. |
-| `input.rules` | `SegmentRules` | yes | `operator` + `conditions`. |
+| `input.rules` | `SegmentRules` | yes | `operator` + non-empty `conditions` (≤50; `in` ≤1000). |
 | `input.description` | `string` | no | Description. |
 | `input.idempotencyKey` | `string` | no | Idempotency key. |
 | `input.signal` | `AbortSignal` | no | Cancellation. |
 
-**Returns:** `Promise<SegmentCreated>`
+**Returns:** `Promise<SegmentCreated>` (`segment_id`, `status`, `updated_at`). Name collisions → 409 `segment_name_taken`.
 
 #### `comraid.segments.get(segmentId, options?)` → OpenAPI `getSegment`
 
@@ -591,20 +592,20 @@ await comraid.contacts.endpoints.deactivate("11111111-1111-4111-8111-11111111111
 | `segmentId` | `string` | yes | Segment id. |
 | `options.signal` | `AbortSignal` | no | Cancellation. |
 
-**Returns:** `Promise<SegmentSummary>`
+**Returns:** `Promise<SegmentSummary>` (includes `updated_at`).
 
-#### `comraid.segments.update(segmentId, input)` → OpenAPI `updateSegment`
+#### `comraid.segments.update(segmentId, input?)` → OpenAPI `updateSegment`
 
 | Param | Type | Required | Description |
 |-------|------|----------|-------------|
 | `segmentId` | `string` | yes | Segment id. |
-| `input.name` | `string` | yes | Name. |
-| `input.rules` | `SegmentRules` | yes | Rules. |
-| `input.description` | `string` | no | Description. |
+| `input.name` | `string` | no | Name (empty → 400). Omitted keeps current. |
+| `input.rules` | `SegmentRules` | no | Rules (zero conditions → 400). Omitted keeps current. |
+| `input.description` | `string` | no | Description. Omitted keeps current. |
 | `input.idempotencyKey` | `string` | no | Idempotency key. |
 | `input.signal` | `AbortSignal` | no | Cancellation. |
 
-**Returns:** `Promise<SegmentSummary>`
+**Returns:** `Promise<SegmentSummary>`. Rename collisions → 409 `segment_name_taken`.
 
 #### `comraid.segments.archive(segmentId, options?)` → OpenAPI `archiveSegment`
 
@@ -622,7 +623,7 @@ await comraid.contacts.endpoints.deactivate("11111111-1111-4111-8111-11111111111
 | `segmentId` | `string` | yes | Segment id. |
 | `options.signal` | `AbortSignal` | no | Cancellation. |
 
-**Returns:** `Promise<SegmentSummary>`
+**Returns:** `Promise<SegmentSummary>`. Name collisions with an active Segment → 409 `segment_name_taken`.
 
 ## Errors
 
