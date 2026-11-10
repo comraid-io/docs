@@ -1289,9 +1289,21 @@
 				],
 				"summary": "List segments",
 				"operationId": "listSegments",
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/IncludeArchived"
+					}
+				],
 				"responses": {
 					"200": {
-						"description": "Active segments"
+						"description": "Active segments by default. Pass `include_archived=true` to include archived segments.\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SegmentListResponse"
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
@@ -1303,6 +1315,7 @@
 					"Segments"
 				],
 				"summary": "Create segment",
+				"description": "Creates a saved Segment. Rules must include at least one condition (use Everyone targeting for all Contacts). At most 50 conditions and 1,000 values per `in` list. Name collisions return 409 `segment_name_taken`.\n",
 				"operationId": "createSegment",
 				"requestBody": {
 					"required": true,
@@ -1320,22 +1333,26 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"type": "object",
-									"properties": {
-										"segment_id": {
-											"type": "string",
-											"format": "uuid"
-										},
-										"status": {
-											"type": "string"
-										}
-									}
+									"$ref": "#/components/schemas/SegmentMutationResponse"
 								}
 							}
 						}
 					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
+					},
+					"409": {
+						"description": "Name already used by an active Segment (`segment_name_taken`).\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					}
 				}
 			}
@@ -1354,7 +1371,14 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Segment"
+						"description": "Segment",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SegmentSummary"
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
@@ -1369,6 +1393,7 @@
 					"Segments"
 				],
 				"summary": "Update segment",
+				"description": "Partial update: omitted fields keep their current values. Empty `name` is 400. Saving rules with zero conditions is 400 (use Everyone). At most 50 conditions and 1,000 values per `in` list. Renaming onto an active Segment name returns 409 `segment_name_taken`.\n",
 				"operationId": "updateSegment",
 				"parameters": [
 					{
@@ -1380,20 +1405,40 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/SegmentCreate"
+								"$ref": "#/components/schemas/SegmentUpdate"
 							}
 						}
 					}
 				},
 				"responses": {
 					"200": {
-						"description": "Updated"
+						"description": "Updated",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SegmentMutationResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
 					"404": {
 						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Name already used by an active Segment (`segment_name_taken`).\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					}
 				}
 			},
@@ -1410,7 +1455,14 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Archived"
+						"description": "Archived",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SegmentMutationResponse"
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
@@ -1427,6 +1479,7 @@
 					"Segments"
 				],
 				"summary": "Restore archived segment",
+				"description": "Restores an archived Segment. If another active Segment already has the same name, returns 409 `segment_name_taken`.\n",
 				"operationId": "restoreSegment",
 				"parameters": [
 					{
@@ -1435,13 +1488,30 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Restored"
+						"description": "Restored",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SegmentMutationResponse"
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
 					"404": {
 						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Name already used by an active Segment (`segment_name_taken`).\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					}
 				}
 			}
@@ -2330,6 +2400,16 @@
 					"type": "string",
 					"format": "uuid"
 				}
+			},
+			"IncludeArchived": {
+				"name": "include_archived",
+				"in": "query",
+				"required": false,
+				"schema": {
+					"type": "boolean",
+					"default": false
+				},
+				"description": "When true, include archived Segments in the list."
 			},
 			"DeliveryId": {
 				"name": "id",
@@ -4485,7 +4565,54 @@
 					"name",
 					"rules"
 				],
+				"description": "Create body. `rules.conditions` must be non-empty (at most 50). Each `in` list may have at most 1,000 values.\n",
 				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1
+					},
+					"description": {
+						"type": "string"
+					},
+					"rules": {
+						"$ref": "#/components/schemas/SegmentRules"
+					}
+				}
+			},
+			"SegmentUpdate": {
+				"type": "object",
+				"description": "Partial update body. Omitted fields keep their current values. When `name` is sent it must be non-empty. When `rules` is sent it must have at least one condition (at most 50) and `in` lists at most 1,000 values.\n",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1
+					},
+					"description": {
+						"type": "string"
+					},
+					"rules": {
+						"$ref": "#/components/schemas/SegmentRules"
+					}
+				}
+			},
+			"SegmentSummary": {
+				"type": "object",
+				"required": [
+					"segment_id",
+					"name",
+					"status",
+					"created_at",
+					"updated_at"
+				],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"segment_id": {
+						"type": "string",
+						"format": "uuid"
+					},
 					"name": {
 						"type": "string"
 					},
@@ -4494,6 +4621,65 @@
 					},
 					"rules": {
 						"$ref": "#/components/schemas/SegmentRules"
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"active",
+							"archived"
+						]
+					},
+					"created_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"archived_at": {
+						"type": "string",
+						"format": "date-time",
+						"nullable": true
+					}
+				}
+			},
+			"SegmentListResponse": {
+				"type": "object",
+				"required": [
+					"segments"
+				],
+				"properties": {
+					"segments": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/SegmentSummary"
+						}
+					}
+				}
+			},
+			"SegmentMutationResponse": {
+				"type": "object",
+				"required": [
+					"segment_id",
+					"status",
+					"updated_at"
+				],
+				"properties": {
+					"segment_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"active",
+							"archived"
+						]
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time"
 					}
 				}
 			},

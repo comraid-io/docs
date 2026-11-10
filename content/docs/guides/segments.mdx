@@ -7,7 +7,7 @@ description: Saved, reusable audiences defined by rules over contact attributes,
 
 A Segment is a named set of rules evaluated against your Project's Contacts at query time. Reference a saved Segment from a Notification with `targeting.segment_id`, or preview its size with [targeting preview](/guides/notifications#preview-targeting).
 
-Built-in system Segments (IDs prefixed `seg_sys_`) are provided by ComRaid and cannot be updated or archived through these endpoints. `seg_sys_subscribed` is the Dashboard’s **All eligible contacts** audience (Contacts with at least one Active push Endpoint). Empty `conditions: []` matches all project Contacts and is broader — do not use it as a substitute for eligible push audiences.
+Built-in system Segments (IDs prefixed `seg_sys_`) are provided by ComRaid and cannot be updated or archived through these endpoints. `seg_sys_subscribed` is the Dashboard’s **All eligible contacts** audience (Contacts with at least one Active push Endpoint). Saved Segments require at least one condition; use Everyone targeting when you mean all Contacts.
 
 ## Rules shape
 
@@ -54,14 +54,17 @@ Content-Type: application/json
 }
 ```
 
-Returns `201 Created` with the new `segment_id`.
+Returns `201 Created` with the new `segment_id`, `status`, and `updated_at`.
 
 ```json
 {
   "segment_id": "b2f4c1a0-3d5e-4a71-9c2b-8e0f1d2a3b4c",
-  "status": "active"
+  "status": "active",
+  "updated_at": "2026-11-11T00:00:00Z"
 }
 ```
+
+Rules must include at least one condition (use [Everyone](/guides/notifications) targeting for all Contacts). At most 50 conditions and 1,000 values per `in` list. An empty name is `400`. A name already used by an active Segment returns `409` with code `segment_name_taken`.
 
 ## List segments
 
@@ -70,7 +73,12 @@ GET https://api.comraid.io/segments
 Authorization: Bearer cr_sk_...
 ```
 
-Returns the Project's active Segments.
+Returns the Project's active Segments (each includes `updated_at`). Pass `include_archived=true` to include archived Segments:
+
+```http
+GET https://api.comraid.io/segments?include_archived=true
+Authorization: Bearer cr_sk_...
+```
 
 ## Get a segment
 
@@ -79,9 +87,11 @@ GET https://api.comraid.io/segments/{id}
 Authorization: Bearer cr_sk_...
 ```
 
+Response includes `updated_at`.
+
 ## Update a segment
 
-Send the full Segment body, same shape as create. The request replaces `name`, `description`, and `rules`.
+Omitted fields keep their current values. Send only the fields you want to change. Empty `name` is `400`. Saving `rules` with zero conditions is `400` (use Everyone). Renaming onto another active Segment's name returns `409` `segment_name_taken`.
 
 ```http
 PUT https://api.comraid.io/segments/{id}
@@ -89,7 +99,6 @@ Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
-  "name": "Active pro users",
   "description": "Updated definition",
   "rules": {
     "operator": "or",
@@ -104,9 +113,10 @@ Content-Type: application/json
 
 Deleting a Segment archives it (soft delete: `status=archived` and `archived_at`). Restore clears the archive and returns it to active. Labels stay Archive / Restore — this is not a deactivate of recipients or queued work.
 
-- Archived Segments remain readable by id and visible in the Dashboard when including archived. Public list endpoints hide them by default.
+- Archived Segments remain readable by id. Public `GET /segments` hides them by default; pass `include_archived=true` to include them.
 - New sends and audience previews that pass an archived `targeting.segment_id` are rejected until the Segment is restored.
 - Archived Segments cannot be updated until restored.
+- Restoring when another active Segment already has the same name returns `409` `segment_name_taken`.
 - A scheduled Notification that referenced the Segment keeps its rules frozen at creation time. Archiving does not cancel or rewrite already-scheduled sends.
 
 ```http
