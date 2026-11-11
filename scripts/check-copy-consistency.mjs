@@ -376,7 +376,7 @@ for (const file of scanned) {
 			fail('sdks/android.mdx must document Maven coordinate com.comraid:comraid');
 		}
 		if (!/mobileSubscriptionSession|HTTP-only|no SDK method/i.test(t)) {
-			fail('sdks/android.mdx must note mobileSubscriptionSession as HTTP-only / not wrapped');
+			fail('sdks/android.mdx must note mobileSubscriptionSession runs automatically (no public method)');
 		}
 		const requiredMethods = [
 			'configure',
@@ -606,8 +606,8 @@ for (const file of scanned) {
 		if (!/Objective-C|ObjC|ComRaidObjCBridge/.test(t)) {
 			fail('sdks/ios.mdx must note the Objective-C bridge subset');
 		}
-		if (!/mobileSubscriptionSession|\/session/.test(t) || !/HTTP-only|not wrapped|no.*SDK wrapper/i.test(t)) {
-			fail('sdks/ios.mdx must document mobileSubscriptionSession as HTTP-only');
+		if (!/mobileSubscriptionSession|\/session/.test(t) || !/automatically|HTTP-only|not wrapped|no.*SDK wrapper/i.test(t)) {
+			fail('sdks/ios.mdx must document that mobileSubscriptionSession runs automatically (no public method)');
 		}
 		if (!/external_user_id/.test(t)) {
 			fail('sdks/ios.mdx must use external_user_id');

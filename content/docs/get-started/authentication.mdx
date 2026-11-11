@@ -141,8 +141,8 @@ With the App ID and credential, a device can also call:
 | Route | What it does | SDK |
 |---|---|---|
 | `POST /mobile/subscriptions/{'{id}'}/session` | Records an app session (session count, last seen, locale, timezone, app and OS version) | Android and iOS SDKs call it automatically when the app comes to the foreground. There's no method to call it yourself. |
-| `POST /mobile/subscriptions/{'{id}'}/opt-out` | Opts this user out of push | Yes |
-| `POST /mobile/subscriptions/{'{id}'}/opt-in` | Opts them back in | Yes |
-| `PUT /mobile/subscriptions/{'{id}'}/attributes` | Sets Attributes from the app | Yes |
+| `POST /mobile/subscriptions/{'{id}'}/opt-out` | Opts this user out of push | `optOut()` on Android and iOS. Not in React Native. |
+| `POST /mobile/subscriptions/{'{id}'}/opt-in` | Opts them back in | `optIn()` on Android and iOS. Not in React Native. |
+| `PUT /mobile/subscriptions/{'{id}'}/attributes` | Sets Attributes from the app | `setAttributes()` in all SDKs |
 
 Request and response schemas: [API reference](/reference/api) (Mobile section).

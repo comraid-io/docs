@@ -86,7 +86,7 @@ Content-Type: application/json
 
 - Send `{ "opted_out": false }` to opt them back in.
 - `GET /contacts/{external_user_id}/opt-outs` returns the current state.
-- From the app, the SDKs' `optOut()` and `optIn()` do the same.
+- From the app, the Android and iOS SDKs' `optOut()` and `optIn()` do the same. The React Native SDK doesn't include them yet, so have your app call your server instead.
 - Admins and Operators can also toggle it on the Contact's page in the [Dashboard](/dashboard/audience#opt-a-contact-out).
 
 While opted out, Notifications to the Contact are **skipped** with the reason `opted_out`. Only the `push` channel exists today.

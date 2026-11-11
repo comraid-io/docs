@@ -3,7 +3,7 @@ title: Errors
 description: HTTP error shapes and common failure modes.
 ---
 
-All API errors use a consistent JSON shape with a stable code, message, and `request_id`.
+Every API error returns the same JSON shape. Branch your code on `code`, which is stable. `message` is for people and can change.
 
 ## Error shape
 
@@ -17,7 +17,7 @@ All API errors use a consistent JSON shape with a stable code, message, and `req
 }
 ```
 
-`request_id` matches the `X-Request-Id` response header. Quote it when contacting support. The Node SDK exposes it as `ComRaidError.requestId`; the mobile SDKs do not surface it yet, so read the `X-Request-Id` header if you call the Mobile API directly.
+`request_id` is also sent as the `X-Request-Id` response header. Include it when you contact support. In `@comraid/node` it's `ComRaidError.requestId`. The mobile SDKs don't expose it yet. If you call the mobile API directly, read the header.
 
 ## Status codes
 
@@ -36,11 +36,17 @@ All API errors use a consistent JSON shape with a stable code, message, and `req
 
 ## Common codes
 
-- `not_found` — unknown path, or a resource was not found in this project.
-- `method_not_allowed` — the path exists but not for this HTTP method; check the `Allow` header.
-- `internal_error` — unexpected server failure (including recovered panics).
-- `contact_not_found` — single-recipient send with unknown Contact.
-- `no_active_endpoints` — no delivery could be created.
-- `idempotency_conflict` — same key, different body.
-- `idempotency_in_progress` — first request still running.
-- `rate_limited` — request exceeded an operational rate limit; honor `Retry-After` (seconds) when present. See [Rate limits](/reference/rate-limits).
+| Code | Status | What happened | What to do |
+|---|---|---|---|
+| `contact_not_found` | 404 | No Contact with that `external_user_id` in this Project | Create it first with `PUT /contacts/{'{external_user_id}'}`, or check the ID. |
+| `no_active_endpoints` | 422 | The recipients have no device that can receive push | Check the Contact has registered a device and isn't opted out. |
+| `idempotency_conflict` | 409 | You reused an `Idempotency-Key` with a different body | Use a new key for a different request. |
+| `idempotency_in_progress` | 409 | The first request with this key is still running | Wait, then retry with the same key. |
+| `segment_name_taken` | 409 | Another active Segment already has this name | Choose a different name. |
+| `body_too_large` | 413 | The request body is over 1 MB | Send less data per request. |
+| `rate_limited` | 429 | Too many requests | Wait for `Retry-After` seconds, then retry. See [Rate limits](/reference/rate-limits). |
+| `not_found` | 404 | Unknown path, or a resource that isn't in this Project | Check the URL and ID, and that you're using the right Project's API key. |
+| `method_not_allowed` | 405 | The path exists, but not with this HTTP method | Use one of the methods in the `Allow` header. |
+| `internal_error` | 500 | Something went wrong on ComRaid's side | Retry with backoff. If it continues, contact support with the `request_id`. |
+
+Mobile login errors (`identity_key_required`, `jwt_required`, `jwt_invalid`, `jwt_expired`, `jwt_mismatch`) are explained in [Authentication](/get-started/authentication#login-errors).

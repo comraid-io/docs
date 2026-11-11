@@ -1,30 +1,23 @@
 ---
 title: React Native SDK
-description: Expo plugin, native wiring, and JS API for @comraid/react-native.
+description: Add ComRaid push to a React Native or Expo app with @comraid/react-native.
 ---
 
-Thin TurboModule bridge over the ComRaid Android and Apple SDKs
-(`@comraid/react-native`): initialize, register, Login, RNFirebase-shaped
-receive events, `presentNotification`, and local schedules.
+`@comraid/react-native` brings the ComRaid Android and iOS SDKs to React Native. It registers the phone for push, links it to your logged-in user, receives and shows Notifications, and reports deliveries and opens. Its receive events use the same names as React Native Firebase, so [migrating](/get-started/migrate-from-rnfirebase) is mostly a find-and-replace. Source and README: [comraid-react-native](https://github.com/comraid-io/comraid-react-native/blob/main/README.md).
 
-Canonical method reference lives on this page. The package README stays at
-parity — see the
-[comraid-react-native README](https://github.com/comraid-io/comraid-react-native/blob/main/README.md).
+Before you start, [set up push](/dashboard/push-setup) in the Dashboard and copy your **Mobile App ID** (`cr_app_…`). Your app only ever uses this public ID. Secret API keys (`cr_sk_…`) stay on your server.
 
 ## Install
 
-Install `@comraid/react-native`. Requires React Native New Architecture with
-Codegen, React Native 0.79+, iOS 15+, and Android API 24+. Host apps supply
-Firebase Messaging (Android) and APNs (iOS). Expo apps need a development or
-production build — Expo Go cannot load this native module.
+**Requirements:** React Native 0.79+ with the New Architecture, iOS 15+, Android API 24+. Expo works with development and production builds, but not Expo Go.
 
 ```bash
 npm install @comraid/react-native
 ```
 
-For Expo, add the config plugin under `expo.plugins`. App ID is still passed at
-runtime via `initialize`. See [Push providers](/get-started/push-providers) and
-the [Android](/sdks/android) / [iOS](/sdks/ios) SDK pages for provider wiring.
+### Expo
+
+Add the config plugin to `app.json`, then run `npx expo prebuild`. You still pass the App ID at runtime with `initialize`.
 
 ```json
 {
@@ -54,86 +47,53 @@ the [Android](/sdks/android) / [iOS](/sdks/ios) SDK pages for provider wiring.
 }
 ```
 
-The plugin:
+The plugin sets up everything native for you:
 
-- Applies Google Services and host `firebase-messaging` from
-  `android.googleServicesFile` (Expo config or plugin option)
-- Writes Android meta-data for default channel / small icon / color
-  (`com.comraid.*`)
-- Declares `POST_NOTIFICATIONS`
-- Registers `com.comraid.android.internal.ComraidMessagingService` for FCM
-  (disable with `android.includeMessagingService: false` if the host subclasses
-  it)
-- Wires iOS APNs token + notification delegate without hand-edited AppDelegate
-- Adds iOS `UIBackgroundModes` `remote-notification`
-- Optionally sets `aps-environment` when `ios.apnsEnvironment` is `sandbox` or
-  `production`
-- With `ios.storageSuiteName`, adds the App Group entitlement on the main app
-- With `ios.notificationServiceExtension: true`, adds a Notification Service
-  Extension for push images, cold-device action buttons, and delivered ACK
-  (passes `storageSuiteName` into `RemoteNotificationDisplay.enrich`, App Group
-  on the extension), registers it with EAS Build, and links the `ComRaid` pod —
-  see [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons)
+- **Android:** adds Firebase Messaging from your `googleServicesFile`, registers `com.comraid.android.internal.ComraidMessagingService` (set `android.includeMessagingService: false` only if you subclass it), declares the `POST_NOTIFICATIONS` permission, and sets the default channel, icon, and colour.
+- **iOS:** forwards the APNs token and notification events (no AppDelegate edits), adds the `remote-notification` background mode, and sets `aps-environment` when you give `ios.apnsEnvironment`.
+- **iOS, optional:** with `ios.storageSuiteName` and `ios.notificationServiceExtension: true`, adds the App Group and a Notification Service Extension for images, reliable action buttons, and delivery tracking. See [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
+
+### Bare React Native
+
+Follow the native wiring on the [Android](/sdks/android#install) and [iOS](/sdks/ios#install) SDK pages. On iOS, forward the APNs token from your `AppDelegate` with `ComraidBridge.setAPNsDeviceToken`.
 
 ## Getting started
-
-Use a publishable `cr_app_…` id from Push → Push settings → Platforms.
-Vocabulary: **Subscription**, `external_user_id`, Identity verification **JWT**
-(`login(externalUserId, jwt)`), Contact **Attributes**, Subscription
-**Properties**. Server-side sends use **Message** / **Notification** with secret
-API keys (`cr_sk_…`) or the Dashboard — **Single send**, **Broadcast**, and
-**Multi-send** (`/campaigns`) — not this mobile package. Delivery outcomes are
-**sent**, **delivered**, **opened**, **skipped**, and **failed**; Message
-statuses include **scheduled**, **preparing**, **processing**, **completed**,
-**failed**, and **cancelled**.
-
-Logout means Inactive (Endpoint state): the server clears the Subscription
-credential and the native SDK clears persisted identity (Android encrypted
-prefs / iOS Keychain) then registers a fresh Subscription. Native SDKs persist
-Subscription id, credential, and External user ID across launches and send the
-credential on register. On iOS, APNs token updates via the bridge call
-`setAPNsDeviceToken`, which refreshes `/token` when a credential exists.
-Channel opt-out is Contact × Channel — not a OneSignal-style subscription-only
-mute. There is no JS HTTP client for mobile routes (ADR 0004); identity and HTTP
-live in the native SDKs.
 
 ```ts
 import { ComRaid } from '@comraid/react-native';
 
+// 1. Configure once, when the app starts
 await ComRaid.initialize({
   appId: 'cr_app_your_id',
-  // apiBaseURL: 'http://localhost:8080',
-  android: {
-    smallIconResourceName: 'ic_notification',
-  },
-  ios: {
-    apnsEnvironment: 'sandbox', // or 'production'
-  },
+  android: { smallIconResourceName: 'ic_notification' },
+  ios: { apnsEnvironment: __DEV__ ? 'sandbox' : 'production' },
+  // apiBaseURL: 'http://localhost:8080', // optional; default https://api.comraid.io
 });
 
-const caps = await ComRaid.getCapabilities();
+// 2. Ask for permission, then register the device (anonymous until login)
 const granted = await ComRaid.requestNotificationPermission();
-// Android registers on grant. On iOS, forward the APNs token in native AppDelegate
-// via ComraidBridge.setAPNsDeviceToken (Expo config plugin does this after prebuild), then:
-await ComRaid.register();
+if (granted) await ComRaid.register();
 
-await ComRaid.login('user_123');
-await ComRaid.login('user_123', jwtFromYourBackend); // Identity verification JWT
+// 3. After the user signs in to your app
+await ComRaid.login('user_123', jwtFromYourBackend);
 
-await ComRaid.setDeviceProperties({ appVersion: '1.2.0', model: 'Pixel 8' });
+// Optional: data for targeting
 await ComRaid.setAttributes({ plan: 'premium' });
 
-await ComRaid.logout(); // Subscription becomes Inactive
+// 4. When they sign out
+await ComRaid.logout();
 ```
 
-Migrating from `@react-native-firebase/messaging` or Notifee? See
-[Migrate from RNFirebase](/get-started/migrate-from-rnfirebase) (migrate-only —
-do not run two messaging services). Data-only Content:
-[Notifications](/guides/notifications). On Android, the native messaging service
-presents alert Notifications and acks delivered in the background. On iOS,
-delivered (and images / cold-device action buttons) need a Notification Service
-Extension — see
-[Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
+What each step does:
+
+1. **`initialize`** stores your App ID and settings. Call it before anything else, every launch.
+2. **`register`** creates an anonymous device. You can already send to it, and add it to [Test devices](/dashboard/test-devices) for a **Test send**.
+3. **`login`** links the device to your user ID (`external_user_id`). New Projects require a token from your server. See [identity verification](/get-started/authentication#identity-verification).
+4. **`logout`** makes this registration Inactive and starts a fresh anonymous one.
+
+The SDK remembers the device and user across launches, refreshes push tokens by itself, and records app sessions automatically. Locale, timezone, app version, and device model are collected for you. Use `setDeviceProperties` only to override them.
+
+To send Notifications, use your server: [Notifications](/guides/notifications) or [`@comraid/node`](/sdks/node).
 
 ## SubscribeBanner
 
