@@ -610,7 +610,7 @@
 				},
 				"responses": {
 					"202": {
-						"description": "Accepted (new create or idempotent replay of a completed key). Replay returns the original MessageAccepted body. A Single send is built inside the request and returns `delivery_count` and `recipients`. A Broadcast returns status `preparing` without them: the worker builds its audience in chunks, and `GET /messages/{id}` reports counts once it leaves `preparing`. A Broadcast whose audience matches nobody ends as `failed` instead of returning 422 `no_active_endpoints`. A Draft (`draft: true`) returns status `draft` without delivery counts.\n",
+						"description": "Accepted (new create or idempotent replay of a completed key). Replay returns the original MessageAccepted body. A Single send is built inside the request and returns `delivery_count` and `recipients`. A Broadcast returns status `preparing` without them: the worker builds its recipients in chunks, and `GET /messages/{id}` reports counts once it leaves `preparing`. A Broadcast whose Segment matches nobody ends as `failed` instead of returning 422 `no_active_endpoints`. A Draft (`draft: true`) returns status `draft` without delivery counts.\n",
 						"content": {
 							"application/json": {
 								"schema": {
@@ -1289,9 +1289,21 @@
 				],
 				"summary": "List segments",
 				"operationId": "listSegments",
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/IncludeArchived"
+					}
+				],
 				"responses": {
 					"200": {
-						"description": "Active segments"
+						"description": "Active segments by default. Pass `include_archived=true` to include archived segments.\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SegmentListResponse"
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
@@ -1303,6 +1315,7 @@
 					"Segments"
 				],
 				"summary": "Create segment",
+				"description": "Creates a saved Segment. Rules must include at least one condition (use Everyone targeting for all Contacts). At most 50 conditions and 1,000 values per `in` list. Name collisions return 409 `segment_name_taken`.\n",
 				"operationId": "createSegment",
 				"requestBody": {
 					"required": true,
@@ -1320,22 +1333,67 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"type": "object",
-									"properties": {
-										"segment_id": {
-											"type": "string",
-											"format": "uuid"
-										},
-										"status": {
-											"type": "string"
-										}
-									}
+									"$ref": "#/components/schemas/SegmentMutationResponse"
 								}
 							}
 						}
 					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
+					},
+					"409": {
+						"description": "Name already used by an active Segment (`segment_name_taken`).\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/segments/counts": {
+			"post": {
+				"tags": [
+					"Segments"
+				],
+				"summary": "Batch Segment contact and scheduled-message counts",
+				"description": "Returns live `contact_count` and `scheduled_message_count` for a page of Segment IDs (saved UUIDs or builtin `seg_sys_*`). Dashboard list rows call this after the list loads. `contact_count` matches targeting preview with no platform or Category filter (Contacts with at least one offerable device).\n",
+				"operationId": "countSegments",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/SegmentCountsRequest"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Counts per Segment ID",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SegmentCountsResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/ValidationError"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"422": {
+						"$ref": "#/components/responses/ValidationError"
 					}
 				}
 			}
@@ -1354,7 +1412,14 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Segment"
+						"description": "Segment",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SegmentDetail"
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
@@ -1369,6 +1434,7 @@
 					"Segments"
 				],
 				"summary": "Update segment",
+				"description": "Partial update: omitted fields keep their current values. Empty `name` is 400. Saving rules with zero conditions is 400 (use Everyone). At most 50 conditions and 1,000 values per `in` list. Renaming onto an active Segment name returns 409 `segment_name_taken`.\n",
 				"operationId": "updateSegment",
 				"parameters": [
 					{
@@ -1380,20 +1446,40 @@
 					"content": {
 						"application/json": {
 							"schema": {
-								"$ref": "#/components/schemas/SegmentCreate"
+								"$ref": "#/components/schemas/SegmentUpdate"
 							}
 						}
 					}
 				},
 				"responses": {
 					"200": {
-						"description": "Updated"
+						"description": "Updated",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SegmentMutationResponse"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
 					"404": {
 						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Name already used by an active Segment (`segment_name_taken`).\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					}
 				}
 			},
@@ -1410,7 +1496,14 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Archived"
+						"description": "Archived",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SegmentMutationResponse"
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
@@ -1427,6 +1520,7 @@
 					"Segments"
 				],
 				"summary": "Restore archived segment",
+				"description": "Restores an archived Segment. If another active Segment already has the same name, returns 409 `segment_name_taken`.\n",
 				"operationId": "restoreSegment",
 				"parameters": [
 					{
@@ -1435,13 +1529,30 @@
 				],
 				"responses": {
 					"200": {
-						"description": "Restored"
+						"description": "Restored",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/SegmentMutationResponse"
+								}
+							}
+						}
 					},
 					"401": {
 						"$ref": "#/components/responses/Unauthorized"
 					},
 					"404": {
 						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "Name already used by an active Segment (`segment_name_taken`).\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
 					}
 				}
 			}
@@ -2330,6 +2441,16 @@
 					"type": "string",
 					"format": "uuid"
 				}
+			},
+			"IncludeArchived": {
+				"name": "include_archived",
+				"in": "query",
+				"required": false,
+				"schema": {
+					"type": "boolean",
+					"default": false
+				},
+				"description": "When true, include archived Segments in the list."
 			},
 			"DeliveryId": {
 				"name": "id",
@@ -3335,12 +3456,12 @@
 					"channel",
 					"content"
 				],
-				"description": "Single send uses `to.external_user_ids`. Broadcast uses `targeting` with exactly one of `everyone`, `segment_id`, or `rules`. Do not put preview-only `platforms` on targeting — platform filters for sends live under `content.push.platforms`. Raw provider tokens are not a public targeting field. `to.endpoint_ids` is rejected. Set `draft: true` to save a Draft (title and body required; audience optional; Broadcast everyone or segment only; not Data-only).\n",
+				"description": "Single send uses `to.external_user_ids`. Broadcast uses `targeting` with exactly one of `everyone`, `segment_id`, or `rules`. Do not put preview-only `platforms` on targeting — platform filters for sends live under `content.push.platforms`. Raw provider tokens are not a public targeting field. `to.endpoint_ids` is rejected. Set `draft: true` to save a Draft (title and body required; Segment optional; Broadcast Everyone or segment only; not Data-only).\n",
 				"properties": {
 					"draft": {
 						"type": "boolean",
 						"default": false,
-						"description": "When true, save as a Draft (`status: draft`) instead of sending. Audience may be empty. Limited to push Broadcast everyone or segment_id.\n"
+						"description": "When true, save as a Draft (`status: draft`) instead of sending. Segment may be empty. Limited to push Broadcast Everyone or segment_id.\n"
 					},
 					"channel": {
 						"type": "string",
@@ -4336,9 +4457,10 @@
 			},
 			"BuiltinSegmentId": {
 				"type": "string",
-				"description": "Built-in system segment identifiers. Prefixed with `seg_sys_`. Cannot be updated or archived via segment CRUD; valid as `targeting.segment_id`. `seg_sys_dormant` is Active Endpoints not seen recently (never called Inactive; Inactive is Endpoint-only).\n",
+				"description": "Built-in system segment identifiers. Prefixed with `seg_sys_`. Cannot be updated or archived via segment CRUD; valid as `targeting.segment_id`. Glossary names: Everyone (`seg_sys_subscribed`), New contacts (`seg_sys_new`), Recently active, Engaged, Dormant (`seg_sys_dormant` — Active Endpoints not seen recently, never called Inactive), Android/iOS contacts (also limit Message devices to that platform).\n",
 				"enum": [
 					"seg_sys_subscribed",
+					"seg_sys_new",
 					"seg_sys_active",
 					"seg_sys_engaged",
 					"seg_sys_dormant",
@@ -4348,11 +4470,11 @@
 			},
 			"TargetingSpec": {
 				"type": "object",
-				"description": "Broadcast targeting selector for message create. Exactly one of `everyone`,\n`segment_id`, or `rules` is required. External user ID lists belong on\n`to.external_user_ids` (Single send), not here. Does not include preview-only\nfields such as `platforms`.\n\n`everyone` means all Active Endpoints on the Message's Channel.\nBuilt-in segments use string IDs (`seg_sys_*`); saved segments use UUIDs.\n",
+				"description": "Broadcast targeting selector for message create. Exactly one of `everyone`,\n`segment_id`, or `rules` is required. External user ID lists belong on\n`to.external_user_ids` (Single send), not here. Does not include preview-only\nfields such as `platforms`.\n\n`everyone` is the Everyone selector (Contacts with at least one Active Endpoint\non the Message's Channel who are not Opted out). Built-in Segments use string\nIDs (`seg_sys_*`); saved Segments use UUIDs. Glossary names for builtins:\nEveryone, New contacts, Recently active, Engaged, Dormant, Android contacts,\niOS contacts.\n",
 				"properties": {
 					"everyone": {
 						"type": "boolean",
-						"description": "All Active Endpoints on the Message's Channel"
+						"description": "Everyone — Contacts with at least one Active Endpoint on the Message's Channel who are not Opted out\n"
 					},
 					"segment_id": {
 						"oneOf": [
@@ -4364,7 +4486,7 @@
 								"format": "uuid"
 							}
 						],
-						"description": "Saved segment UUID or built-in `seg_sys_*` identifier"
+						"description": "Saved Segment UUID or built-in `seg_sys_*` (Everyone, New contacts, Recently active, Engaged, Dormant, Android contacts, iOS contacts)\n"
 					},
 					"rules": {
 						"$ref": "#/components/schemas/SegmentRules"
@@ -4408,7 +4530,8 @@
 				],
 				"properties": {
 					"contacts": {
-						"type": "integer"
+						"type": "integer",
+						"description": "Contacts with at least one device that can receive after platforms, Identity verification and Category (same gate as Broadcast Deliveries).\n"
 					},
 					"active_endpoints": {
 						"type": "integer"
@@ -4452,7 +4575,7 @@
 								},
 								"op": {
 									"type": "string",
-									"description": "Condition operator. For `contact_attribute`: `eq`, `neq`, `in`,\n`exists`, `not_exists`, and typed comparisons `gt`, `gte`, `lt`,\n`lte` (numbers use `number_value`; RFC3339 datetimes use\n`datetime_value`; other strings use `string_value`).\nContact Properties: `contact.locale`, `contact.timezone`,\n`contact.language`, `contact.country` (string ops); `contact.last_active`,\n`contact.first_seen` (RFC3339 comparisons, plus `within` / `not_within`\nwith a positive integer day count for relative windows).\nSubscription Properties on endpoints: `endpoint.current_app_version`,\n`endpoint.first_app_version`, `endpoint.os`, `endpoint.os_version`,\n`endpoint.model`, `endpoint.sdk_version` (string ops);\n`endpoint.session_count` (numeric comparisons);\n`endpoint.last_seen`, `endpoint.first_seen` (RFC3339 comparisons).\nBuiltin `seg_sys_dormant` is the not-recently-seen Dormant Segment (never\ncalled Inactive; Inactive is Endpoint-only).\n"
+									"description": "Condition operator. `neq X` matches exactly the Contacts that do not\nmatch `eq X` (for `endpoint.*`, no Active device has X — Contacts with\nno device or a null value match). App versions\n(`endpoint.current_app_version`, `endpoint.first_app_version`) support\n`eq` / `in` only.\nFor `contact_attribute`: `eq`, `neq`, `in`, `exists`, `not_exists`, and\ntyped comparisons `gt`, `gte`, `lt`, `lte` (numbers and dates only).\nContact Properties: `contact.locale`, `contact.timezone`,\n`contact.language`, `contact.country` (string ops); `contact.last_active`,\n`contact.first_seen` (RFC3339 comparisons, plus `within` / `not_within`\nwith a positive integer day count for relative windows).\nEndpoint Properties: `endpoint.platform` (`eq`/`in`); `endpoint.is_active`\n(`eq`); `endpoint.os`, `endpoint.os_version`, `endpoint.model`,\n`endpoint.sdk_version` (string ops); `endpoint.session_count` (numeric);\n`endpoint.last_seen`, `endpoint.first_seen` (RFC3339, plus `within` /\n`not_within`). `endpoint.*` rules only pick Contacts; Android/iOS\nbuiltin Segments also limit Message devices to that platform.\nCommunication preferences: `communication_preference` with category `key`.\nBuiltin `seg_sys_dormant` is the not-recently-seen Dormant Segment (never\ncalled Inactive; Inactive is Endpoint-only).\n"
 								},
 								"value": {}
 							}
@@ -4485,7 +4608,54 @@
 					"name",
 					"rules"
 				],
+				"description": "Create body. `rules.conditions` must be non-empty (at most 50). Each `in` list may have at most 1,000 values.\n",
 				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1
+					},
+					"description": {
+						"type": "string"
+					},
+					"rules": {
+						"$ref": "#/components/schemas/SegmentRules"
+					}
+				}
+			},
+			"SegmentUpdate": {
+				"type": "object",
+				"description": "Partial update body. Omitted fields keep their current values. When `name` is sent it must be non-empty. When `rules` is sent it must have at least one condition (at most 50) and `in` lists at most 1,000 values.\n",
+				"properties": {
+					"name": {
+						"type": "string",
+						"minLength": 1
+					},
+					"description": {
+						"type": "string"
+					},
+					"rules": {
+						"$ref": "#/components/schemas/SegmentRules"
+					}
+				}
+			},
+			"SegmentSummary": {
+				"type": "object",
+				"required": [
+					"segment_id",
+					"name",
+					"status",
+					"created_at",
+					"updated_at"
+				],
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"segment_id": {
+						"type": "string",
+						"format": "uuid"
+					},
 					"name": {
 						"type": "string"
 					},
@@ -4494,6 +4664,176 @@
 					},
 					"rules": {
 						"$ref": "#/components/schemas/SegmentRules"
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"active",
+							"archived"
+						]
+					},
+					"created_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"archived_at": {
+						"type": "string",
+						"format": "date-time",
+						"nullable": true
+					}
+				}
+			},
+			"SegmentDetail": {
+				"type": "object",
+				"required": [
+					"segment_id",
+					"name",
+					"status",
+					"created_at",
+					"updated_at",
+					"contact_count",
+					"scheduled_message_count"
+				],
+				"properties": {
+					"segment_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"name": {
+						"type": "string"
+					},
+					"description": {
+						"type": "string",
+						"nullable": true
+					},
+					"rules": {
+						"$ref": "#/components/schemas/SegmentRules"
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"active",
+							"archived"
+						]
+					},
+					"created_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"archived_at": {
+						"type": "string",
+						"format": "date-time",
+						"nullable": true
+					},
+					"contact_count": {
+						"type": "integer",
+						"description": "Live count of Contacts in this Segment with at least one offerable device (preview query with no platform or Category filter).\n"
+					},
+					"scheduled_message_count": {
+						"type": "integer",
+						"description": "Messages in `scheduled` or `preparing` whose targeting `source_segment_id` is this Segment.\n"
+					}
+				}
+			},
+			"SegmentCountsRequest": {
+				"type": "object",
+				"required": [
+					"segment_ids"
+				],
+				"properties": {
+					"segment_ids": {
+						"type": "array",
+						"minItems": 1,
+						"maxItems": 100,
+						"items": {
+							"oneOf": [
+								{
+									"$ref": "#/components/schemas/BuiltinSegmentId"
+								},
+								{
+									"type": "string",
+									"format": "uuid"
+								}
+							]
+						},
+						"description": "Page of Segment IDs from the list (saved UUIDs or builtins)"
+					}
+				}
+			},
+			"SegmentCountsResponse": {
+				"type": "object",
+				"required": [
+					"counts"
+				],
+				"properties": {
+					"counts": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"required": [
+								"segment_id",
+								"contact_count",
+								"scheduled_message_count"
+							],
+							"properties": {
+								"segment_id": {
+									"type": "string"
+								},
+								"contact_count": {
+									"type": "integer"
+								},
+								"scheduled_message_count": {
+									"type": "integer"
+								}
+							}
+						}
+					}
+				}
+			},
+			"SegmentListResponse": {
+				"type": "object",
+				"required": [
+					"segments"
+				],
+				"properties": {
+					"segments": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/SegmentSummary"
+						}
+					}
+				}
+			},
+			"SegmentMutationResponse": {
+				"type": "object",
+				"required": [
+					"segment_id",
+					"status",
+					"updated_at"
+				],
+				"properties": {
+					"segment_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"active",
+							"archived"
+						]
+					},
+					"updated_at": {
+						"type": "string",
+						"format": "date-time"
 					}
 				}
 			},
