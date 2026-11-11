@@ -36,6 +36,7 @@ const required = [
 	{url: '/guides/acknowledgements', file: 'guides/acknowledgements.mdx'},
 	{url: '/dashboard', file: 'dashboard/index.mdx'},
 	{url: '/dashboard/auth', file: 'dashboard/auth.mdx'},
+	{url: '/dashboard/push-setup', file: 'dashboard/push-setup.mdx'},
 	{url: '/dashboard/push', file: 'dashboard/push.mdx'},
 	{url: '/dashboard/audience', file: 'dashboard/audience.mdx'},
 	{url: '/dashboard/keys', file: 'dashboard/keys.mdx'},

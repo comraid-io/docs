@@ -2,9 +2,10 @@
   "title": "Dashboard",
   "pages": [
     "index",
-    "auth",
+    "push-setup",
     "push",
     "audience",
-    "keys"
+    "keys",
+    "auth"
   ]
 }

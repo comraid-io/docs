@@ -25,7 +25,7 @@ The private key is never returned by the API after save. Rotate credentials in F
 
 ## APNs (Expo and native iOS)
 
-Expo iOS (and native apps that obtain an APNs device token) register with `provider: "apns"`. Configure an APNs provider key under **Push → Push settings → iOS — APNs**: Key ID, Team ID, Bundle ID (topic), and the `.p8` private key. Set each Endpoint's `apns_environment` to `sandbox` or `production` (the React Native SDK defaults sandbox in `__DEV__`). Never send Expo Push tokens to ComRaid.
+Expo iOS (and native apps that obtain an APNs device token) register with `provider: "apns"`. Configure an APNs provider key under **Push → Push settings → iOS**: Key ID, Team ID, Bundle ID (topic), and the `.p8` private key. Set each Endpoint's `apns_environment` to `sandbox` or `production` (the React Native SDK defaults sandbox in `__DEV__`). Never send Expo Push tokens to ComRaid.
 
 <Callout>
 Use `provider: "fcm"` with `platform: "ios"` only when the device token is a Firebase Messaging registration token — not an APNs device token.
@@ -35,4 +35,4 @@ Use `provider: "fcm"` with `platform: "ios"` only when the device token is a Fir
 
 - [Authentication](/get-started/authentication) — API keys and App ID
 - [Android SDK](/sdks/android), [iOS SDK](/sdks/ios), [React Native SDK](/sdks/react-native)
-- [Dashboard Push](/dashboard/push) — Member-facing Push settings
+- [Set up push](/dashboard/push-setup) — step-by-step Push settings in the Dashboard

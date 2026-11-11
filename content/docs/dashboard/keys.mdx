@@ -1,9 +1,9 @@
 ---
 title: Keys and App ID
-description: API keys (backend-only) and public App ID.
+description: Create and revoke secret API keys (backend-only).
 ---
 
-Manage project secret API keys, and open Push settings for the mobile App ID, categories, identity keys, and attribution.
+Create and revoke the secret API keys your servers use to call ComRaid.
 
 ## API keys
 
@@ -11,39 +11,6 @@ On the **API Keys** page, admins create and revoke secret keys (`cr_sk_…`). Th
 
 See [Authentication](/get-started/authentication).
 
-## Where mobile settings live
+## Mobile settings
 
-Mobile App ID, identity verification keys, notification categories, and attribution keys are under **Push → Push settings** (Platforms, Identity verification, Categories, Notification attribution tabs). Project **Settings** is for organization and project metadata only — not mobile SDK credentials.
-
-## Mobile app id
-
-Each project has a publishable `cr_app_…` id used as `X-ComRaid-App-Id` for `/mobile/*` (subscriptions, categories, login/logout). Copy it from Push settings → Platforms. Admins can rotate it there with an explicit confirmation.
-
-The App ID is the public mobile identifier: ship it in client apps. It is not a substitute for secret `cr_sk_` keys.
-
-Rotation replaces the id immediately — there is no grace period. Deployed apps must ship the new value before they can call `/mobile/*` again. Rotating the App ID does not revoke secret API keys or change device push Subscriptions.
-
-## Notification categories
-
-Under Push settings → Categories, admins define Android notification channels synced to the mobile client. New projects start with an active default `general` category.
-
-- **Name** — shown in Android channel settings. The API `category` slug is derived from the name automatically.
-- **Description** — optional; shown in Android channel settings.
-- **Importance** — `none`, `min`, `low`, `default`, `high`, or `max`.
-- **Sound** — optional Android sound resource name packaged in the app (`res/raw`, for example `chime`). ComRaid stores the name only; it does not host or upload audio files. Leave empty for the platform default. On Android 8+ this is the only way to set a push sound. Android fixes a channel's sound when the channel is first created on a device, so to change the sound for existing installs, create a new category.
-- **Lights** — whether the channel requests LED lights when the device supports them.
-- **Vibration** — `true` (platform default), `false` (off), or a custom pattern as an array of millisecond durations.
-- **Default** — at most one active default. Omitting `category` on a send uses this slug.
-- **Active** — inactive categories are rejected at send time. Existing Android channel ids stay immutable after create.
-
-Sends must use an active slug (see [Notifications](/guides/notifications)). Contact preference opt-outs for a category still skip delivery at send time.
-
-## Identity verification
-
-Push settings → Identity verification lets admins upload RSA public keys (kid + PEM), revoke them, and toggle whether mobile login requires a signed JWT. Audience is `comraid:identity`; issuer is `comraid:{project_id}`. Mint tokens with `@comraid/node` `identity.createToken` (see [Authentication](/get-started/authentication)). Verification stays optional — leave the required toggle off when you do not need signed binds.
-
-When verification is required, unverified device associations are excluded from user-targeted push. Optional mode still allows `external_user_id`-only login (no JWT) but marks those binds unverified — turn required on only after keys are ready.
-
-## Notification attribution
-
-Push settings → Notification attribution lists the `cr_*` payload keys ComRaid injects for delivery ACKs and product-owned conversion reporting. These identify a send touchpoint — not [contact attributes](/guides/contact-attributes) used for Segment targeting. Details: [Notification attribution](/reference/notification-attribution).
+The publishable Mobile App ID (`cr_app_…`, sent as `X-ComRaid-App-Id` to `/mobile/*`), Android notification categories, and identity verification keys are under **Push → Push settings**. See [Set up push](/dashboard/push-setup). Payload keys for open tracking: [Notification attribution](/reference/notification-attribution).

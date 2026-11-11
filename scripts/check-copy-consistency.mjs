@@ -867,19 +867,12 @@ for (const file of scanned) {
 		fail('content/docs/dashboard/keys.mdx missing');
 	} else if (!keys.stub) {
 		const t = keys.text;
-		for (const h2 of ['API keys', 'Mobile app id', 'Notification categories', 'Identity verification']) {
+		for (const h2 of ['API keys']) {
 			if (!hasMarkdownHeading(t, h2)) {
 				fail(`dashboard/keys.mdx must include heading "${h2}"`);
 			}
 		}
-		for (const needle of [
-			'cr_sk_',
-			'cr_app_',
-			'X-ComRaid-App-Id',
-			'/mobile/',
-			'/get-started/authentication',
-			'/reference/notification-attribution',
-		]) {
+		for (const needle of ['cr_sk_', '/get-started/authentication', '/dashboard/push-setup']) {
 			if (!t.includes(needle)) {
 				fail(`dashboard/keys.mdx must document ${needle}`);
 			}
@@ -887,8 +880,46 @@ for (const file of scanned) {
 		if (!/never in the browser|not in the browser|backend-only|server secrets/i.test(t)) {
 			fail('dashboard/keys.mdx must warn that API keys stay off the browser / backend-only');
 		}
-		if (!/publishable|public mobile/i.test(t)) {
-			fail('dashboard/keys.mdx must describe App ID as publishable / public for mobile');
+	}
+}
+
+{
+	const setup = pageBySuffix(pages, 'dashboard/push-setup.mdx');
+	if (!setup) {
+		fail('content/docs/dashboard/push-setup.mdx missing');
+	} else if (!setup.stub) {
+		const t = setup.text;
+		for (const h2 of [
+			'Connect Android (FCM)',
+			'Connect iOS (APNs)',
+			'Copy the Mobile App ID',
+			'Set up Android notification categories',
+			'Turn on identity verification (recommended)',
+			'From the API',
+		]) {
+			if (!hasMarkdownHeading(t, h2)) {
+				fail(`dashboard/push-setup.mdx must include heading "${h2}"`);
+			}
+		}
+		for (const needle of [
+			'cr_app_',
+			'cr_sk_',
+			'/mobile/',
+			'.p8',
+			'comraid:identity',
+			'/get-started/push-providers',
+			'/get-started/authentication',
+			'/reference/notification-attribution',
+		]) {
+			if (!t.includes(needle)) {
+				fail(`dashboard/push-setup.mdx must document ${needle}`);
+			}
+		}
+		if (!/publishable/i.test(t)) {
+			fail('dashboard/push-setup.mdx must describe App ID as publishable');
+		}
+		if (!/Admins only/.test(t)) {
+			fail('dashboard/push-setup.mdx must say Push settings are Admin-only');
 		}
 	}
 }
