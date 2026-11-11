@@ -141,8 +141,8 @@ Content-Type: application/json
   },
   "content": {
     "push": {
-      "title": "Hello pro users",
-      "body": "A one-off audience without a saved segment.",
+      "title": "Hello pro Contacts",
+      "body": "A one-off Segment without a saved segment_id.",
       "platforms": ["android"]
     }
   }
@@ -196,14 +196,14 @@ A successful create returns `202 Accepted` with `campaign_id`, rollup `status`, 
 Successful Message creates return `202 Accepted` after durable persistence and queue intent — before Provider calls complete.
 
 - **Single send:** the body includes `message_id`, rollup `status`, `delivery_count`, and per-recipient rows. A list of `external_user_ids` is capped at 10,000.
-- **Broadcast:** the body includes only `message_id` and status `preparing` (or `scheduled`). ComRaid builds the audience in the background, so there is no Contact cap and no `delivery_count` in the response. Read counts with `GET /messages/{id}` once the status leaves `preparing`. Sending starts while later parts of a large audience are still being built. A Broadcast whose audience matches nobody ends as `failed`.
+- **Broadcast:** the body includes only `message_id` and status `preparing` (or `scheduled`). ComRaid builds recipients in the background, so there is no Contact cap and no `delivery_count` in the response. Read counts with `GET /messages/{id}` once the status leaves `preparing`. Sending starts while later parts of a large Segment are still being built. A Broadcast whose Segment matches nobody ends as `failed`.
 - **Multi-send:** `recipients` is capped at 10,000. The create body includes `campaign_id`, rollup `status`, `message_count`, and per-recipient child Message rows.
 
 Full create and poll schemas are in the [API Reference](/reference/api/messages/createMessage).
 
 ## Drafts
 
-A **Draft** is a Message with `status: draft` — the same row you will send later (ADR 0013). Save with `"draft": true` on create. Title and body are required; audience may be empty. Drafts are limited to a push Broadcast to Everyone or a Segment (not Data-only, Single send, or `rules`).
+A **Draft** is a Message with `status: draft` — the same row you will send later (ADR 0013). Save with `"draft": true` on create. Title and body are required; Segment may be empty. Drafts are limited to a push Broadcast to Everyone or a Segment (not Data-only, Single send, or `rules`).
 
 ```http
 POST https://api.comraid.io/messages
