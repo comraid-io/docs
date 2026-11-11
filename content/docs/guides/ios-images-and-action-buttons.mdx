@@ -1,19 +1,31 @@
 ---
 title: Images and action buttons (iOS)
-description: Add a Notification Service Extension so iOS shows push images and cold-device action buttons — Expo, bare React Native, and native iOS.
+description: Add a Notification Service Extension so iOS shows push images and action buttons, and reports delivery. Covers Expo, bare React Native, and native iOS.
 ---
 
-ComRaid always sets `mutable-content` on alert Notifications so a **Notification Service Extension** can run. iOS only shows the image — and, on a device that has not seen the buttons yet, the action buttons — when the extension enriches the notification before the system displays it.
+On iOS, the system draws push Notifications itself. To add an image, make sure action buttons appear, or report delivery while your app is closed, your app needs a small add-on called a **Notification Service Extension**. iOS runs it for a moment before each Notification is shown.
 
-Without the extension, OS-drawn alerts still show title, body, sound, badge, subtitle and thread. Images are missing, action buttons may be missing the first time that category appears on the device, and **delivered** is not acknowledged from the background or a killed app. The extension sends the delivered ACK (queued on failure) so delivery tracking does not depend on the host's `didReceiveRemoteNotification`.
+| Without the extension | With the extension |
+|---|---|
+| Title, body, subtitle, sound, badge, and grouping work | Everything on the left, plus: |
+| No images | Images are shown |
+| Action buttons can be missing the first time a phone sees them | Action buttons always appear |
+| **Delivered** isn't recorded while the app is in the background or closed | **Delivered** is always recorded. See [Acknowledgements](/guides/acknowledgements). |
 
-Use `RemoteNotificationDisplay.enrich` (or the ObjC bridge) inside the extension. Pass the same App Group id you use as `storageSuiteName` in `configure` / `ComRaid.initialize` so the extension can read SDK config and the durable ACK queue. Images download over HTTP(S) with a 10 s timeout and a 5 MB cap (JPEG, PNG, GIF, or HEIC); on failure the notification shows without the attachment. Sister pages: [iOS SDK](/sdks/ios), [React Native SDK](/sdks/react-native), [Notifications](/guides/notifications).
+ComRaid marks every alert push so iOS runs your extension (`mutable-content`). Inside the extension, one call to the SDK's `RemoteNotificationDisplay.enrich` does the work. It downloads the image (JPEG, PNG, GIF, or HEIC, up to 5 MB, 10-second timeout; if the download fails, the Notification shows without it), registers the buttons, and sends the delivered ack.
 
-## App Group (`storageSuiteName`)
+You need two things:
+
+1. **The extension**, added to your Xcode project. The Expo plugin can do this for you.
+2. **An App Group** shared by your app and the extension, so the extension can read the SDK's settings.
+
+Jump to your setup: [Expo](#expo), [bare React Native](#bare-react-native), or [native iOS](#native-ios). Related: [iOS SDK](/sdks/ios), [React Native SDK](/sdks/react-native), [Notifications](/guides/notifications).
+
+## Create an App Group
 
 Create an App Group in the Apple Developer portal (id typically `group.com.example.app.comraid`) and enable it on **both** the main app and the Notification Service Extension. Pass that id as `storageSuiteName` when you configure the SDK. The main app writes config and ACK state into the shared suite; the extension reads the same suite when it enriches a push.
 
-Without the shared App Group, image/button enrichment still works, but the delivered ACK from the NSE cannot find the persisted SDK config and is skipped.
+Without the shared App Group, images and buttons still work, but the extension can't find the SDK's settings, so no delivered ack is sent.
 
 ## Expo
 
@@ -75,7 +87,7 @@ App ID is still passed at runtime via `ComRaid.initialize` — the plugin only w
 ## Bare React Native
 
 1. In Xcode, **File → New → Target → Notification Service Extension**. Use a product name such as `NotificationService` (bundle id typically `<app bundle id>.NotificationService`).
-2. Enable the same App Group on the main app and the extension (see [App Group](#app-group-storagesuitename) above). Pass that id as `ios.storageSuiteName` / `storageSuiteName` when initializing ComRaid.
+2. Enable the same App Group on the main app and the extension (see [Create an App Group](#create-an-app-group) above). Pass that id as `ios.storageSuiteName` / `storageSuiteName` when initializing ComRaid.
 3. Replace the generated Swift file with (use your App Group id):
 
 ```swift
