@@ -788,7 +788,7 @@ const dashboardPageSpecs = [
 		headings: [
 			'Connect Android (FCM)',
 			'Connect iOS (APNs)',
-			'Copy the Mobile App ID',
+			'Copy the App ID',
 			'Set up Android notification categories',
 			'Turn on identity verification (recommended)',
 			'From the API',

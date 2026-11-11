@@ -1693,7 +1693,7 @@
 				"operationId": "mobileListCategories",
 				"security": [
 					{
-						"mobileAppId": []
+						"appId": []
 					}
 				],
 				"parameters": [
@@ -1788,7 +1788,7 @@
 				"operationId": "mobileRegisterSubscription",
 				"security": [
 					{
-						"mobileAppId": []
+						"appId": []
 					}
 				],
 				"requestBody": {
@@ -1867,7 +1867,7 @@
 				"operationId": "mobileSubscriptionLogin",
 				"security": [
 					{
-						"mobileAppId": []
+						"appId": []
 					}
 				],
 				"parameters": [
@@ -1958,7 +1958,7 @@
 				"operationId": "mobileReplaceSubscriptionToken",
 				"security": [
 					{
-						"mobileAppId": []
+						"appId": []
 					}
 				],
 				"parameters": [
@@ -2040,7 +2040,7 @@
 				"operationId": "mobileSubscriptionSession",
 				"security": [
 					{
-						"mobileAppId": []
+						"appId": []
 					}
 				],
 				"parameters": [
@@ -2129,7 +2129,7 @@
 				"operationId": "mobileSubscriptionLogout",
 				"security": [
 					{
-						"mobileAppId": []
+						"appId": []
 					}
 				],
 				"parameters": [
@@ -2205,7 +2205,7 @@
 				"operationId": "mobileSubscriptionOptOut",
 				"security": [
 					{
-						"mobileAppId": []
+						"appId": []
 					}
 				],
 				"parameters": [
@@ -2275,7 +2275,7 @@
 				"operationId": "mobileSubscriptionOptIn",
 				"security": [
 					{
-						"mobileAppId": []
+						"appId": []
 					}
 				],
 				"parameters": [
@@ -2345,7 +2345,7 @@
 				"operationId": "mobileSubscriptionUpsertAttributes",
 				"security": [
 					{
-						"mobileAppId": []
+						"appId": []
 					}
 				],
 				"parameters": [
@@ -2417,11 +2417,11 @@
 				"bearerFormat": "API key",
 				"description": "Project API key (cr_sk_...)"
 			},
-			"mobileAppId": {
+			"appId": {
 				"type": "apiKey",
 				"in": "header",
 				"name": "X-ComRaid-App-Id",
-				"description": "Publishable mobile app id (cr_app_...)"
+				"description": "Publishable App ID (cr_app_...)"
 			}
 		},
 		"parameters": {
