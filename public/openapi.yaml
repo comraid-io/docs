@@ -1088,7 +1088,7 @@ paths:
       summary: List notification categories for the app
       operationId: mobileListCategories
       security:
-        - mobileAppId: []
+        - appId: []
       parameters:
         - name: platform
           in: query
@@ -1151,7 +1151,7 @@ paths:
         Properties and preserves first_app_version (does not increment session_count).
       operationId: mobileRegisterSubscription
       security:
-        - mobileAppId: []
+        - appId: []
       requestBody:
         required: true
         content:
@@ -1209,7 +1209,7 @@ paths:
         unverified bind, but any supplied invalid jwt is rejected (never downgraded).
       operationId: mobileSubscriptionLogin
       security:
-        - mobileAppId: []
+        - appId: []
       parameters:
         - name: id
           in: path
@@ -1271,7 +1271,7 @@ paths:
         Also refreshes Subscription and Contact Properties when provided (does not increment session_count).
       operationId: mobileReplaceSubscriptionToken
       security:
-        - mobileAppId: []
+        - appId: []
       parameters:
         - name: id
           in: path
@@ -1326,7 +1326,7 @@ paths:
         Inactive Subscriptions return 409 (`subscription_inactive`).
       operationId: mobileSubscriptionSession
       security:
-        - mobileAppId: []
+        - appId: []
       parameters:
         - name: id
           in: path
@@ -1386,7 +1386,7 @@ paths:
         Requires a matching subscription_credential (credential-less Endpoints return 401).
       operationId: mobileSubscriptionLogout
       security:
-        - mobileAppId: []
+        - appId: []
       parameters:
         - name: id
           in: path
@@ -1434,7 +1434,7 @@ paths:
         Inactive Subscriptions return 409 (`subscription_inactive`).
       operationId: mobileSubscriptionOptOut
       security:
-        - mobileAppId: []
+        - appId: []
       parameters:
         - name: id
           in: path
@@ -1478,7 +1478,7 @@ paths:
         Inactive Subscriptions return 409 (`subscription_inactive`).
       operationId: mobileSubscriptionOptIn
       security:
-        - mobileAppId: []
+        - appId: []
       parameters:
         - name: id
           in: path
@@ -1525,7 +1525,7 @@ paths:
         PUT /contacts/{external_user_id}/attributes, including JSON `null` to remove an Attribute.
       operationId: mobileSubscriptionUpsertAttributes
       security:
-        - mobileAppId: []
+        - appId: []
       parameters:
         - name: id
           in: path
@@ -1568,11 +1568,11 @@ components:
       scheme: bearer
       bearerFormat: API key
       description: Project API key (cr_sk_...)
-    mobileAppId:
+    appId:
       type: apiKey
       in: header
       name: X-ComRaid-App-Id
-      description: Publishable mobile app id (cr_app_...)
+      description: Publishable App ID (cr_app_...)
   parameters:
     ExternalUserId:
       name: external_user_id

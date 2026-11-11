@@ -18,15 +18,15 @@ Idempotency-Key: acme_event_8392_user_123
 
 ```text
 cr_sk_...    # secret project API key (backend only)
-cr_app_...   # publishable mobile App ID (safe to embed in apps)
+cr_app_...   # publishable App ID (safe to embed in apps)
 ```
 
 - Secret keys (`cr_sk_`) may call all public product APIs for their project. There is a single secret prefix — no separate production vs sandbox/test key types.
 - Publishable App IDs (`cr_app_`) may only call `/mobile/*` endpoints.
 - There are no per-secret-key capability scopes in v1.
-- Create and revoke secret keys from the Dashboard API Keys page. The mobile App ID is created automatically per project and stays copyable under **Push → Push settings → Platforms**.
+- Create and revoke secret keys from the Dashboard API Keys page. The App ID is created automatically per project and stays copyable under **Push → Push settings → Platforms**.
 
-## Mobile App ID
+## App ID
 
 React Native apps initialize with `ComRaid.initialize({ appId: COMRAID_APP_ID })` and send:
 

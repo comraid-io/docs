@@ -1,6 +1,6 @@
 ---
 title: Set up push
-description: Connect Firebase and Apple to your Project, copy the Mobile App ID, and configure categories and identity verification.
+description: Connect Firebase and Apple to your Project, copy the App ID, and configure categories and identity verification.
 ---
 
 Before ComRaid can deliver a Notification, your Project needs credentials for each push provider your app uses: **FCM** (Firebase Cloud Messaging) for Android, and **APNs** (Apple Push Notification service) for iOS. You set these up once per Project under **Push → Push settings**.
@@ -87,9 +87,9 @@ You don't choose between Apple's **sandbox** and **production** servers here. Th
 If your iOS app gets its push token from **Firebase Messaging** instead of directly from Apple, those devices are delivered through FCM. Then you only need the Android (FCM) setup above. Make sure the Firebase project also has your APNs key uploaded, as Firebase requires. See [Push providers](/get-started/push-providers).
 </Callout>
 
-## Copy the Mobile App ID
+## Copy the App ID
 
-Your mobile app identifies its Project to ComRaid with the **Mobile App ID**, a value starting with `cr_app_`. It's on **Push → Push settings → Android**, below the FCM form.
+Your app identifies its Project to ComRaid with the **App ID**, a value starting with `cr_app_`. It's on **Push → Push settings → Android**, below the FCM form.
 
 1. Click the copy button next to **App ID**.
 2. Add it to your app's ComRaid SDK configuration. See the [Android](/sdks/android), [iOS](/sdks/ios), or [React Native](/sdks/react-native) SDK guide.
