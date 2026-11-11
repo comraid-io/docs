@@ -14,6 +14,7 @@ const contentRoot = join(root, 'content', 'docs');
 /** @type {Array<{url: string, file: string}>} */
 const required = [
 	{url: '/', file: 'index.mdx'},
+	{url: '/get-started/quickstart', file: 'get-started/quickstart.mdx'},
 	{url: '/get-started/authentication', file: 'get-started/authentication.mdx'},
 	{url: '/get-started/push-providers', file: 'get-started/push-providers.mdx'},
 	{

@@ -141,28 +141,29 @@ Android locks a channel's sound and importance the first time the channel is cre
 
 On Android 8 and later, the category's sound is the only sound that plays. A sound set on an individual Notification is ignored.
 
-## Turn on identity verification (recommended)
+## Set up identity verification
 
-By default, your app can tell ComRaid "this device belongs to user `123`" using only the public App ID. Someone who extracts the App ID from your app could claim to be another user and receive that user's Notifications.
+When your app logs a user in, it tells ComRaid "this device belongs to user `123`". Without verification, someone who extracts your public App ID could claim to be another user and receive that user's Notifications.
 
 **Identity verification** prevents this. Your server signs a short-lived token (a JWT) for the logged-in user, and the app passes it to the SDK at login. ComRaid only trusts the user ID when the signature checks out.
+
+<Callout type="warn" title="New Projects require it from the start">
+New Projects start with **Require Identity verification JWT on login** turned **on** and no keys. The tab shows **No active identity key**, and every mobile login fails until you add one. Anonymous devices and Test sends still work. Either add a key (steps below), or turn **Require** off while you develop and back on before launch.
+</Callout>
 
 ### Steps
 
 1. **Create a key pair on your server.** Generate an RSA key pair. The private key stays on your server. ComRaid only ever needs the public key.
 2. **Add the public key.** Open **Push → Push settings → Identity verification**. Enter a **Key ID (kid)** (any label, for example `acme-2026-03`), paste the **Public key PEM**, and click **Add public key**.
-3. **Sign tokens on your server.** Use `identity.createToken` from [`@comraid/node`](/sdks/node), or any JWT library with RS256, issuer `comraid:{project_id}`, and audience `comraid:identity`. The exact issuer for your Project is shown on the tab. See [Authentication](/get-started/authentication).
-4. **Ship the app update** that passes the token at login.
-5. **Turn on "Require Identity verification JWT on login"** once your updated app is live.
+3. **Sign tokens on your server.** Use `identity.createToken` from [`@comraid/node`](/sdks/node), or any JWT library with RS256, issuer `comraid:{project_id}`, and audience `comraid:identity`. The exact issuer for your Project is shown on the tab. See [Authentication](/get-started/authentication#identity-verification).
+4. **Pass the token at login** in your app: `ComRaid.login(userId, token)`.
 
 {/* screenshot: Identity verification tab with one active key */}
 
-<Callout type="warn" title="Turn on Require last">
-- With Require **on** and no active key, every mobile login fails. The tab shows **No active identity key**.
-- With Require **on**, devices that logged in without a token stop receiving user-targeted Notifications until the user logs in again with a signed token.
+### Turning Require off and on
 
-While Require is **off**, logins without a token still work but are marked unverified. That makes it safe to roll out keys and app updates first.
-</Callout>
+- While **Require** is **off**, logins without a token still work but are marked unverified.
+- If you turn **Require** back **on**, devices that logged in without a token stop receiving user-targeted Notifications until the user logs in again with a signed token. Ship the app update that sends tokens first.
 
 To replace a key, add the new one first, move your server to it, then click **Revoke** on the old one.
 

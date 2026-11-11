@@ -700,10 +700,10 @@ for (const file of scanned) {
 		const guideText = guides.map((p) => p.text).join('\n');
 		const gaps = [
 			{
-				label: 'mobile session (HTTP-only)',
+				label: 'mobile session (recorded automatically by the SDKs)',
 				ok:
 					/\/mobile\/subscriptions\/\{'?\{id\}'?\}\/session|\/session/.test(guideText) &&
-					/HTTP-only|no SDK (method|wrapper)|not wrapped/i.test(guideText),
+					/automatically|HTTP-only|no SDK (method|wrapper)|not wrapped/i.test(guideText),
 			},
 			{
 				label: 'mobile opt-out',
@@ -790,7 +790,7 @@ const dashboardPageSpecs = [
 			'Connect iOS (APNs)',
 			'Copy the Mobile App ID',
 			'Set up Android notification categories',
-			'Turn on identity verification (recommended)',
+			'Set up identity verification',
 			'From the API',
 		],
 		needles: [
