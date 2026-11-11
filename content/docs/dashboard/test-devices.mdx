@@ -1,0 +1,35 @@
+---
+title: Test devices
+description: Keep a shared list of team phones for Test sends.
+---
+
+**Test devices** are your team's own phones, saved in one shared list per Project. The composer's **Test send** can only send to devices on this list, so add yours before your first send.
+
+Being a Test device doesn't change anything else. The device still receives normal Notifications if it matches a Segment, and it's counted in metrics like any other device.
+
+{/* screenshot: Test devices page */}
+
+## Add your phone
+
+1. Install your app on the phone and open it, so the ComRaid SDK registers it for push.
+2. In the Dashboard, open **Contacts → Devices**. Your phone appears here, as **Anonymous** until you log in to the app.
+3. Find your phone (search by device ID or `external_user_id`, or filter by platform) and click **Add to Test devices**.
+4. Give it a **Label** you'll recognise, for example "Priya's Pixel", and confirm.
+
+You can also add a device from a Contact's page: open the device's menu and choose **Add to Test devices**.
+
+<Callout title="Adding a phone without the app">
+If you already have a device's push token, you can add it by hand: **Contacts → Add contact**, turn on **Test device**, and paste the token. ComRaid stores the token without checking it, so use **Test send** to confirm it works. See [Contacts and devices](/dashboard/audience#add-a-contact).
+</Callout>
+
+## Manage the list
+
+Open **Test devices** in the sidebar to see every Test device with its label, platform, Contact, and state.
+
+- **Edit label** to rename a device.
+- **Remove** a device when it's no longer used. This only takes it off the list. The device stays registered and keeps receiving normal Notifications.
+- **Inactive** devices stay on the list greyed out and can't be picked for a Test send. A device becomes Inactive when the provider rejects its token, for example after the app is uninstalled. Reinstall the app and add the new registration.
+
+## From the API
+
+Test devices are a Dashboard tool. They have no API. To register devices from your app, use the SDKs or the [Endpoints](/guides/endpoints) API.

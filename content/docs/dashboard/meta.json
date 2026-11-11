@@ -5,6 +5,8 @@
     "push-setup",
     "push",
     "audience",
+    "test-devices",
+    "segments",
     "keys",
     "auth"
   ]

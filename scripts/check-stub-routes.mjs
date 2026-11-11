@@ -39,6 +39,8 @@ const required = [
 	{url: '/dashboard/push-setup', file: 'dashboard/push-setup.mdx'},
 	{url: '/dashboard/push', file: 'dashboard/push.mdx'},
 	{url: '/dashboard/audience', file: 'dashboard/audience.mdx'},
+	{url: '/dashboard/test-devices', file: 'dashboard/test-devices.mdx'},
+	{url: '/dashboard/segments', file: 'dashboard/segments.mdx'},
 	{url: '/dashboard/keys', file: 'dashboard/keys.mdx'},
 	{url: '/reference/api', file: 'reference/api.mdx'},
 	{url: '/reference/errors', file: 'reference/errors.mdx'},

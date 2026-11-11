@@ -1,44 +1,164 @@
 ---
-title: Push
-description: Compose and send Notifications in the Dashboard.
+title: Send a Notification
+description: Compose, test, schedule, and track push Notifications in the Dashboard.
 ---
 
-Configure FCM, compose Notifications, inspect deliveries, and cancel scheduled sends.
+The **Push** page is where you write Notifications, send them to a Segment, and check what happened to each delivery. Admins and Operators can both send.
 
-## FCM setup
+Before your first send, finish [Set up push](/dashboard/push-setup) and add at least one phone to [Test devices](/dashboard/test-devices).
 
-Connect FCM and APNs, copy the Mobile App ID, and configure categories and identity verification before you send: see [Set up push](/dashboard/push-setup) and [Push providers](/get-started/push-providers). Then add a phone to **Test devices** ([Contacts and segments](/dashboard/audience)) and use **Send test** in the composer.
+{/* screenshot: Push page, Sent tab */}
 
-## Compose
+## Send your first Notification
 
-- Choose a built-in Segment (including **Everyone**) or a custom Segment. Details: [Contacts and segments](/dashboard/audience).
-- Preview Contact and active-Endpoint counts before send.
-- **Send test** picks from the Project’s Test devices list and sends the draft synchronously. The outcome (accepted, invalid token, or credential/config error) shows inline. Test sends write no Message or Delivery rows and do not move metrics; they ignore Opted out and communication preferences.
-- Optional schedule, in one of two modes (see [Scheduling](/guides/notifications#scheduling)):
-  - **Schedule send** alone — a fixed time: everyone receives it at the same instant (for example 9 PM IST).
-  - **Schedule send** with **Use each recipient’s local time** — each Contact receives it at that clock time in their own timezone (for example 9 PM wherever they are). Contacts without a timezone are treated as UTC.
-- Optional platforms, priority, category, and image.
-- Optional deep link (delivered as `cr_deep_link` in push data) and `collapse_key` (later sends with the same key replace earlier ones on the Endpoint).
-- Optional sound, badge, and thread / tag. On Android 8+ the category's sound plays instead of the per-Notification sound.
-- Optional custom data as key/value pairs (sent as the Notification `data` object, max 4KB). Leave empty to omit. Do not use keys with the `cr_` prefix — ComRaid injects attribution fields at send time.
-- Optional action buttons (up to 3): stable id + label. Android action sends omit the system notification, so the app draws them: the ComRaid Android and React Native SDKs do this through `ComraidMessagingService`; an app with its own messaging service must display `cr_actions` itself or Contacts see nothing. iOS alerts can still show; buttons need the `comraid.actions` category. See [React Native SDK](/sdks/react-native). Dashboard preview is illustrative. Detail shows per-button click counts after opened acks with `action_id`.
-- Images: use **Select image** to upload JPEG/PNG (≤1MB) to project media storage, or paste a publicly reachable HTTP(S) URL. Use **Remove image** to clear the selection. iOS shows the image only when the app ships a Notification Service Extension — see [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
+1. Open **Push** and click **New notification**.
+2. Under **Audience**, choose who gets it: **Everyone**, another built-in Segment, or one of your own [Segments](/dashboard/segments).
+3. Under **Notification**, choose a **Category**, then write the **Notification title** and **Notification body**.
+4. Under **Platforms**, choose **Android**, **iOS**, or both.
+5. Check **Who will get this** on the right. It estimates how many people and devices match. Click **Refresh** if you changed the audience or platforms.
+6. Click **Test send**, pick one of your Test devices, and check the Notification on that phone.
+7. Click **Review and send**, check the summary, then click **Confirm send**.
 
-The composer cannot send a [Data-only Notification](/guides/notifications#data-only-notifications). Set `content.push.data_only: true` through the API (`POST /messages` or `POST /campaigns`) or [`@comraid/node`](/sdks/node) instead.
+The Notification appears on the **Sent** tab. Open it to follow delivery.
 
-For Single send (explicit `external_user_id` lists), use `POST /messages` with `to.external_user_ids`. Broadcast targets a Segment (or system set) as one Message. For per-Contact contents use `POST /campaigns` (Multi-send). Message lifecycle statuses include `scheduled`, `preparing`, `processing`, `completed`, `failed`, and `cancelled`. Delivery outcomes are sent, delivered, opened, failed, and skipped.
+{/* screenshot: Composer with Audience, Notification, Platforms, and the Who will get this panel */}
 
-How and when guidance: [Notifications](/guides/notifications).
+<Callout title="Who receives it is decided at send time">
+The **Who will get this** count is an estimate. ComRaid works out exactly which Contacts match the Segment when the Notification goes out, so the final number can differ, especially for scheduled sends.
+</Callout>
 
-## Detail, failures, and cancel
+### Send to one Contact
 
-Overview Errors (last 24 hours) counts failed deliveries with a `failed_at` timestamp. Click the Errors number to open Push filtered to the affected Notifications (including partial failures), then open a Notification’s Failures table for provider codes and messages.
+To send to a single person, open their Contact under **Contacts** and click **Send Notification**. The composer opens with that Contact as the audience and sends to all their active devices on the platforms you pick. This only works for Contacts with an External user ID.
 
-Open a Notification for status summary and paged per-Endpoint Delivery inspection (status and platform filters). Whole-Notification totals stay on the summary strip; a page of delivery IDs is not the complete set. The Failures section lists `error_code` and `error_message` when present (also paged). The public API lists Deliveries with cursor paging on `GET /messages/{id}/deliveries` (same status and platform filters); `GET /messages/{id}` returns summary only.
+## Test before you send
 
-- `invalid_token` — FCM permanently rejected the push token; the Endpoint is deactivated. Paste a fresh token and re-register.
-- `endpoint_inactive` — Endpoint already inactive before send.
-- `preference_disabled` — Contact opted out of that category for push.
-- `provider_error` — transient or other provider failure after retries.
+**Test send** sends your current draft to one phone from your Project's [Test devices](/dashboard/test-devices) list, straight away. The result appears at the top of the composer:
 
-Provider acceptance is not the same as Endpoint receipt or open — those need app acknowledgements. Cancel is offered while a Notification is `scheduled`, `preparing`, or `processing` — same rule as `POST /messages/{id}/cancel`. Queued Deliveries are skipped; ones already sent cannot be recalled. A Broadcast shows **Preparing…** while ComRaid builds its audience, then its counts fill in.
+| Result | What it means |
+|---|---|
+| **Test send accepted** | Google or Apple accepted the push. Check the phone. If nothing appears, see [Troubleshooting](#troubleshooting). |
+| **Invalid token** | The provider permanently rejected this device's token. ComRaid marks the device Inactive. Reinstall or re-register the app on the phone. |
+| **Provider configuration error** | Your FCM or APNs credentials are wrong or missing. Fix them in [Set up push](/dashboard/push-setup). |
+| **Provider temporarily unavailable** | Try again in a moment. |
+
+Test sends aren't saved to send history, don't count in metrics, and ignore opt-outs and category preferences. They're for checking setup and content only.
+
+## Schedule a Notification
+
+Under **Delivery**, turn on **Schedule send** and pick a date and time. The button changes to **Review and schedule**.
+
+- **Fixed time:** everyone gets it at the same moment. The time you type is in your organization's timezone, shown in the field label.
+- **Use each recipient's local time:** each Contact gets it at that clock time in their own timezone, for example 9 AM wherever they are. Contacts without a known timezone are treated as UTC.
+
+You can cancel a scheduled Notification until it starts sending. See [Cancel a Notification](#cancel-a-notification).
+
+## Notification options
+
+All of these are optional.
+
+### Content
+
+| Option | What it does |
+|---|---|
+| **Subtitle** | A second line under the title. iOS only. |
+| **Image** | Click **Select image** to upload a JPEG or PNG (up to 1 MB), or paste a public `https://` image URL. On iOS, images only show if your app includes a Notification Service Extension. See [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons). |
+| **Deep link** | The screen to open when the Notification is tapped, for example `myapp://orders/42`. Your app receives it as `cr_deep_link`. |
+| **Action buttons** | Up to 3 buttons, each with an **Action id** and a **Label**. Click counts per button appear on the Notification's detail page. See the callout below. |
+| **Custom data** | Key/value pairs passed to your app in the push data (up to 4 KB). Don't use keys starting with `cr_`, which ComRaid reserves. |
+
+<Callout type="warn" title="Action buttons need app support">
+On Android, Notifications with action buttons are drawn by your app, not the system. The ComRaid Android and React Native SDKs do this for you. If your app uses its own messaging service, it must display `cr_actions` itself, or users see nothing. On iOS, the alert always shows, but the buttons need the `comraid.actions` category registered in your app. The Dashboard preview is only an illustration. See [React Native SDK](/sdks/react-native).
+</Callout>
+
+### Sound, badge, and grouping
+
+| Option | What it does |
+|---|---|
+| **Sound** | The name of a sound file bundled in your app, for example `chime.caf`. On Android 8 and later the category's sound plays instead. |
+| **Badge** | The number on the iOS app icon. |
+| **Thread / tag** | Groups related Notifications: the iOS thread ID and the Android notification tag. |
+
+### Delivery
+
+| Option | What it does |
+|---|---|
+| **Delivery urgency** | **High** delivers as soon as possible. **Normal** lets the phone wait a little to save battery. |
+| **Time to live (seconds)** | How long the provider keeps trying to reach a phone that's offline. Default is 24 hours, maximum 28 days. |
+| **Collapse key** | A newer Notification with the same key replaces the older one on the phone, for example a live score. |
+
+## Drafts and duplicates
+
+- Click **Save draft** to keep a Notification for later. Drafts are shared with your team on the **Drafts** tab of the Push page, showing who last edited each one.
+- To reuse a sent Notification, open it and click **Duplicate**. The composer opens with the same content, and nothing is created until you send or save.
+
+## Track delivery
+
+Open any Notification from the **Sent** tab to see:
+
+- **Delivery progress:** totals for the whole Notification (sent, delivered, failed, and so on), plus sent and failure rates.
+- **Results by platform:** the same totals split into Android and iOS. A problem on one platform usually means that provider's credentials are wrong.
+- **Deliveries:** one row per device, with the Contact, device, status, and the reason for any failed or skipped row. Filter by status and platform.
+- **Message content**, **Targeting**, **Timing**, and the Notification ID.
+
+{/* screenshot: Notification detail with Delivery progress and Results by platform */}
+
+### Delivery statuses
+
+| Status | Meaning |
+|---|---|
+| **Queued** | Waiting to be sent. |
+| **Processing** | Being sent now. |
+| **Sent** | Google or Apple accepted it. This doesn't yet mean the phone showed it. |
+| **Delivered** | Your app confirmed the Notification arrived. |
+| **Opened** | The user tapped it. |
+| **Failed** | It couldn't be sent. See the reason. |
+| **Skipped** | ComRaid deliberately didn't send it, for example because the Contact opted out. See the reason. |
+
+<Callout title="Sent is not the same as delivered">
+**Delivered** and **Opened** only count when your app reports them through the ComRaid SDK. If you see many **Sent** but few **Delivered**, check that the SDK is set up in your app.
+</Callout>
+
+### Notification statuses
+
+A Notification as a whole is **scheduled**, **preparing** (working out its audience), **processing** (sending), **completed**, **failed**, or **cancelled**. A Notification to a Segment shows **Preparing…** until its audience is ready, then its counts fill in.
+
+## Cancel a Notification
+
+While a Notification is **scheduled**, **preparing**, or **processing**, open it and click **Cancel notification**. Deliveries that haven't gone out yet are skipped. Ones already sent can't be recalled.
+
+## Troubleshooting
+
+### Find failing Notifications
+
+The **Failed** tile on **Overview** counts failed deliveries in the last 24 hours. Click it to open Push filtered to the affected Notifications. On the Push page you can also filter by **Failed window** (last 24 hours, 7 days, or 30 days).
+
+### Common failure and skip reasons
+
+| Reason | What happened | What to do |
+|---|---|---|
+| **Invalid token** | The provider permanently rejected the device's token, so ComRaid marked the device Inactive. | Usually the app was uninstalled, so no action is needed. On a Test device, reinstall or re-register the app. |
+| **Endpoint inactive** | The device was already Inactive before this send. | Nothing. It's skipped until the app registers again. |
+| **Opted out** | The Contact turned off push. | Nothing. This is the user's choice. |
+| **Category preference disabled** | The Contact turned off this category. | Nothing, or send with a different category. |
+| **Identity verification not met** | Identity verification is required and this device logged in without a signed token. | See [identity verification](/dashboard/push-setup#turn-on-identity-verification-recommended). |
+| **Provider configuration error** | Your FCM or APNs credentials were rejected. | Fix them in [Set up push](/dashboard/push-setup), then send again. |
+| **Provider error** | A temporary or unexpected error from Google or Apple, after retries. | Send again later. If it continues, check the provider's status page. |
+| **TTL expired** | The phone stayed offline longer than the time to live. | Nothing, or use a longer **Time to live**. |
+
+### Test send accepted, but nothing on the phone
+
+- Check that notifications are allowed for the app in the phone's settings.
+- On iOS, make sure the device's sandbox or production setting matches how the app was built. See [Set up push](/dashboard/push-setup#connect-ios-apns).
+- On Android, check that the category's channel isn't turned off on the phone.
+
+## From the API
+
+The Dashboard covers sending to a Segment or to one Contact. Use the API (`POST /messages`, `POST /campaigns`) or [`@comraid/node`](/sdks/node) for:
+
+- **Single send** to a list of `external_user_id`s: `POST /messages` with `to.external_user_ids`.
+- **Multi-send** with different content per Contact: `POST /campaigns`.
+- **Data-only** Notifications, which the composer can't create.
+- Listing every delivery with paging: `GET /messages/{id}/deliveries`.
+
+Full guide: [Notifications](/guides/notifications).

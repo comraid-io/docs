@@ -1,25 +1,85 @@
 ---
-title: Auth and workspace
-description: Members, orgs, and projects in the Dashboard.
+title: Workspace and Members
+description: Sign up, invite your team, and manage organizations and Projects.
 ---
 
-Sign up, verify email, accept invites, and switch organizations and projects.
+Everything in ComRaid lives in an **organization** (your company). An organization has **Members** (the people who use the Dashboard) and one or more **Projects** (usually one per app, or per environment such as production and development). Each Project has its own push setup, Contacts, Segments, Notifications, and API keys.
 
-## Accounts
+## Create your account
 
-- Sign up creates an account only. After email verification and login, users with no organization complete onboarding to name their organization and first project.
-- Email verification is required before login when mail is configured.
-- Without Resend, the API prints verification and invite links on stdout (for example `dev: email verification link`). Prefer configuring Resend locally the same way as production.
-- Password reset is not available in v1 — use a new invite from an org admin.
+1. Go to the [Dashboard](https://app.comraid.io) and click **Sign up**.
+2. Enter your name, email, and a password.
+3. Open the verification email and click the link.
+4. Sign in. You're asked to name your **organization** and your **first Project**, for example "Acme Inc" and "Production".
 
-## Invites
+If you were invited to an existing organization, use the link in your invitation email instead. See [Join from an invitation](#join-from-an-invitation).
 
-Admins invite Members from organization settings. The accept link opens `/invite?token=…` on the Dashboard. After accept, a session cookie is set and the Member can open projects they belong to.
+### Forgot your password
 
-## Organizations and projects
+On the sign-in page, click **Forgot password**, enter your email, and follow the link we send to set a new password.
 
-- Switch org/project from the workspace selector after login.
-- Admins create and delete projects, set org timezone, and manage Members.
-- Deleting a project marks it deleted so it no longer appears in the workspace selector — treat it as destructive for operators even though rows are soft-deleted.
+## Roles
 
-Session auth uses an HTTP-only cookie plus a CSRF header on writes.
+Membership and role are set per organization and apply to all its Projects.
+
+| | Admin | Operator |
+|---|---|---|
+| Send, schedule, and cancel Notifications | ✓ | ✓ |
+| Manage Contacts, Test devices, and Segments | ✓ | ✓ |
+| Push settings (FCM, APNs, App ID, categories, identity verification) | ✓ | Sees only whether push is configured |
+| API keys | ✓ | — |
+| Invite and remove Members, change roles | ✓ | — |
+| Create and delete Projects, set the organization timezone | ✓ | — |
+
+## Invite your team
+
+Admins only.
+
+1. Open the organization menu at the top of the sidebar and choose **Manage organization**.
+2. Under **Members**, click **Invite member**.
+3. Enter their email, choose **Admin** or **Operator**, and click **Invite**.
+
+They get an email with a link. The **Invitations** list shows everyone who hasn't joined yet.
+
+- An Invitation expires after 7 days. Click **Resend** to send a fresh link.
+- Click **Revoke** to cancel an Invitation that hasn't been accepted.
+- An email address can only have one open Invitation per organization.
+
+### Join from an invitation
+
+Click the link in the email. If you're new to ComRaid, enter your name and a password. If you already have an account, sign in. You then join the organization with the role you were invited with.
+
+## Manage Members
+
+On **Manage organization → Members**, Admins can:
+
+- **Change a role** between Admin and Operator.
+- **Remove** a Member. They lose access to the organization immediately.
+
+Any Member can click **Leave organization**. An organization always needs at least one Admin, so the last Admin has to promote someone else before leaving.
+
+## Organizations and Projects
+
+### Switch Project or organization
+
+Use the menu at the top of the sidebar. It lists every organization you belong to and its Projects. **View all projects** shows them all on one page, and **New organization** creates another one.
+
+### Create a Project
+
+On **Manage organization → Projects**, click **Create project**, enter a name, and choose **Production** or **Development**. A new Project starts empty: set up push, create API keys, and register devices for it separately.
+
+<Callout title="Use separate Projects for development">
+Point development builds of your app at a **Development** Project. Test Contacts, devices, and Notifications then never mix with real ones.
+</Callout>
+
+### Delete a Project
+
+On **Manage organization → Projects**, click the delete icon on the Project, then **Delete project**. The Project stops sending straight away, and its scheduled and preparing Notifications are cancelled. Treat this as permanent.
+
+### Organization timezone
+
+On **Manage organization**, Admins can set the organization's **Timezone**. Every time in the Dashboard is shown in this timezone, and it's the timezone used when you schedule a Notification for a fixed time.
+
+## From the API
+
+The Dashboard uses its own signed-in session. Your servers never sign in. They use [API keys](/dashboard/keys) instead, as described in [Authentication](/get-started/authentication).

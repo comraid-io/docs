@@ -16,7 +16,7 @@ ComRaid delivers Android push through Firebase Cloud Messaging. iOS can also use
    - Client email
    - Private key
 4. Save the provider, then use **Test credentials** to confirm ComRaid can authenticate with Google using the **saved** service account (unsaved form edits are not tested). This is an auth-only check — it does not send a push to a device.
-5. To send a real test push, register an FCM Endpoint, add it to the Project’s **Test devices** list (Endpoints kebab → Add to Test devices), then use **Send test** in the composer. Saving a token only stores it — it does not prove Firebase validity (ComRaid only rejects empty tokens, whitespace, or values over 4,096 characters). If the test fails, read the returned message: it usually points at the Endpoint token, credentials, or a bad payload — not the raw token value. FCM accepting the send is not the same as the device receiving the Notification. Permanently invalid tokens mark that Endpoint Inactive. See [Contacts and segments](/dashboard/audience).
+5. To send a real test push, add a phone to the Project’s [Test devices](/dashboard/test-devices), then click **Test send** in the composer. Saving a token only stores it and doesn't prove it's valid (ComRaid only rejects empty tokens, whitespace, or values over 4,096 characters). FCM accepting the send is not the same as the device receiving the Notification. Permanently invalid tokens mark that Endpoint Inactive.
 6. From your product, register each device’s FCM token with `POST /contacts/{external_user_id}/endpoints` (see [Endpoints](/guides/endpoints)).
 
 <Callout>
