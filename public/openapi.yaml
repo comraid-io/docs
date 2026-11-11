@@ -365,9 +365,9 @@ paths:
             Accepted (new create or idempotent replay of a completed key).
             Replay returns the original MessageAccepted body. A Single send is built
             inside the request and returns `delivery_count` and `recipients`. A Broadcast
-            returns status `preparing` without them: the worker builds its audience in
+            returns status `preparing` without them: the worker builds its recipients in
             chunks, and `GET /messages/{id}` reports counts once it leaves `preparing`.
-            A Broadcast whose audience matches nobody ends as `failed` instead of
+            A Broadcast whose Segment matches nobody ends as `failed` instead of
             returning 422 `no_active_endpoints`. A Draft (`draft: true`) returns
             status `draft` without delivery counts.
           content:
@@ -810,14 +810,26 @@ paths:
       tags: [Segments]
       summary: List segments
       operationId: listSegments
+      parameters:
+        - $ref: "#/components/parameters/IncludeArchived"
       responses:
         "200":
-          description: Active segments
+          description: >
+            Active segments by default. Pass `include_archived=true` to include
+            archived segments.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SegmentListResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
     post:
       tags: [Segments]
       summary: Create segment
+      description: >
+        Creates a saved Segment. Rules must include at least one condition
+        (use Everyone targeting for all Contacts). At most 50 conditions and
+        1,000 values per `in` list. Name collisions return 409 `segment_name_taken`.
       operationId: createSegment
       requestBody:
         required: true
@@ -831,12 +843,48 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  segment_id: { type: string, format: uuid }
-                  status: { type: string }
+                $ref: "#/components/schemas/SegmentMutationResponse"
+        "400":
+          $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: >
+            Name already used by an active Segment (`segment_name_taken`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+
+  /segments/counts:
+    post:
+      tags: [Segments]
+      summary: Batch Segment contact and scheduled-message counts
+      description: >
+        Returns live `contact_count` and `scheduled_message_count` for a page of
+        Segment IDs (saved UUIDs or builtin `seg_sys_*`). Dashboard list rows call
+        this after the list loads. `contact_count` matches targeting preview with
+        no platform or Category filter (Contacts with at least one offerable device).
+      operationId: countSegments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SegmentCountsRequest"
+      responses:
+        "200":
+          description: Counts per Segment ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SegmentCountsResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
 
   /segments/{id}:
     get:
@@ -848,6 +896,10 @@ paths:
       responses:
         "200":
           description: Segment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SegmentDetail"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -855,6 +907,11 @@ paths:
     put:
       tags: [Segments]
       summary: Update segment
+      description: >
+        Partial update: omitted fields keep their current values. Empty `name`
+        is 400. Saving rules with zero conditions is 400 (use Everyone). At most
+        50 conditions and 1,000 values per `in` list. Renaming onto an active
+        Segment name returns 409 `segment_name_taken`.
       operationId: updateSegment
       parameters:
         - $ref: "#/components/parameters/SegmentId"
@@ -863,14 +920,27 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SegmentCreate"
+              $ref: "#/components/schemas/SegmentUpdate"
       responses:
         "200":
           description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SegmentMutationResponse"
+        "400":
+          $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          description: >
+            Name already used by an active Segment (`segment_name_taken`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
     delete:
       tags: [Segments]
       summary: Archive segment
@@ -880,6 +950,10 @@ paths:
       responses:
         "200":
           description: Archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SegmentMutationResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -889,16 +963,30 @@ paths:
     post:
       tags: [Segments]
       summary: Restore archived segment
+      description: >
+        Restores an archived Segment. If another active Segment already has the
+        same name, returns 409 `segment_name_taken`.
       operationId: restoreSegment
       parameters:
         - $ref: "#/components/parameters/SegmentId"
       responses:
         "200":
           description: Restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SegmentMutationResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          description: >
+            Name already used by an active Segment (`segment_name_taken`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
 
   /deliveries/{id}/delivered:
     post:
@@ -1496,6 +1584,12 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    IncludeArchived:
+      name: include_archived
+      in: query
+      required: false
+      schema: { type: boolean, default: false }
+      description: When true, include archived Segments in the list.
     DeliveryId:
       name: id
       in: path
@@ -1967,15 +2061,15 @@ components:
         one of `everyone`, `segment_id`, or `rules`. Do not put preview-only `platforms`
         on targeting — platform filters for sends live under `content.push.platforms`.
         Raw provider tokens are not a public targeting field. `to.endpoint_ids` is rejected.
-        Set `draft: true` to save a Draft (title and body required; audience optional;
-        Broadcast everyone or segment only; not Data-only).
+        Set `draft: true` to save a Draft (title and body required; Segment optional;
+        Broadcast Everyone or segment only; not Data-only).
       properties:
         draft:
           type: boolean
           default: false
           description: >
             When true, save as a Draft (`status: draft`) instead of sending.
-            Audience may be empty. Limited to push Broadcast everyone or segment_id.
+            Segment may be empty. Limited to push Broadcast Everyone or segment_id.
         channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         to:
           type: object
@@ -2524,10 +2618,13 @@ components:
       description: >
         Built-in system segment identifiers. Prefixed with `seg_sys_`. Cannot be
         updated or archived via segment CRUD; valid as `targeting.segment_id`.
-        `seg_sys_dormant` is Active Endpoints not seen recently (never called
-        Inactive; Inactive is Endpoint-only).
+        Glossary names: Everyone (`seg_sys_subscribed`), New contacts
+        (`seg_sys_new`), Recently active, Engaged, Dormant (`seg_sys_dormant` —
+        Active Endpoints not seen recently, never called Inactive), Android/iOS
+        contacts (also limit Message devices to that platform).
       enum:
         - seg_sys_subscribed
+        - seg_sys_new
         - seg_sys_active
         - seg_sys_engaged
         - seg_sys_dormant
@@ -2541,18 +2638,25 @@ components:
         `to.external_user_ids` (Single send), not here. Does not include preview-only
         fields such as `platforms`.
 
-        `everyone` means all Active Endpoints on the Message's Channel.
-        Built-in segments use string IDs (`seg_sys_*`); saved segments use UUIDs.
+        `everyone` is the Everyone selector (Contacts with at least one Active Endpoint
+        on the Message's Channel who are not Opted out). Built-in Segments use string
+        IDs (`seg_sys_*`); saved Segments use UUIDs. Glossary names for builtins:
+        Everyone, New contacts, Recently active, Engaged, Dormant, Android contacts,
+        iOS contacts.
       properties:
         everyone:
           type: boolean
-          description: All Active Endpoints on the Message's Channel
+          description: >
+            Everyone — Contacts with at least one Active Endpoint on the Message's
+            Channel who are not Opted out
         segment_id:
           oneOf:
             - $ref: "#/components/schemas/BuiltinSegmentId"
             - type: string
               format: uuid
-          description: Saved segment UUID or built-in `seg_sys_*` identifier
+          description: >
+            Saved Segment UUID or built-in `seg_sys_*` (Everyone, New contacts,
+            Recently active, Engaged, Dormant, Android contacts, iOS contacts)
         rules:
           $ref: "#/components/schemas/SegmentRules"
     TargetingPreviewRequest:
@@ -2576,7 +2680,11 @@ components:
       type: object
       required: [contacts, active_endpoints, android_endpoints, ios_endpoints]
       properties:
-        contacts: { type: integer }
+        contacts:
+          type: integer
+          description: >
+            Contacts with at least one device that can receive after platforms,
+            Identity verification and Category (same gate as Broadcast Deliveries).
         active_endpoints: { type: integer }
         android_endpoints: { type: integer }
         ios_endpoints: { type: integer }
@@ -2596,19 +2704,24 @@ components:
               op:
                 type: string
                 description: |
-                  Condition operator. For `contact_attribute`: `eq`, `neq`, `in`,
-                  `exists`, `not_exists`, and typed comparisons `gt`, `gte`, `lt`,
-                  `lte` (numbers use `number_value`; RFC3339 datetimes use
-                  `datetime_value`; other strings use `string_value`).
+                  Condition operator. `neq X` matches exactly the Contacts that do not
+                  match `eq X` (for `endpoint.*`, no Active device has X — Contacts with
+                  no device or a null value match). App versions
+                  (`endpoint.current_app_version`, `endpoint.first_app_version`) support
+                  `eq` / `in` only.
+                  For `contact_attribute`: `eq`, `neq`, `in`, `exists`, `not_exists`, and
+                  typed comparisons `gt`, `gte`, `lt`, `lte` (numbers and dates only).
                   Contact Properties: `contact.locale`, `contact.timezone`,
                   `contact.language`, `contact.country` (string ops); `contact.last_active`,
                   `contact.first_seen` (RFC3339 comparisons, plus `within` / `not_within`
                   with a positive integer day count for relative windows).
-                  Subscription Properties on endpoints: `endpoint.current_app_version`,
-                  `endpoint.first_app_version`, `endpoint.os`, `endpoint.os_version`,
-                  `endpoint.model`, `endpoint.sdk_version` (string ops);
-                  `endpoint.session_count` (numeric comparisons);
-                  `endpoint.last_seen`, `endpoint.first_seen` (RFC3339 comparisons).
+                  Endpoint Properties: `endpoint.platform` (`eq`/`in`); `endpoint.is_active`
+                  (`eq`); `endpoint.os`, `endpoint.os_version`, `endpoint.model`,
+                  `endpoint.sdk_version` (string ops); `endpoint.session_count` (numeric);
+                  `endpoint.last_seen`, `endpoint.first_seen` (RFC3339, plus `within` /
+                  `not_within`). `endpoint.*` rules only pick Contacts; Android/iOS
+                  builtin Segments also limit Message devices to that platform.
+                  Communication preferences: `communication_preference` with category `key`.
                   Builtin `seg_sys_dormant` is the not-recently-seen Dormant Segment (never
                   called Inactive; Inactive is Endpoint-only).
               value: {}
@@ -2627,11 +2740,110 @@ components:
     SegmentCreate:
       type: object
       required: [name, rules]
+      description: >
+        Create body. `rules.conditions` must be non-empty (at most 50). Each
+        `in` list may have at most 1,000 values.
       properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+        rules:
+          $ref: "#/components/schemas/SegmentRules"
+    SegmentUpdate:
+      type: object
+      description: >
+        Partial update body. Omitted fields keep their current values. When
+        `name` is sent it must be non-empty. When `rules` is sent it must have
+        at least one condition (at most 50) and `in` lists at most 1,000 values.
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+        rules:
+          $ref: "#/components/schemas/SegmentRules"
+    SegmentSummary:
+      type: object
+      required: [segment_id, name, status, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        segment_id: { type: string, format: uuid }
         name: { type: string }
         description: { type: string }
         rules:
           $ref: "#/components/schemas/SegmentRules"
+        status: { type: string, enum: [active, archived] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        archived_at:
+          type: string
+          format: date-time
+          nullable: true
+    SegmentDetail:
+      type: object
+      required: [segment_id, name, status, created_at, updated_at, contact_count, scheduled_message_count]
+      properties:
+        segment_id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        rules:
+          $ref: "#/components/schemas/SegmentRules"
+        status: { type: string, enum: [active, archived] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        archived_at:
+          type: string
+          format: date-time
+          nullable: true
+        contact_count:
+          type: integer
+          description: >
+            Live count of Contacts in this Segment with at least one offerable
+            device (preview query with no platform or Category filter).
+        scheduled_message_count:
+          type: integer
+          description: >
+            Messages in `scheduled` or `preparing` whose targeting
+            `source_segment_id` is this Segment.
+    SegmentCountsRequest:
+      type: object
+      required: [segment_ids]
+      properties:
+        segment_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/BuiltinSegmentId"
+              - type: string
+                format: uuid
+          description: Page of Segment IDs from the list (saved UUIDs or builtins)
+    SegmentCountsResponse:
+      type: object
+      required: [counts]
+      properties:
+        counts:
+          type: array
+          items:
+            type: object
+            required: [segment_id, contact_count, scheduled_message_count]
+            properties:
+              segment_id: { type: string }
+              contact_count: { type: integer }
+              scheduled_message_count: { type: integer }
+    SegmentListResponse:
+      type: object
+      required: [segments]
+      properties:
+        segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/SegmentSummary"
+    SegmentMutationResponse:
+      type: object
+      required: [segment_id, status, updated_at]
+      properties:
+        segment_id: { type: string, format: uuid }
+        status: { type: string, enum: [active, archived] }
+        updated_at: { type: string, format: date-time }
     DeliveryAck:
       type: object
       required: [attribution_token]
