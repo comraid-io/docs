@@ -1,49 +1,42 @@
 ---
-title: Keys and App ID
-description: API keys (backend-only) and public App ID.
+title: API keys
+description: Create and revoke the secret keys your servers use to call ComRaid.
 ---
 
-Manage project secret API keys, and open Push settings for the mobile App ID, categories, identity keys, and attribution.
+Your server calls the ComRaid API with a **secret API key**, which starts with `cr_sk_`. Each key belongs to one Project, so requests made with it automatically act on that Project. You don't pass a project ID.
 
-## API keys
+Only **Admins** can see and manage API keys.
 
-On the **API Keys** page, admins create and revoke secret keys (`cr_sk_…`). The full secret is shown once — store it in your server secrets manager, never in the browser bundle. Product servers use these keys as Bearer credentials for the HTTP API.
+<Callout type="error" title="Keep secret keys on your server">
+A secret key can send Notifications and change Contacts. Store it in your server's secrets manager or environment variables. Never put it in a mobile app, a website, or a public repository. Your mobile app uses the public **Mobile App ID** (`cr_app_…`) instead. See [Set up push](/dashboard/push-setup#copy-the-mobile-app-id).
+</Callout>
 
-See [Authentication](/get-started/authentication).
+{/* screenshot: API keys page */}
 
-## Where mobile settings live
+## Create a key
 
-Mobile App ID, identity verification keys, notification categories, and attribution keys are under **Push → Push settings** (Platforms, Identity verification, Categories, Notification attribution tabs). Project **Settings** is for organization and project metadata only — not mobile SDK credentials.
+1. Open **API Keys** in the sidebar and click **Create key**.
+2. Enter a **Name** that says where the key is used, for example "Production backend", and click **Create**.
+3. Copy the key straight away. **It's only shown once.** If you lose it, create a new key.
+4. Save it as a secret on your server, for example as `COMRAID_API_KEY`.
 
-## Mobile app id
+Use a separate key for each server or environment. That way you can revoke one without breaking the others.
 
-Each project has a publishable `cr_app_…` id used as `X-ComRaid-App-Id` for `/mobile/*` (subscriptions, categories, login/logout). Copy it from Push settings → Platforms. Admins can rotate it there with an explicit confirmation.
+## Check your keys
 
-The App ID is the public mobile identifier: ship it in client apps. It is not a substitute for secret `cr_sk_` keys.
+The list shows each key's **Name**, **Prefix** (the first characters, so you can tell keys apart), **Last used**, **Created**, **Expires**, and **State**. A key that's never been used, or not used for a long time, is a good candidate to revoke.
 
-Rotation replaces the id immediately — there is no grace period. Deployed apps must ship the new value before they can call `/mobile/*` again. Rotating the App ID does not revoke secret API keys or change device push Subscriptions.
+## Revoke a key
 
-## Notification categories
+Click **Revoke** on the key and confirm. The key stops working **immediately**, and any server still using it gets authentication errors.
 
-Under Push settings → Categories, admins define Android notification channels synced to the mobile client. New projects start with an active default `general` category.
+To replace a key without downtime:
 
-- **Name** — shown in Android channel settings. The API `category` slug is derived from the name automatically.
-- **Description** — optional; shown in Android channel settings.
-- **Importance** — `none`, `min`, `low`, `default`, `high`, or `max`.
-- **Sound** — optional Android sound resource name packaged in the app (`res/raw`, for example `chime`). ComRaid stores the name only; it does not host or upload audio files. Leave empty for the platform default. On Android 8+ this is the only way to set a push sound. Android fixes a channel's sound when the channel is first created on a device, so to change the sound for existing installs, create a new category.
-- **Lights** — whether the channel requests LED lights when the device supports them.
-- **Vibration** — `true` (platform default), `false` (off), or a custom pattern as an array of millisecond durations.
-- **Default** — at most one active default. Omitting `category` on a send uses this slug.
-- **Active** — inactive categories are rejected at send time. Existing Android channel ids stay immutable after create.
+1. Create a new key.
+2. Deploy your server with the new key.
+3. Check that **Last used** has stopped updating on the old key.
+4. Revoke the old key.
 
-Sends must use an active slug (see [Notifications](/guides/notifications)). Contact preference opt-outs for a category still skip delivery at send time.
+## From the API
 
-## Identity verification
-
-Push settings → Identity verification lets admins upload RSA public keys (kid + PEM), revoke them, and toggle whether mobile login requires a signed JWT. Audience is `comraid:identity`; issuer is `comraid:{project_id}`. Mint tokens with `@comraid/node` `identity.createToken` (see [Authentication](/get-started/authentication)). Verification stays optional — leave the required toggle off when you do not need signed binds.
-
-When verification is required, unverified device associations are excluded from user-targeted push. Optional mode still allows `external_user_id`-only login (no JWT) but marks those binds unverified — turn required on only after keys are ready.
-
-## Notification attribution
-
-Push settings → Notification attribution lists the `cr_*` payload keys ComRaid injects for delivery ACKs and product-owned conversion reporting. These identify a send touchpoint — not [contact attributes](/guides/contact-attributes) used for Segment targeting. Details: [Notification attribution](/reference/notification-attribution).
+Send the key as a Bearer token on every request: `Authorization: Bearer cr_sk_…`. Full details and examples: [Authentication](/get-started/authentication).

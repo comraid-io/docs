@@ -764,132 +764,142 @@ for (const file of scanned) {
 }
 
 // --- Depth-B: Dashboard + narrative Reference (ticket 10) ---
+// Dashboard pages are task-first guides: each must keep its core sections,
+// link the guides it summarises, and end with a "From the API" pointer.
 
-{
-	const overview = pageBySuffix(pages, 'dashboard/index.mdx');
-	if (!overview) {
-		fail('content/docs/dashboard/index.mdx missing');
-	} else if (!overview.stub) {
-		const t = overview.text;
-		for (const h2 of ['Who uses it', 'Navigation', 'Roles']) {
-			if (!hasMarkdownHeading(t, h2)) {
-				fail(`dashboard/index.mdx must include heading "${h2}"`);
-			}
-		}
-		for (const needle of ['admin', 'operator', '/dashboard/auth', '/dashboard/push', '/dashboard/audience', '/dashboard/keys']) {
-			if (!t.includes(needle)) {
-				fail(`dashboard/index.mdx must cover ${needle}`);
-			}
-		}
-	}
-}
-
-{
-	const auth = pageBySuffix(pages, 'dashboard/auth.mdx');
-	if (!auth) {
-		fail('content/docs/dashboard/auth.mdx missing');
-	} else if (!auth.stub) {
-		const t = auth.text;
-		for (const h2 of ['Accounts', 'Invites', 'Organizations and projects']) {
-			if (!hasMarkdownHeading(t, h2)) {
-				fail(`dashboard/auth.mdx must include heading "${h2}"`);
-			}
-		}
-		if (!/invite/i.test(t) || !/CSRF|HTTP-only cookie|session cookie/i.test(t)) {
-			fail('dashboard/auth.mdx must document invites and session/CSRF auth');
-		}
-	}
-}
-
-{
-	const push = pageBySuffix(pages, 'dashboard/push.mdx');
-	if (!push) {
-		fail('content/docs/dashboard/push.mdx missing');
-	} else if (!push.stub) {
-		const t = push.text;
-		for (const h2 of ['FCM setup', 'Compose', 'Detail, failures, and cancel']) {
-			if (!hasMarkdownHeading(t, h2)) {
-				fail(`dashboard/push.mdx must include heading "${h2}"`);
-			}
-		}
-		for (const needle of [
+const dashboardPageSpecs = [
+	{
+		file: 'dashboard/index.mdx',
+		headings: ['Who uses it', 'Getting started', 'Navigation', 'Roles'],
+		needles: [
+			'admin',
+			'operator',
+			'/dashboard/auth',
+			'/dashboard/push-setup',
+			'/dashboard/push',
+			'/dashboard/audience',
+			'/dashboard/test-devices',
+			'/dashboard/segments',
+			'/dashboard/keys',
+		],
+	},
+	{
+		file: 'dashboard/push-setup.mdx',
+		headings: [
+			'Connect Android (FCM)',
+			'Connect iOS (APNs)',
+			'Copy the Mobile App ID',
+			'Set up Android notification categories',
+			'Turn on identity verification (recommended)',
+			'From the API',
+		],
+		needles: [
+			'cr_app_',
+			'cr_sk_',
+			'/mobile/',
+			'.p8',
+			'comraid:identity',
+			'Test send',
+			'/get-started/push-providers',
+			'/get-started/authentication',
+			'/reference/notification-attribution',
+		],
+		patterns: [
+			[/publishable/i, 'must describe App ID as publishable'],
+			[/Admins only/, 'must say Push settings are Admin-only'],
+		],
+	},
+	{
+		file: 'dashboard/push.mdx',
+		headings: [
+			'Send your first Notification',
+			'Test before you send',
+			'Schedule a Notification',
+			'Track delivery',
+			'Cancel a Notification',
+			'Troubleshooting',
+			'From the API',
+		],
+		needles: [
+			'Test send',
 			'Single send',
 			'Multi-send',
 			'/messages',
 			'/campaigns',
 			'external_user_id',
-			'/get-started/push-providers',
+			'/dashboard/push-setup',
 			'/guides/notifications',
 			'scheduled',
+			'preparing',
 			'processing',
-		]) {
-			if (!t.includes(needle)) {
-				fail(`dashboard/push.mdx must document ${needle}`);
-			}
-		}
-		if (/\bexternal_id\b/.test(t)) {
-			fail('dashboard/push.mdx must not use legacy external_id');
-		}
-	}
-}
-
-{
-	const audience = pageBySuffix(pages, 'dashboard/audience.mdx');
-	if (!audience) {
-		fail('content/docs/dashboard/audience.mdx missing');
-	} else if (!audience.stub) {
-		const t = audience.text;
-		for (const h2 of ['Contacts', 'Test devices', 'Devices', 'Segments']) {
-			if (!hasMarkdownHeading(t, h2)) {
-				fail(`dashboard/audience.mdx must include heading "${h2}"`);
-			}
-		}
-		for (const needle of [
+		],
+	},
+	{
+		file: 'dashboard/audience.mdx',
+		headings: ['Find a Contact', 'Devices', 'Add a Contact', 'Import from OneSignal', 'From the API'],
+		needles: [
 			'external_user_id',
 			'/guides/contacts',
 			'/guides/endpoints',
-			'/guides/segments',
+			'/dashboard/test-devices',
+			'/dashboard/segments',
 			'/get-started/migrate-from-onesignal',
-		]) {
-			if (!t.includes(needle)) {
-				fail(`dashboard/audience.mdx must document ${needle}`);
-			}
-		}
-		if (/\bexternal_id\b/.test(t)) {
-			fail('dashboard/audience.mdx must not use legacy external_id');
+		],
+	},
+	{
+		file: 'dashboard/test-devices.mdx',
+		headings: ['Add your phone', 'Manage the list', 'From the API'],
+		needles: ['Test send', 'Add to Test devices', '/guides/endpoints'],
+	},
+	{
+		file: 'dashboard/segments.mdx',
+		headings: ['Built-in Segments', 'Create a Segment', 'Edit, archive, and restore', 'From the API'],
+		needles: ['Everyone', 'All rules', '/guides/segments'],
+	},
+	{
+		file: 'dashboard/keys.mdx',
+		headings: ['Create a key', 'Revoke a key', 'From the API'],
+		needles: ['cr_sk_', 'cr_app_', '/get-started/authentication', '/dashboard/push-setup'],
+		patterns: [
+			[/Keep secret keys on your server|server secrets|backend-only/i, 'must warn that API keys stay on the server'],
+			[/only shown once|shown once/i, 'must say the key is shown once'],
+		],
+	},
+	{
+		file: 'dashboard/auth.mdx',
+		headings: ['Create your account', 'Roles', 'Invite your team', 'Organizations and Projects', 'From the API'],
+		needles: ['Invitation', 'Forgot password', 'Admin', 'Operator', '/dashboard/keys'],
+	},
+];
+
+for (const spec of dashboardPageSpecs) {
+	const page = pageBySuffix(pages, spec.file);
+	if (!page) {
+		fail(`content/docs/${spec.file} missing`);
+		continue;
+	}
+	if (page.stub) continue;
+	const t = page.text;
+	for (const h2 of spec.headings) {
+		if (!hasMarkdownHeading(t, h2)) {
+			fail(`${spec.file} must include heading "${h2}"`);
 		}
 	}
-}
-
-{
-	const keys = pageBySuffix(pages, 'dashboard/keys.mdx');
-	if (!keys) {
-		fail('content/docs/dashboard/keys.mdx missing');
-	} else if (!keys.stub) {
-		const t = keys.text;
-		for (const h2 of ['API keys', 'Mobile app id', 'Notification categories', 'Identity verification']) {
-			if (!hasMarkdownHeading(t, h2)) {
-				fail(`dashboard/keys.mdx must include heading "${h2}"`);
-			}
+	for (const needle of spec.needles) {
+		if (!t.includes(needle)) {
+			fail(`${spec.file} must document ${needle}`);
 		}
-		for (const needle of [
-			'cr_sk_',
-			'cr_app_',
-			'X-ComRaid-App-Id',
-			'/mobile/',
-			'/get-started/authentication',
-			'/reference/notification-attribution',
-		]) {
-			if (!t.includes(needle)) {
-				fail(`dashboard/keys.mdx must document ${needle}`);
-			}
+	}
+	for (const [pattern, message] of spec.patterns ?? []) {
+		if (!pattern.test(t)) {
+			fail(`${spec.file} ${message}`);
 		}
-		if (!/never in the browser|not in the browser|backend-only|server secrets/i.test(t)) {
-			fail('dashboard/keys.mdx must warn that API keys stay off the browser / backend-only');
-		}
-		if (!/publishable|public mobile/i.test(t)) {
-			fail('dashboard/keys.mdx must describe App ID as publishable / public for mobile');
-		}
+	}
+	if (/\bexternal_id\b/.test(t)) {
+		fail(`${spec.file} must not use legacy external_id`);
+	}
+	if (/\*\*Send test\*\*/.test(t)) {
+		fail(`${spec.file} must call the composer button "Test send", not "Send test"`);
 	}
 }
 
