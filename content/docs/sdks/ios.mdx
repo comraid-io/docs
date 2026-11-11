@@ -36,15 +36,14 @@ Platforms. Related: [Push providers](/get-started/push-providers),
 
 ## Getting started
 
-Configure early with a publishable App ID and APNs environment, then run the
-identity loop:
+Configure early with a publishable App ID, then run the identity loop:
 
 ```swift
 await ComRaid.shared.configure(
   .init(
-    appId: "cr_app_your_id",
-    // apiBaseURL: URL(string: "http://localhost:8080")!, // optional; default https://api.comraid.io
-    apnsEnvironment: .sandbox // or .production
+    appId: "cr_app_your_id"
+    // , apiBaseURL: URL(string: "http://localhost:8080")! // optional; default https://api.comraid.io
+    // , apnsEnvironment: .sandbox // optional override; detected by default
   )
 )
 
@@ -80,6 +79,20 @@ Platforms. See [Authentication](/get-started/authentication) and
 [API Reference](/reference/api).
 </Callout>
 
+### APNs environment
+
+The SDK works out whether the app talks to Apple's sandbox or production APNs
+servers and sends that on registration. You don't need to set it.
+
+| Build | Detected environment |
+|-------|----------------------|
+| iOS Simulator | sandbox |
+| `embedded.mobileprovision` with `aps-environment` = `development` (debug / development builds) | sandbox |
+| `embedded.mobileprovision` with `aps-environment` = `production` (Ad Hoc / Enterprise) | production |
+| No provisioning profile (App Store / TestFlight) | production |
+
+Set `apnsEnvironment` in `ComRaidConfiguration` only to override detection.
+
 ## Method reference
 
 Depth B: signature, purpose, parameters, and return type. Examples are
@@ -100,7 +113,7 @@ ID when present, and starts ACK flush. Throws
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `configuration` | `ComRaidConfiguration` | `appId` (`cr_app_…`), optional `apiBaseURL` (default `https://api.comraid.io`), required `apnsEnvironment`, optional `storageSuiteName`, optional `displayForegroundNotifications` (default `true`) |
+| `configuration` | `ComRaidConfiguration` | `appId` (`cr_app_…`), optional `apiBaseURL` (default `https://api.comraid.io`), optional `apnsEnvironment` (overrides detection; see [APNs environment](#apns-environment)), optional `storageSuiteName`, optional `displayForegroundNotifications` (default `true`) |
 
 **Returns:** `Void`
 

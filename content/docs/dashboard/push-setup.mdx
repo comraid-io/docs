@@ -81,7 +81,7 @@ Click **Test credentials**. A green **Credentials authenticated** message means 
 **Test credentials** on the iOS tab only confirms that the saved `.p8` key is valid. It does not contact Apple, so a wrong Bundle ID, Key ID, or Team ID still passes. Send a test push to an iPhone to confirm the full setup.
 </Callout>
 
-You don't choose between Apple's **sandbox** and **production** servers here. The ComRaid SDK reports this for each device when it registers. For example, the React Native SDK uses sandbox in development builds.
+You don't choose between Apple's **sandbox** and **production** servers here. The ComRaid iOS and React Native SDKs detect it from how the app was built and report it for each device when it registers: development builds and the Simulator use sandbox; App Store and TestFlight builds use production.
 
 <Callout title="Using Firebase on iOS?">
 If your iOS app gets its push token from **Firebase Messaging** instead of directly from Apple, those devices are delivered through FCM. Then you only need the Android (FCM) setup above. Make sure the Firebase project also has your APNs key uploaded, as Firebase requires. See [Push providers](/get-started/push-providers).
