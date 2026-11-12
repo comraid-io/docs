@@ -25,6 +25,17 @@ cr_app_...   # publishable App ID (safe to embed in apps)
 - Publishable App IDs (`cr_app_`) may only call `/mobile/*` endpoints.
 - There are no per-secret-key capability scopes in v1.
 - Create and revoke secret keys from the Dashboard API Keys page. The App ID is created automatically per project and stays copyable under **Push → Push settings → Platforms**.
+- API keys do not expire. They work until an Admin revokes them.
+
+## Rotating an API key
+
+To replace a secret key without downtime:
+
+1. Create a new key in the Dashboard (**API Keys → Create key**).
+2. Deploy your server with the new key.
+3. Revoke the old key once traffic has moved over.
+
+See [API keys](/dashboard/keys) for the Dashboard steps. Revoking takes effect immediately — any server still using the old key gets authentication errors.
 
 ## App ID
 
@@ -56,15 +67,15 @@ New projects default to required verification. Existing projects stay optional u
 
 ## Minting an Identity verification JWT
 
-When verification is on, your backend mints a short-lived RS256 JWT and the app passes it to `ComRaid.login(externalUserId, jwt)`. Use `@comraid/node` `identity.createToken` so claims match server verification.
+When verification is on, your backend mints a short-lived RS256 JWT and the app passes it to `ComRaid.login(externalUserId, jwt)`. **Only RS256 is supported in V1** (RSA 2048+ bits). ComRaid does not generate key pairs for you — create them on your backend and upload the public key.
 
 ```bash
-# 1. Generate a key pair (keep the private key on your backend only)
+# 1. Generate an RS256 key pair (2048+ bits; keep the private key on your backend only)
 openssl genrsa -out comraid-identity.pem 2048
 openssl rsa -in comraid-identity.pem -pubout -out comraid-identity.pub.pem
 ```
 
-Upload `comraid-identity.pub.pem` under Push settings → Identity verification (choose a `kid`). Then mint and return a token from your session endpoint:
+Upload `comraid-identity.pub.pem` under Push settings → Identity verification (choose a `kid`). Then mint and return a token from your session endpoint. Use `@comraid/node` `identity.createToken` so the header `kid`, audience `comraid:identity`, and claims (`iss`, `sub`, `external_user_id`, `iat`, `exp`) match server verification:
 
 ```js
 import { identity } from "@comraid/node";
@@ -73,6 +84,9 @@ import { readFileSync } from "node:fs";
 const privateKey = readFileSync("./comraid-identity.pem", "utf8");
 
 export function mintComRaidIdentityJwt(externalUserId) {
+  // Header: alg=RS256, kid=<Key ID you uploaded>
+  // Claims: iss=comraid:{projectId}, aud=comraid:identity,
+  //         sub + external_user_id, iat, exp (≤10 minutes)
   return identity.createToken(externalUserId, {
     projectId: process.env.COMRAID_PROJECT_ID,
     privateKey,
