@@ -24,13 +24,15 @@ Use a separate key for each server or environment. That way you can revoke one w
 
 ## Check your keys
 
-The list shows each key's **Name**, **Prefix** (the first characters, so you can tell keys apart), **Last used**, **Created**, **Expires**, and **State**. A key that's never been used, or not used for a long time, is a good candidate to revoke.
+The list shows each key's **Name**, **Prefix** (the first characters, so you can tell keys apart), **Last used**, **Created**, and **State**. A key that's never been used, or not used for a long time, is a good candidate to revoke.
 
 ## Revoke a key
 
 Click **Revoke** on the key and confirm. The key stops working **immediately**, and any server still using it gets authentication errors.
 
-To replace a key without downtime:
+## Rotating an API key
+
+API keys do not expire. They work until an Admin revokes them. To replace a key without downtime:
 
 1. Create a new key.
 2. Deploy your server with the new key.

@@ -149,9 +149,31 @@ By default, your app can tell ComRaid "this device belongs to user `123`" using 
 
 ### Steps
 
-1. **Create a key pair on your server.** Generate an RSA key pair. The private key stays on your server. ComRaid only ever needs the public key.
+1. **Create a key pair on your server.** Only RS256 is supported in V1 (RSA 2048+ bits). ComRaid does not generate keys for you. Keep the private key on your server; upload only the public key:
+
+```bash
+openssl genrsa -out comraid-identity.pem 2048
+openssl rsa -in comraid-identity.pem -pubout -out comraid-identity.pub.pem
+```
+
 2. **Add the public key.** Open **Push → Push settings → Identity verification**. Enter a **Key ID (kid)** (any label, for example `acme-2026-03`), paste the **Public key PEM**, and click **Add public key**.
-3. **Sign tokens on your server.** Use `identity.createToken` from [`@comraid/node`](/sdks/node), or any JWT library with RS256, issuer `comraid:{project_id}`, and audience `comraid:identity`. The exact issuer for your Project is shown on the tab. See [Authentication](/get-started/authentication).
+3. **Sign tokens on your server.** Use `identity.createToken` from [`@comraid/node`](/sdks/node) so the header `kid`, audience `comraid:identity`, and claims (`iss`, `sub`, `external_user_id`, `iat`, `exp`) match server verification. The exact issuer for your Project is shown on the tab:
+
+```js
+import { identity } from "@comraid/node";
+import { readFileSync } from "node:fs";
+
+const jwt = identity.createToken(externalUserId, {
+  projectId: process.env.COMRAID_PROJECT_ID,
+  privateKey: readFileSync("./comraid-identity.pem", "utf8"),
+  kid: "acme-2026-03", // same Key ID (kid) you uploaded
+  expiresIn: 300,
+});
+// Header kid + aud=comraid:identity; claims include external_user_id
+// App: ComRaid.login(externalUserId, jwt)
+```
+
+See [Authentication](/get-started/authentication) for the full flow.
 4. **Ship the app update** that passes the token at login.
 5. **Turn on "Require Identity verification JWT on login"** once your updated app is live.
 
