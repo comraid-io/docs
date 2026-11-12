@@ -51,7 +51,7 @@ After anonymous `POST /mobile/subscriptions`, the response includes a `subscript
 - Token rotation keeps the same `subscription_id` via `POST /mobile/subscriptions/{'{id}'}/token` with `subscription_credential`. The SDK refreshes the device token this way; do not re-register anonymously for the same install when you still hold the credential.
 
 <Callout>
-New projects default to required verification. Existing projects stay optional until an admin enables the toggle. Enable only after uploading an active identity key — required mode fails closed without one.
+New projects start with Identity verification off, so the first SDK Login works before you upload a key. Turn the required toggle on only after uploading an active identity key — required mode fails closed without one.
 </Callout>
 
 ## Minting an Identity verification JWT
