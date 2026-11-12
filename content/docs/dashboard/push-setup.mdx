@@ -77,8 +77,8 @@ Click **Test credentials**. A green **Credentials authenticated** message means 
 
 {/* screenshot: iOS tab, Apple credentials form filled in */}
 
-<Callout type="warn" title="The iOS test is a partial check">
-**Test credentials** on the iOS tab only confirms that the saved `.p8` key is valid. It does not contact Apple, so a wrong Bundle ID, Key ID, or Team ID still passes. Send a test push to an iPhone to confirm the full setup.
+<Callout title="What Test credentials checks">
+**Test credentials** on the iOS tab contacts Apple with a probe push using a dummy device token. `BadDeviceToken` means the Key ID, Team ID, Bundle ID, and `.p8` authenticated. It does not deliver a Notification to a real device — send a test push to an iPhone for that.
 </Callout>
 
 You don't choose between Apple's **sandbox** and **production** servers here. The ComRaid iOS and React Native SDKs detect it from how the app was built and report it for each device when it registers: development builds and the Simulator use sandbox; App Store and TestFlight builds use production.
