@@ -5,8 +5,15 @@
     "contact-attributes",
     "endpoints",
     "notifications",
+    "scheduling",
+    "categories",
+    "identity-verification",
+    "deep-linking",
+    "local-notifications",
     "ios-images-and-action-buttons",
     "segments",
-    "acknowledgements"
+    "acknowledgements",
+    "best-practices",
+    "troubleshooting"
   ]
 }

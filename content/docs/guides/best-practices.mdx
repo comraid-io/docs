@@ -1,0 +1,44 @@
+---
+title: Best practices
+description: Permission prompts, send timing, categories, and identity — patterns that keep delivery high and trust intact.
+---
+
+## Ask for permission at the right moment
+
+Don't request notification permission on the first paint. Wait until the user understands what they'll get (after an order, when they enable reminders, or behind a clear in-app prompt).
+
+Typical React Native flow:
+
+1. Show your own screen explaining the benefit.
+2. Call `ComRaid.requestNotificationPermission()`.
+3. If granted, `ComRaid.register()`, then `ComRaid.login(...)` after your own sign-in.
+
+See [React Native getting started](/sdks/react-native#getting-started).
+
+## Prefer categories over one channel
+
+Put marketing and transactional traffic in different [categories](/guides/categories). Users who mute promotions still get order updates. Honour [Contact preferences](/guides/contacts#category-preferences) instead of fighting opt-outs.
+
+## Send at a sensible hour
+
+Use [`send_at_local`](/guides/scheduling) for digests and reminders. Keep `timezone` accurate (SDK Property or your own upsert). Use fixed `send_at` only when the event is one shared moment.
+
+## Keep identity verification on in production
+
+Mint short-lived JWTs from your server and turn **Require** on before launch. See [Identity verification](/guides/identity-verification). Development Projects can leave Require off; production should not.
+
+## Don't over-use high priority
+
+`priority` defaults to `high`, or to `normal` for data-only Notifications. Android deprioritizes apps whose high-priority pushes show nothing. Reserve `high` for time-critical alerts.
+
+## Acknowledge delivery
+
+Without delivered / opened acks, Dashboard rates stay at **sent**. Use the SDKs' automatic acks, and add an iOS Notification Service Extension for background delivered counts. See [Acknowledgements](/guides/acknowledgements).
+
+## Test on real devices
+
+Emulators miss APNs sandbox/production mismatches and Android 12+ tap behaviour. Keep a few phones on [Test devices](/dashboard/test-devices) and use Test send before a Broadcast.
+
+## Idempotent server sends
+
+Retry `POST /messages` and `POST /campaigns` with an `Idempotency-Key` so network failures don't create duplicate Notifications. See [Authentication](/get-started/authentication#safe-retries-with-idempotency-key).

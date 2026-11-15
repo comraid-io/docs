@@ -33,8 +33,15 @@ const required = [
 	{url: '/guides/contact-attributes', file: 'guides/contact-attributes.mdx'},
 	{url: '/guides/endpoints', file: 'guides/endpoints.mdx'},
 	{url: '/guides/notifications', file: 'guides/notifications.mdx'},
+	{url: '/guides/scheduling', file: 'guides/scheduling.mdx'},
+	{url: '/guides/categories', file: 'guides/categories.mdx'},
+	{url: '/guides/identity-verification', file: 'guides/identity-verification.mdx'},
+	{url: '/guides/deep-linking', file: 'guides/deep-linking.mdx'},
+	{url: '/guides/local-notifications', file: 'guides/local-notifications.mdx'},
 	{url: '/guides/segments', file: 'guides/segments.mdx'},
 	{url: '/guides/acknowledgements', file: 'guides/acknowledgements.mdx'},
+	{url: '/guides/best-practices', file: 'guides/best-practices.mdx'},
+	{url: '/guides/troubleshooting', file: 'guides/troubleshooting.mdx'},
 	{url: '/dashboard', file: 'dashboard/index.mdx'},
 	{url: '/dashboard/auth', file: 'dashboard/auth.mdx'},
 	{url: '/dashboard/push-setup', file: 'dashboard/push-setup.mdx'},
@@ -50,6 +57,7 @@ const required = [
 		url: '/reference/notification-attribution',
 		file: 'reference/notification-attribution.mdx',
 	},
+	{url: '/reference/changelog', file: 'reference/changelog.mdx'},
 ];
 
 /** Accept either `path.mdx` or `path/index.mdx` (folder hubs for child pages). */
