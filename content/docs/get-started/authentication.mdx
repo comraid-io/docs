@@ -18,15 +18,26 @@ Idempotency-Key: acme_event_8392_user_123
 
 ```text
 cr_sk_...    # secret project API key (backend only)
-cr_app_...   # publishable mobile App ID (safe to embed in apps)
+cr_app_...   # publishable App ID (safe to embed in apps)
 ```
 
 - Secret keys (`cr_sk_`) may call all public product APIs for their project. There is a single secret prefix — no separate production vs sandbox/test key types.
 - Publishable App IDs (`cr_app_`) may only call `/mobile/*` endpoints.
 - There are no per-secret-key capability scopes in v1.
-- Create and revoke secret keys from the Dashboard API Keys page. The mobile App ID is created automatically per project and stays copyable under **Push → Push settings → Platforms**.
+- Create and revoke secret keys from the Dashboard API Keys page. The App ID is created automatically per project and stays copyable under **Push → Push settings → Platforms**.
+- API keys do not expire. They work until an Admin revokes them.
 
-## Mobile App ID
+## Rotating an API key
+
+To replace a secret key without downtime:
+
+1. Create a new key in the Dashboard (**API Keys → Create key**).
+2. Deploy your server with the new key.
+3. Revoke the old key once traffic has moved over.
+
+See [API keys](/dashboard/keys) for the Dashboard steps. Revoking takes effect immediately — any server still using the old key gets authentication errors.
+
+## App ID
 
 React Native apps initialize with `ComRaid.initialize({ appId: COMRAID_APP_ID })` and send:
 
@@ -51,20 +62,20 @@ After anonymous `POST /mobile/subscriptions`, the response includes a `subscript
 - Token rotation keeps the same `subscription_id` via `POST /mobile/subscriptions/{'{id}'}/token` with `subscription_credential`. The SDK refreshes the device token this way; do not re-register anonymously for the same install when you still hold the credential.
 
 <Callout>
-New projects default to required verification. Existing projects stay optional until an admin enables the toggle. Enable only after uploading an active identity key — required mode fails closed without one.
+New projects start with Identity verification off, so the first SDK Login works before you upload a key. Turn the required toggle on only after uploading an active identity key — required mode fails closed without one.
 </Callout>
 
 ## Minting an Identity verification JWT
 
-When verification is on, your backend mints a short-lived RS256 JWT and the app passes it to `ComRaid.login(externalUserId, jwt)`. Use `@comraid/node` `identity.createToken` so claims match server verification.
+When verification is on, your backend mints a short-lived RS256 JWT and the app passes it to `ComRaid.login(externalUserId, jwt)`. **Only RS256 is supported in V1** (RSA 2048+ bits). ComRaid does not generate key pairs for you — create them on your backend and upload the public key.
 
 ```bash
-# 1. Generate a key pair (keep the private key on your backend only)
+# 1. Generate an RS256 key pair (2048+ bits; keep the private key on your backend only)
 openssl genrsa -out comraid-identity.pem 2048
 openssl rsa -in comraid-identity.pem -pubout -out comraid-identity.pub.pem
 ```
 
-Upload `comraid-identity.pub.pem` under Push settings → Identity verification (choose a `kid`). Then mint and return a token from your session endpoint:
+Upload `comraid-identity.pub.pem` under Push settings → Identity verification (choose a `kid`). Then mint and return a token from your session endpoint. Use `@comraid/node` `identity.createToken` so the header `kid`, audience `comraid:identity`, and claims (`iss`, `sub`, `external_user_id`, `iat`, `exp`) match server verification:
 
 ```js
 import { identity } from "@comraid/node";
@@ -73,6 +84,9 @@ import { readFileSync } from "node:fs";
 const privateKey = readFileSync("./comraid-identity.pem", "utf8");
 
 export function mintComRaidIdentityJwt(externalUserId) {
+  // Header: alg=RS256, kid=<Key ID you uploaded>
+  // Claims: iss=comraid:{projectId}, aud=comraid:identity,
+  //         sub + external_user_id, iat, exp (≤10 minutes)
   return identity.createToken(externalUserId, {
     projectId: process.env.COMRAID_PROJECT_ID,
     privateKey,
