@@ -1,54 +1,123 @@
 ---
 title: Contacts
-description: Contacts are end recipients identified by your product’s external_user_id.
+description: Keep ComRaid's Contacts in sync with your users, and manage opt-outs and category preferences.
 ---
 
-## Create contact
+A **Contact** is one person who uses your app. You identify each Contact with your own user ID, the `external_user_id`, so you never need to store a ComRaid ID in your database.
+
+Contacts are created in two ways:
+
+- **By the SDK:** when your app calls `ComRaid.login(userId)`, ComRaid creates the Contact if it doesn't exist, and links the phone to it.
+- **By your server:** call the API when a user signs up or their profile changes, so ComRaid has their details even before they open the app.
+
+Most apps do both: the app handles devices, and the server keeps profile data and [Attributes](/guides/contact-attributes) up to date.
+
+## Create or update a Contact
+
+Use `PUT /contacts/{external_user_id}`. It creates the Contact if it's new and updates it if it exists, so you can call it every time something changes without checking first.
 
 ```http
-POST https://api.comraid.io/contacts
+PUT https://api.comraid.io/contacts/user_123
 Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
-  "external_user_id": "user_123",
   "name": "Jane Doe",
   "locale": "en-US",
   "timezone": "America/New_York",
   "attributes": {
     "plan": "premium",
-    "plan_tier": "gold",
-    "favorite_category": "electronics"
-  },
-  "metadata": {
-    "debug_note": "optional opaque JSON"
+    "country": "US"
   }
 }
 ```
 
-## Upsert contact
+With [`@comraid/node`](/sdks/node):
 
-Prefer `PUT` whenever profile or audience state changes. Safe to call repeatedly from your product backend. Include `attributes` in the same request — no separate attributes call required.
+```js
+await comraid.contacts.upsert('user_123', {
+  name: 'Jane Doe',
+  timezone: 'America/New_York',
+  attributes: { plan: 'premium' },
+});
+```
+
+| Field | What it's for |
+|---|---|
+| `external_user_id` (in the path) | Your user ID. Must be unique within the Project and never change for that user. |
+| `name` | Shown in the Dashboard to help your team recognise the Contact. |
+| `locale` | For example `en-US`. Usable in Segments. |
+| `timezone` | An IANA timezone such as `Asia/Kolkata`. Used to send at each person's local time. |
+| `attributes` | Your own key/value data for targeting, such as plan or country. Keys you leave out are kept. See [Contact attributes](/guides/contact-attributes). |
+| `metadata` | Free-form JSON for your own debugging. Not used for targeting. |
+
+The SDK also records locale, timezone, and device details from the phone. You don't have to send them from your server unless you have better data.
+
+`POST /contacts` also exists, but it returns `409` if the Contact already exists. Use it only when you want that check.
+
+### When to call it
+
+- When a user **signs up**: create the Contact with their profile.
+- When **targeting data changes**: plan upgrade or downgrade, country change, trial ending. Send just the changed `attributes`.
+- You don't need to call it on every login. The SDK handles the device side.
+
+## Anonymous Contacts and login
+
+Before a user logs in, their phone belongs to an **anonymous** Contact with no `external_user_id`. You can still send to it, for example through **Everyone**.
+
+When the app calls `login(userId)`:
+
+- If no Contact has that ID yet, the anonymous Contact gets the ID.
+- If a Contact already has that ID (for example one your server created), the anonymous Contact is merged into it. Where both have the same Attribute, the existing Contact's value wins.
+
+On `logout`, the phone goes back to being anonymous. The Contact and its history stay.
+
+## Opt a Contact out of push
+
+**Opted out** turns off all push to a Contact, on every device, for example when a user switches off notifications in your app's settings.
 
 ```http
-PUT https://api.comraid.io/contacts/{external_user_id}
+PUT https://api.comraid.io/contacts/user_123/opt-outs/push
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{ "opted_out": true }
+```
+
+- Send `{ "opted_out": false }` to opt them back in.
+- `GET /contacts/{external_user_id}/opt-outs` returns the current state.
+- From the app, the Android and iOS SDKs' `optOut()` and `optIn()` do the same. The React Native SDK doesn't include them yet, so have your app call your server instead.
+- Admins and Operators can also toggle it on the Contact's page in the [Dashboard](/dashboard/audience#opt-a-contact-out).
+
+While opted out, Notifications to the Contact are **skipped** with the reason `opted_out`. Only the `push` channel exists today.
+
+## Category preferences
+
+Preferences let a Contact turn off one kind of Notification, such as marketing, but keep others, such as order updates. Each preference matches a [category](/dashboard/push-setup#set-up-android-notification-categories) slug.
+
+```http
+PUT https://api.comraid.io/contacts/user_123/preferences
 Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
-  "name": "Jane Doe",
-  "locale": "en-US",
-  "timezone": "America/New_York",
-  "attributes": {
-    "plan": "silver",
-    "plan_tier": "gold",
-    "favorite_category": "electronics"
-  }
+  "preferences": [
+    { "category": "marketing", "channel": "push", "enabled": false }
+  ]
 }
 ```
 
-- `external_user_id` is your stable user identifier within the Project (path param on PUT).
-- `attributes` are free-form messaging audience key/value pairs used for Segments. Omitted keys are left unchanged. See [Contact attributes](/guides/contact-attributes).
-- `metadata` is opaque product JSON for debugging — not used for segmentation.
+- A send with `"category": "marketing"` then skips this Contact with the reason `preference_disabled`.
+- Categories with no preference set count as **enabled**.
+- `GET /contacts/{external_user_id}/preferences` returns the current preferences, for example to show a settings screen. The Contact must already exist.
+- Preferences are set by your product only. The Dashboard shows them read-only.
 
-Request and response schemas are in the [API Reference](/reference/api).
+Opt-out always wins: an opted-out Contact gets nothing, whatever their preferences say.
+
+## Devices
+
+A Contact reaches push through one or more **Endpoints**, one per phone. The SDK registers them. If you register tokens from your server instead, see [Endpoints](/guides/endpoints).
+
+## Reference
+
+Every field and response: [API reference](/reference/api).

@@ -3,20 +3,23 @@ title: Node SDK
 description: Send Notifications from your server with @comraid/node.
 ---
 
-Push Channel helpers in `@comraid/node` are thin clients over REST: **Single send** and
-**Broadcast** create **Messages** (`/messages`); on the push Channel those are
-**Notifications**. A Notification reaches many Contacts; each Contact's copy is a
-**Delivery**. **Multi-send** creates a **Campaign** (`/campaigns`). Contacts are
-addressed by `external_user_id` via Endpoints / Subscriptions. The SDK sets
-`channel: push` and nests push Content under `content.push`.
+`@comraid/node` is the server-side client for the ComRaid API. Use it to send Notifications, keep Contacts and Attributes in sync, manage Segments, and mint identity verification tokens. Source and README: [comraid-node](https://github.com/comraid-io/comraid-node/blob/main/README.md).
 
-<Callout>
-API keys (`cr_sk_…`) are **backend-only** — never ship them in a mobile or browser app.
-Use an App ID with the mobile SDKs instead. This page is the canonical long-form
-reference; the package [README on github.com/comraid-io/comraid-node](https://github.com/comraid-io/comraid-node/blob/main/README.md)
-stays at method-reference parity. Full HTTP schemas live in the
-[API Reference](/reference/api).
+<Callout type="error" title="Server only">
+This package uses a secret API key (`cr_sk_…`). Never use it in a mobile app or browser. Mobile apps use the SDKs with the public Mobile App ID instead.
 </Callout>
+
+How the methods map to the API:
+
+| Method | Does | API |
+|---|---|---|
+| `push.send` | **Single send** to specific `external_user_id`s | `POST /messages` |
+| `push.broadcast` | **Broadcast** to everyone or a Segment | `POST /messages` |
+| `push.multiSend` | **Multi-send**: different content per person | `POST /campaigns` |
+| `contacts.upsert` | Create or update a Contact | `PUT /contacts/{'{external_user_id}'}` |
+| `identity.createToken` | Sign a login token for [identity verification](/get-started/authentication#identity-verification) | none, it runs locally |
+
+The SDK sets `channel: "push"` and puts your content under `content.push` for you. Full HTTP schemas: [API reference](/reference/api).
 
 ## Install
 
@@ -29,8 +32,7 @@ Requires Node.js 20+. Types ship with the package and track the public OpenAPI d
 
 ## Getting started
 
-Create a client with a project API key and call product APIs from your backend.
-Examples below are clustered by lifecycle — see **Method reference** for parameter tables.
+Create one client with your API key and reuse it. The examples below follow a typical flow. **Method reference** has every parameter.
 
 ```js
 import { ComRaid } from "@comraid/node";

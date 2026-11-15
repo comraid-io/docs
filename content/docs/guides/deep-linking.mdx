@@ -1,0 +1,84 @@
+---
+title: Deep linking
+description: Put a URL on a Notification and route to the right screen when the user taps it.
+---
+
+ComRaid does **not** navigate for you. Set `deep_link` on the Notification; the app reads it on open and routes with your own navigator.
+
+## Send a deep link
+
+```json
+{
+  "channel": "push",
+  "to": { "external_user_ids": ["user_42"] },
+  "content": {
+    "push": {
+      "title": "Order shipped",
+      "body": "Track package #8392",
+      "deep_link": "myapp://orders/8392"
+    }
+  }
+}
+```
+
+On the device the value arrives as `cr_deep_link` in the push data. SDKs expose it as `deepLink` on open events. Details: [Notification attribution](/reference/notification-attribution).
+
+In the Dashboard composer, use the **Deep link** field. See [Send a Notification](/dashboard/push).
+
+## React Native
+
+Handle both a cold start and a tap while the app is running:
+
+```tsx
+import { Linking } from 'react-native';
+import { ComRaid } from '@comraid/react-native';
+import { router } from 'expo-router'; // or your navigationRef
+
+function routeDeepLink(url: string | undefined) {
+  if (!url) return;
+  // Expo Router: path URLs
+  if (url.startsWith('/')) {
+    router.push(url);
+    return;
+  }
+  // Custom scheme or https — let Linking / your linking config decide
+  void Linking.openURL(url);
+}
+
+ComRaid.onNotificationOpenedApp((message) => {
+  routeDeepLink(message.deepLink);
+});
+
+void ComRaid.getInitialNotification().then((message) => {
+  routeDeepLink(message?.deepLink);
+});
+```
+
+### React Navigation
+
+Map the URL in your linking config, then navigate from the open handlers:
+
+```ts
+import { linking } from './linking'; // your LinkingOptions
+import { navigationRef } from './navigation';
+
+function routeDeepLink(url: string | undefined) {
+  if (!url || !navigationRef.isReady()) return;
+  const state = linking.getStateFromPath?.(
+    url.replace(/^myapp:\/\//, ''),
+    linking.config,
+  );
+  if (state) navigationRef.reset(state);
+}
+```
+
+Wire `onNotificationOpenedApp` / `getInitialNotification` the same way as above.
+
+### Android note
+
+The native SDK brings your **launch activity** forward. It does not fire `ACTION_VIEW`. Always read `deepLink` from the opened event and navigate in JS.
+
+## iOS and Android (native)
+
+- **iOS:** read `cr_deep_link` from `userInfo` in your notification response handler (after you pass the response to ComRaid). See [iOS SDK](/sdks/ios).
+- **Android:** read `RemoteMessageEvent.deepLink` (or `cr_deep_link` on the payload) on the opened listener. See [Android SDK](/sdks/android).

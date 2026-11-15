@@ -1,115 +1,82 @@
 ---
 title: Notifications
-description: Push Notifications are Messages on the push Channel. Create them with Single send or Broadcast via /messages, or Multi-send via /campaigns.
+description: Send push Notifications from your server to specific people, a Segment, or with personalised content, and track the results.
 ---
 
-## Send modes
+This guide covers sending push from your server. To send from the Dashboard instead, see [Send a Notification](/dashboard/push).
 
-A **Notification** is a Message on the push Channel — the name used in the Dashboard, SDKs, and these docs. The REST resources are `/messages` and `/campaigns`. A Notification reaches many Contacts; each Contact's copy is a **Delivery**.
+In the API, a Notification is a **Message** (`/messages`). Each copy that goes to one device is a **Delivery**.
 
-- **Single send** — `POST /messages` with `to.external_user_ids`. Same Content for every recipient.
-- **Broadcast** — `POST /messages` with `targeting` (`everyone`, `segment_id`, or `rules`). Same Content for every recipient.
-- **Multi-send** — `POST /campaigns` with per-Contact Contents. Creates one Campaign and one child Message per recipient.
+## Choose how to send
 
-## Single send
+| You want to… | Send type | Request |
+|---|---|---|
+| Notify specific users, for example "your order shipped" | **Single send** | `POST /messages` with `to.external_user_ids` |
+| Notify everyone, or a Segment, with the same content | **Broadcast** | `POST /messages` with `targeting` |
+| Give each person different content, for example personalised offers | **Multi-send** | `POST /campaigns` |
 
-Set `channel` to `"push"`. Omit `send_at` (or set it to `null`) to send ASAP; use an RFC3339 timestamp to schedule, or `send_at_local` to send at a clock time in each recipient's timezone. See [Scheduling](#scheduling).
+Single send and Multi-send accept up to **10,000** recipients per request. Broadcast has no limit.
+
+## Send to specific users
 
 ```http
 POST https://api.comraid.io/messages
 Authorization: Bearer cr_sk_...
-Idempotency-Key: acme_event_8392_user_123
+Idempotency-Key: order_8392_shipped
 Content-Type: application/json
 
 {
   "channel": "push",
-  "to": {
-    "external_user_ids": ["user_123"]
-  },
+  "to": { "external_user_ids": ["user_123"] },
   "category": "orders",
-  "type": "order_shipped",
-  "priority": "high",
-  "data": {
-    "order_id": "ord_8392",
-    "screen": "order"
-  },
-  "send_at": null,
+  "data": { "order_id": "ord_8392" },
   "content": {
     "push": {
       "title": "Your order has shipped!",
       "body": "Order #8392 is on its way.",
-      "image_url": null,
-      "platforms": ["android", "ios"],
-      "actions": [
-        { "id": "accept", "text": "Accept" },
-        { "id": "reject", "text": "Reject" }
-      ]
+      "deep_link": "myapp://orders/8392"
     }
   }
 }
 ```
 
-- `category` must match an active project notification category slug (managed under **Push → Push settings → Categories**). Omit it to use the project default.
-- On Android, ComRaid resolves the category to an `android_channel_id` and sends it through FCM.
-- On Android 8+ the category's channel decides the sound; `content.push.sound` only applies on iOS and Android 7 and older. To play a different sound on Android, send in a category with that sound. See [Android SDK](/sdks/android#deep-links-and-rich-fields).
-- Missing or inactive categories are rejected before enqueue.
-- `image_url` must be a publicly reachable HTTP(S) URL (Endpoints fetch it). Upload via [`POST /media`](/reference/api/media/uploadMedia) (API key) or the Dashboard composer, or host the file yourself and paste the URL. On iOS the image shows when the app has a Notification Service Extension — see [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
-- Optional `actions` (max 3): stable `id` + label `text` (optional Android `icon`: a drawable name in the app). Without `data_only`, actions still use today’s hybrid path (Android data-oriented; APNs may still alert). Prefer explicit `data_only: true` when the OS must not draw. See [React Native SDK](/sdks/react-native) and [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase).
+With [`@comraid/node`](/sdks/node):
 
-## Data-only Notifications
-
-Set `content.push.data_only: true` for a **Data-only Notification**: the Provider omits system tray UI (no FCM `notification` block / no APNs alert). Optional `title`, `body`, and `actions` are app or SDK hints (for example `presentNotification`). Top-level Message `data` must be a non-empty object. When `data_only` is false or omitted, `title` and `body` remain required. Same rules for Single send, Broadcast, and Multi-send child Content. API / [`@comraid/node`](/sdks/node) only — no Dashboard toggle.
-
-```http
-POST https://api.comraid.io/messages
-Authorization: Bearer cr_sk_...
-Idempotency-Key: acme_rematch_m100
-Content-Type: application/json
-
-{
-  "channel": "push",
-  "to": {
-    "external_user_ids": ["user_42"]
-  },
-  "data": {
-    "type": "rematch",
-    "match_id": "m_100"
-  },
-  "content": {
-    "push": {
-      "data_only": true,
-      "title": "Rematch?",
-      "body": "Player_7 wants to play again.",
-      "platforms": ["android", "ios"],
-      "actions": [
-        { "id": "accept", "text": "Accept" },
-        { "id": "reject", "text": "Reject" }
-      ]
-    }
-  }
-}
+```js
+await comraid.push.send({
+  to: { external_user_ids: ['user_123'] },
+  category: 'orders',
+  content: { title: 'Your order has shipped!', body: 'Order #8392 is on its way.' },
+  idempotencyKey: 'order_8392_shipped',
+});
 ```
 
-- Delivered is recorded when the SDK sends its receive ACK; opened is not implied by receive (CTR stays meaningful).
-- Android force-stopped apps and iOS background delivery are best-effort — see [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase).
-- Schemas: [API Reference](/reference/api/messages/createMessage).
+Each user receives it on all their active devices. Users who can't receive it, because they have no active device, opted out, or turned off the category, don't get it.
 
-## Broadcast
+<Callout title="Always send an Idempotency-Key">
+If a request times out and you retry it, the same `Idempotency-Key` makes sure the Notification isn't sent twice. Use a value tied to the event, such as `order_8392_shipped`. See [Authentication](/get-started/authentication#safe-retries-with-idempotency-key).
+</Callout>
 
-Use only one Broadcast selector per request: `targeting.everyone`, `targeting.segment_id`, or `targeting.rules`. Do not combine with `to.external_user_ids`.
+## Send to a Segment or everyone
+
+Use `targeting` with exactly one of these:
+
+| Selector | Sends to |
+|---|---|
+| `"everyone": true` | Every Contact who can receive push |
+| `"segment_id": "…"` | A saved [Segment](/guides/segments). Built-in Segments have IDs like `seg_sys_subscribed` (Everyone), and your own Segments have UUIDs. |
+| `"rules": { … }` | A one-off audience, using the same rule format as Segments, without saving it |
 
 ```http
 POST https://api.comraid.io/messages
 Authorization: Bearer cr_sk_...
-Idempotency-Key: acme_segment_send_2026_03_09
+Idempotency-Key: pro_tip_2026_03_09
 Content-Type: application/json
 
 {
   "channel": "push",
-  "targeting": {
-    "segment_id": "seg_sys_subscribed"
-  },
-  "category": "orders",
+  "targeting": { "segment_id": "b2f4c1a0-3d5e-4a71-9c2b-8e0f1d2a3b4c" },
+  "category": "marketing",
   "content": {
     "push": {
       "title": "Pro tip",
@@ -120,175 +87,27 @@ Content-Type: application/json
 }
 ```
 
-Built-in Segments use `seg_sys_*` ids (for example `seg_sys_subscribed` for all Contacts with an Active push Endpoint). Saved Segments use UUIDs. Preview-only `platforms` belongs on `POST /messages/targeting/preview`, not inside create `targeting` — send platform filters under `content.push.platforms`.
+A one-off audience with `rules`:
 
-```http
-POST https://api.comraid.io/messages
-Authorization: Bearer cr_sk_...
-Idempotency-Key: acme_rules_send_2026_03_09
-Content-Type: application/json
-
-{
-  "channel": "push",
-  "targeting": {
-    "rules": {
-      "operator": "and",
-      "conditions": [
-        {"field": "endpoint.is_active", "op": "eq", "value": true},
-        {"field": "contact_attribute", "key": "plan", "op": "eq", "value": "pro"}
-      ]
-    }
-  },
-  "content": {
-    "push": {
-      "title": "Hello pro Contacts",
-      "body": "A one-off Segment without a saved segment_id.",
-      "platforms": ["android"]
-    }
+```json
+"targeting": {
+  "rules": {
+    "operator": "and",
+    "conditions": [
+      { "field": "endpoint.is_active", "op": "eq", "value": true },
+      { "field": "contact_attribute", "key": "plan", "op": "eq", "value": "pro" }
+    ]
   }
 }
 ```
 
-See [Segments](/guides/segments) for the full `rules` shape.
+You can't combine `targeting` with `to.external_user_ids`. To send only to Android or iOS, use `content.push.platforms`, not `targeting`. Every rule field is listed in [Segments](/guides/segments).
 
-## Multi-send (Campaign)
+ComRaid works out who matches when the Notification goes out, not when you create it. Contacts who can't receive it, because they're opted out, turned off the category, or have no active device, are simply left out. They don't appear as Deliveries.
 
-When each Contact needs its own Content, create a Campaign. ComRaid splits the request into one child Message per recipient.
+### Check the audience size first
 
-```http
-POST https://api.comraid.io/campaigns
-Authorization: Bearer cr_sk_...
-Idempotency-Key: acme_campaign_diwali_2026
-Content-Type: application/json
-
-{
-  "channel": "push",
-  "name": "Diwali offers",
-  "recipients": [
-    {
-      "external_user_id": "user_a",
-      "content": {
-        "push": {
-          "title": "Offer for you",
-          "body": "Save 20% today.",
-          "platforms": ["android", "ios"]
-        }
-      }
-    },
-    {
-      "external_user_id": "user_b",
-      "content": {
-        "push": {
-          "title": "Offer for you",
-          "body": "Save 30% today.",
-          "platforms": ["android", "ios"]
-        }
-      }
-    }
-  ]
-}
-```
-
-A successful create returns `202 Accepted` with `campaign_id`, rollup `status`, `message_count`, and per-recipient child Message rows. Recipients are capped at **10,000** (same Contact cap as Single send). Full create and poll schemas are in the [API Reference](/reference/api/campaigns/createCampaign). Inspect later with [`GET /campaigns/{id}`](/reference/api/campaigns/getCampaign). Child Messages use the same outcome vocabulary as Single send and Broadcast.
-
-## Response
-
-Successful Message creates return `202 Accepted` after durable persistence and queue intent — before Provider calls complete.
-
-- **Single send:** the body includes `message_id`, rollup `status`, `delivery_count`, and per-recipient rows. A list of `external_user_ids` is capped at 10,000.
-- **Broadcast:** the body includes only `message_id` and status `preparing` (or `scheduled`). ComRaid builds recipients in the background, so there is no Contact cap and no `delivery_count` in the response. Read counts with `GET /messages/{id}` once the status leaves `preparing`. Sending starts while later parts of a large Segment are still being built. A Broadcast whose Segment matches nobody ends as `failed`.
-- **Multi-send:** `recipients` is capped at 10,000. The create body includes `campaign_id`, rollup `status`, `message_count`, and per-recipient child Message rows.
-
-Full create and poll schemas are in the [API Reference](/reference/api/messages/createMessage).
-
-## Drafts
-
-A **Draft** is a Message with `status: draft` — the same row you will send later (ADR 0013). Save with `"draft": true` on create. Title and body are required; Segment may be empty. Drafts are limited to a push Broadcast to Everyone or a Segment (not Data-only, Single send, or `rules`).
-
-```http
-POST https://api.comraid.io/messages
-Authorization: Bearer cr_sk_...
-Idempotency-Key: draft_promo_1
-Content-Type: application/json
-
-{
-  "channel": "push",
-  "draft": true,
-  "targeting": { "everyone": true },
-  "content": {
-    "push": {
-      "title": "Weekend sale",
-      "body": "20% off through Sunday."
-    }
-  }
-}
-```
-
-- `GET /messages?status=draft` lists non-archived Drafts. Default `GET /messages` (Push history) excludes them.
-- `PATCH /messages/{id}` edits a Draft. Send the `updated_at` you loaded; a stale value returns `409`.
-- `POST /messages/{id}/send` runs full create validation and moves the same Message to `scheduled` or `preparing`.
-- `DELETE /messages/{id}` archives a Draft (`deleted_at`). Non-draft Messages return `409`.
-
-Drafts never appear in analytics, sent counts, or Push history.
-
-## Get message
-
-Poll status, delivery summary, and per-Endpoint delivery rows after create.
-
-```http
-GET https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7
-Authorization: Bearer cr_sk_...
-```
-
-The response includes `status_summary` (counts for `sent`, `delivered`, `opened`, `failed`, `skipped`, and optional `action_clicks`), timing, attribution ids, and a `deliveries` array. When the Notification declared actions, `status_summary.action_clicks` maps each action `id` to how many Deliveries recorded that button (first click per Delivery). Per-row `action_id` appears after an opened ack with that id — see [Acknowledgements](/guides/acknowledgements). Browse the full schema under Messages in the [API Reference](/reference/api/messages/getMessage).
-
-## Get Campaign
-
-Poll a Multi-send Campaign and its child Messages.
-
-```http
-GET https://api.comraid.io/campaigns/0a1b2c3d-4e5f-6789-abcd-ef0123456789
-Authorization: Bearer cr_sk_...
-```
-
-The response includes rollup `status`, `message_count`, `message_counts` (per Message status: `scheduled`, `preparing`, `processing`, `completed`, `failed`, `cancelled`), `delivery_totals` (nested Delivery rollups + CTR summed across child Messages — same nesting as Message `status_summary`), and the child Message rows. Full schema: [`getCampaign`](/reference/api/campaigns/getCampaign).
-
-## Scheduling
-
-Every send mode takes one of two schedules. Omit both to send right away. They are mutually exclusive.
-
-| Schedule | Field | Example | Who receives it when |
-|----------|-------|---------|----------------------|
-| **Fixed time** | `send_at` — an RFC3339 instant with an offset or `Z` | `"2026-11-07T21:00:00+05:30"` (9 PM IST) | Every recipient at the same instant. A Contact in London gets it at 3:30 PM their time. |
-| **Recipient's local time** | `send_at_local` — a date and clock time with **no** offset | `"2026-11-07T21:00:00"` | Each Contact at 9 PM on 7 November in their own `timezone` Property. A Contact without a valid timezone is treated as UTC. |
-
-Use a fixed time for things that happen at one moment for everyone (a live match, a sale that opens at 9 PM IST). Use the recipient's local time for things that should land at a sensible hour wherever the Contact is (a 9 PM daily digest).
-
-A `send_at_local` Message stays `scheduled` until that clock time first occurs anywhere on Earth (UTC+14); each Contact's Delivery is then released at their own local 9 PM, so one Message can take up to about a day to finish.
-
-## Cancel
-
-Cancel a Message while it is `scheduled`, `preparing`, or `processing`. Queued Deliveries (including local-time ones waiting on a future `available_at`) become `skipped` with reason `cancelled`; Deliveries already sent stay sent and cannot be recalled. This is how you stop a wrong local-time send during its ~26h window.
-
-```http
-POST https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7/cancel
-Authorization: Bearer cr_sk_...
-```
-
-On success the body reports `status: "cancelled"`. Sent and skipped counts stay visible on the Message. If the Message is already completed, failed, or cancelled, the API returns `409 conflict`.
-
-Cancel every cancellable child Message under a Campaign with the same rule:
-
-```http
-POST https://api.comraid.io/campaigns/0a1b2c3d-4e5f-6789-abcd-ef0123456789/cancel
-Authorization: Bearer cr_sk_...
-```
-
-On success the body reports `campaign_id` and `cancelled_count`. Finished child Messages stay as they are. If none are cancellable, the API returns `409 conflict`. Schema: [`cancelCampaign`](/reference/api/campaigns/cancelCampaign).
-
-## Preview targeting
-
-Before a Broadcast, preview how many Contacts and Endpoints a selector resolves to. Send the same selector you would use on create: `everyone`, `segment_id`, or `rules` (optionally filtered by `platforms`). Pass optional `category` so counts exclude Contacts with that Category preference disabled (same offerability filter as Broadcast create). Omit `category` for Active + not Opted out only.
+Preview how many Contacts and devices a selector reaches, without sending anything:
 
 ```http
 POST https://api.comraid.io/messages/targeting/preview
@@ -302,16 +121,169 @@ Content-Type: application/json
 }
 ```
 
-The preview response returns contact and active-endpoint counts (optionally split by platform). See the [API Reference](/reference/api/messages/previewTargeting) for the exact schema.
+Pass `category` to leave out Contacts who turned that category off. Schema: [`previewTargeting`](/reference/api/messages/previewTargeting).
 
-## Lifecycle and outcomes
+## Send personalised content
 
-- Single send: create → `processing` (or `scheduled`). Broadcast: create → `preparing` (or `scheduled` → `preparing` at send time) → `processing`. Inspect with GET.
-- Cancel works while a Message is `scheduled`, `preparing`, or `processing`; finished statuses return 409.
-- Message statuses: `draft` (saved, not sent), `scheduled`, `preparing` (resolving recipients), `processing` (sending), `completed`, `failed`, `cancelled`. A finished Message with at least one successful Delivery is `completed` and reports failed and skipped counts; one that reached nobody is `failed`.
-- Delivery outcomes: `queued`, `processing`, `sent` (Provider accepted), `delivered` (Endpoint ACK), `opened`, `failed` (tried and could not complete), `skipped` (never offered to the Provider — cancel, Inactive Endpoint, Identity verification not met (`identity_unverified`), Opted out, Category preference block, invalid token, and equivalents).
-- `priority` is `high` or `normal`. It defaults to `high`, or to `normal` for a Data-only Notification: FCM deprioritizes apps whose high-priority pushes show nothing. Pass `priority: "high"` on a Data-only Notification only when it must arrive immediately.
-- `ttl` is seconds from send time (or from `send_at` when scheduled); default `86400` (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`. `ttl: 0` means send now and do not store (FCM `ttl: 0s`, APNs `apns-expiration: 0`): the worker offers the Delivery once and does not retry. For TTL greater than 0, Deliveries past expiry are skipped as `ttl_expired`.
-- Scheduled Notifications freeze custom segment rules when they are created.
+A **Multi-send** creates a **Campaign**: one Message per recipient, each with its own content.
 
-Always send an `Idempotency-Key` for Message and Campaign creates so client retries stay safe.
+```http
+POST https://api.comraid.io/campaigns
+Authorization: Bearer cr_sk_...
+Idempotency-Key: diwali_offers_2026
+Content-Type: application/json
+
+{
+  "channel": "push",
+  "name": "Diwali offers",
+  "recipients": [
+    {
+      "external_user_id": "user_a",
+      "content": { "push": { "title": "Offer for you", "body": "Save 20% today." } }
+    },
+    {
+      "external_user_id": "user_b",
+      "content": { "push": { "title": "Offer for you", "body": "Save 30% today." } }
+    }
+  ]
+}
+```
+
+The response includes the `campaign_id` and one Message per recipient. Track the whole Campaign with [`GET /campaigns/{id}`](/reference/api/campaigns/getCampaign), which reports Message counts by status and Delivery totals across all of them.
+
+## Content options
+
+Content goes under `content.push`. `title` and `body` are required unless the Notification is [data-only](#data-only-notifications).
+
+| Field | What it does |
+|---|---|
+| `title`, `body` | The text people see. |
+| `subtitle` | A second line. iOS only. |
+| `image_url` | A public `https://` image. Upload one with [`POST /media`](/reference/api/media/uploadMedia), or use your own CDN. iOS needs a Notification Service Extension. See [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons). |
+| `deep_link` | Where a tap should take the user. Your app receives it as `cr_deep_link`. |
+| `actions` | Up to 3 buttons, each with an `id` and `text` (optional Android `icon`). Your app must support them. See the [React Native SDK](/sdks/react-native). |
+| `sound` | A sound file bundled in your app. On Android 8 and later, the category's sound is used instead. |
+| `badge` | The iOS app icon badge number. |
+| `thread_id` | Groups related Notifications (iOS thread, Android tag). |
+| `platforms` | `["android"]`, `["ios"]`, or both. Defaults to both. |
+
+Options next to `content`, at the top level:
+
+| Field | What it does |
+|---|---|
+| `category` | An active [category](/dashboard/push-setup#set-up-android-notification-categories) slug, such as `orders`. Sets the Android channel and is checked against each Contact's [preferences](/guides/contacts#category-preferences). Leave it out to use the Project's default category. Unknown or inactive categories are rejected. |
+| `data` | Your own key/value data for the app, for example `{ "order_id": "ord_8392" }`. Keys can't start with `cr_`. |
+| `priority` | `high` (default) delivers right away. `normal` lets the phone wait to save battery. |
+| `ttl` | Seconds the provider keeps trying an offline phone. Default `86400` (24 hours). Past that, the Delivery is **skipped** as `ttl_expired`. `0` means try once, right now, with no retry. |
+| `collapse_key` | A newer Notification with the same key replaces the older one on the phone. |
+| `send_at` / `send_at_local` | Schedule it. See [Scheduling](#scheduling) and the [Scheduling guide](/guides/scheduling). |
+
+## Data-only Notifications
+
+A **data-only** Notification shows nothing on its own. It wakes your app with `data`, and your app decides what to do, for example refresh content or show its own UI. Set `content.push.data_only: true`:
+
+```json
+{
+  "channel": "push",
+  "to": { "external_user_ids": ["user_42"] },
+  "data": { "type": "rematch", "match_id": "m_100" },
+  "content": {
+    "push": {
+      "data_only": true,
+      "title": "Rematch?",
+      "body": "Player_7 wants to play again.",
+      "actions": [
+        { "id": "accept", "text": "Accept" },
+        { "id": "reject", "text": "Reject" }
+      ]
+    }
+  }
+}
+```
+
+- `data` is required and can't be empty. `title`, `body`, and `actions` are optional hints your app can use, for example with `presentNotification`.
+- `priority` defaults to `normal`, because Android deprioritizes apps whose high-priority pushes show nothing. Set `high` only if it must arrive immediately.
+- Delivery is best-effort: a force-stopped Android app, or iOS deciding not to wake your app, can delay or drop it. See [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase#limits-to-plan-for).
+- The Dashboard composer can't create data-only Notifications.
+
+## Scheduling
+
+Leave both fields out to send right away. Use one of them to schedule:
+
+| Schedule | Field | Example | Who receives it when |
+|---|---|---|---|
+| **Fixed time** | `send_at`: a timestamp with a timezone offset or `Z` | `"2026-11-07T21:00:00+05:30"` | Everyone at the same moment (9 PM in India, 3:30 PM in London) |
+| **Each person's local time** | `send_at_local`: a date and time with **no** offset | `"2026-11-07T21:00:00"` | Each Contact at 9 PM in their own timezone. Contacts without a timezone are treated as UTC. |
+
+Use a fixed time for events that happen once for everyone, such as a live match. Use local time for things that should arrive at a sensible hour everywhere, such as a daily digest.
+
+A local-time Notification starts when 9 PM first arrives anywhere in the world, then releases each Delivery at 9 PM local. One Notification can take about a day to finish.
+
+For scheduled sends to a custom Segment, the Segment's rules are saved when you create the Notification. Later edits to the Segment don't change it.
+
+## Track results
+
+The create response returns `202 Accepted` as soon as the Notification is saved and queued, before anything is sent. Then:
+
+```http
+GET https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7
+Authorization: Bearer cr_sk_...
+```
+
+The response includes the status, `status_summary` (counts of `sent`, `delivered`, `opened`, `failed`, and `skipped`, plus `action_clicks` per button), and timing. List individual Deliveries, with paging, using [`GET /messages/{id}/deliveries`](/reference/api/messages/listMessageDeliveries).
+
+For a Broadcast, the response to create only has the `message_id` and status `preparing`. Counts appear once ComRaid has built the audience.
+
+### Notification statuses
+
+| Status | Meaning |
+|---|---|
+| `draft` | Saved, not sent. See [Drafts](#drafts). |
+| `scheduled` | Waiting for its send time. |
+| `preparing` | Working out who's in the audience (Broadcasts). Sending can start before this finishes for large Segments. |
+| `processing` | Sending. |
+| `completed` | Finished, with at least one successful Delivery. Check the failed and skipped counts too. |
+| `failed` | Finished without reaching anyone, for example a Segment that matched nobody. |
+| `cancelled` | Cancelled before it finished. |
+
+### Delivery outcomes
+
+| Outcome | Meaning |
+|---|---|
+| `queued`, `processing` | Not sent yet. |
+| `sent` | Google or Apple accepted it. |
+| `delivered` | Your app confirmed it arrived. See [Acknowledgements](/guides/acknowledgements). |
+| `opened` | The user tapped it. |
+| `failed` | It was tried and couldn't be completed. |
+| `skipped` | Never sent, for example because the Contact opted out, turned off the category, had an Inactive device, or the Notification was cancelled or expired. |
+
+## Cancel
+
+You can cancel while a Notification is `scheduled`, `preparing`, or `processing`:
+
+```http
+POST https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7/cancel
+Authorization: Bearer cr_sk_...
+```
+
+Deliveries not yet sent become `skipped` with reason `cancelled`. Ones already sent can't be recalled. Cancelling a finished Notification returns `409 conflict`.
+
+To cancel every unfinished Message in a Multi-send, use `POST /campaigns/{id}/cancel`. See [`cancelCampaign`](/reference/api/campaigns/cancelCampaign).
+
+## Drafts
+
+A Draft is a saved Broadcast that hasn't been sent, the same thing the Dashboard's **Save draft** creates. Drafts can only target Everyone or a `segment_id`, and can't be data-only.
+
+| Action | Request |
+|---|---|
+| Create | `POST /messages` with `"draft": true` |
+| List | `GET /messages?status=draft` |
+| Edit | `PATCH /messages/{id}`, with the `updated_at` you loaded. If someone else saved in between, you get `409`. |
+| Send | `POST /messages/{id}/send`. Checks everything a normal create would. |
+| Archive | `DELETE /messages/{id}` |
+
+Drafts never count in analytics or appear in Push history.
+
+## Reference
+
+Every field, limit, and response: [`createMessage`](/reference/api/messages/createMessage), [`createCampaign`](/reference/api/campaigns/createCampaign), and the rest of the [API reference](/reference/api).

@@ -1,25 +1,28 @@
 ---
 title: Migrate from RNFirebase
-description: Move React Native Firebase messaging to ComRaid.
+description: Replace React Native Firebase messaging and Notifee with the ComRaid React Native SDK.
 ---
 
-Replace `@react-native-firebase/messaging` and Notifee with `@comraid/react-native`. Migrate-only — do not run two `FirebaseMessagingService` implementations.
+`@comraid/react-native` replaces both `@react-native-firebase/messaging` (receiving push) and Notifee (showing it). Its event names match RNFirebase, so most call sites only need a new import.
 
-## Migrate only — do not coexist
-
-ComRaid registers its own FCM messaging service (`com.comraid.android.internal.ComraidMessagingService`). Running that alongside `@react-native-firebase/messaging` (or another `FirebaseMessagingService`) is unsupported — only one service receives messages. Remove RNFirebase messaging and Notifee; keep Firebase as a host dependency for FCM when the Android / Expo plugin needs it.
-
-- Uninstall `@react-native-firebase/messaging` and `@notifee/react-native` (and related dual-service wiring).
-- Install `@comraid/react-native` and use its Expo config plugin or native SDK setup — see [React Native SDK](/sdks/react-native).
-- Do not add forwarding from RNFirebase or expo-notifications into ComRaid.
-
-<Callout>
-Audience CSV import from OneSignal is a separate path — [Migrate from OneSignal](/get-started/migrate-from-onesignal).
+<Callout type="warn" title="Replace, don't run both">
+On Android, only one messaging service can receive push. ComRaid registers its own, `ComraidMessagingService`. If RNFirebase messaging or another `FirebaseMessagingService` is still installed, one of them silently misses messages. Remove them completely.
 </Callout>
 
-## API mapping
+## Steps
 
-ComRaid JS event names match RNFirebase messaging so call sites can move mechanically. Tray promotion replaces Notifee display.
+1. **Remove** `@react-native-firebase/messaging` and `@notifee/react-native`, plus any custom `FirebaseMessagingService` you added. Keep Firebase itself (`google-services.json` and `@react-native-firebase/app` if other Firebase features need it). ComRaid still delivers Android push through FCM.
+2. **Install** `@comraid/react-native` and add its Expo config plugin, or wire it natively. See the [React Native SDK](/sdks/react-native#install).
+3. **Connect FCM and APNs** in the Dashboard with the same Firebase project and Apple key. See [Set up push](/dashboard/push-setup).
+4. **Replace the calls** using the table below.
+5. **Don't forward** messages from RNFirebase or `expo-notifications` into ComRaid. The SDK receives them directly.
+6. **Test** on a real phone with a [Test send](/dashboard/test-devices), with the app in the foreground, in the background, and closed.
+
+Moving your audience from OneSignal instead? See [Migrate from OneSignal](/get-started/migrate-from-onesignal).
+
+## Replace the calls
+
+Showing a Notification in the tray with `presentNotification` replaces Notifee's display calls.
 
 | RNFirebase / Notifee | ComRaid |
 |----------------------|---------|
@@ -33,21 +36,21 @@ ComRaid JS event names match RNFirebase messaging so call sites can move mechani
 | notifee foreground/background press events | `ComRaid.onNotificationOpenedApp` / `getInitialNotification` (action taps include `actionId`; `presentNotification` auto-ACKs opened) |
 | `FirebaseMessagingService` subclass / dual service | Remove — Expo plugin registers `ComraidMessagingService`; set `android.includeMessagingService: false` only if you subclass that ComRaid service |
 
-Event payloads include `messageId`, `deliveryId`, `title`, `body`, `data` (sender keys only), `deepLink`, `actions` when present, and presentation fields (`imageUrl`, `subtitle`, `sound`, `badge`, `threadId`, `androidChannelId`, `priority`). See the [React Native](/sdks/react-native#receive-event-fields) receive event table. iOS images need a Notification Service Extension — [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
+Each received message includes `messageId`, `deliveryId`, `title`, `body`, `data` (sender keys only), `deepLink`, `actions` when present, and presentation fields (`imageUrl`, `subtitle`, `sound`, `badge`, `threadId`, `androidChannelId`, `priority`). See the [React Native](/sdks/react-native#receive-event-fields) receive event table. iOS images need a Notification Service Extension — [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
 
 ## Data-only Notifications
 
-A **Data-only Notification** sets `content.push.data_only: true`. The Provider does not draw system tray UI; optional title, body, and actions are app hints. Message `data` must be a non-empty object. Send via the API or [@comraid/node](/sdks/node) — there is no Dashboard `data_only` toggle. Full Content rules: [Notifications](/guides/notifications).
+If you used RNFirebase for silent pushes that your app handles itself, send a **Data-only Notification** (`content.push.data_only: true`). The phone shows nothing on its own. Your app receives the `data` (required, non-empty) and decides what to do. Title, body, and actions are optional hints for your app. You can only send these from the API or [`@comraid/node`](/sdks/node), not the Dashboard. Full rules: [Notifications](/guides/notifications).
 
-### Reliability caveats
+### Limits to plan for
 
-- **Android force-stop** — if the user force-stops the app, data-only (and other) pushes may not wake it until the user opens the app again. Do not treat delivery as guaranteed.
-- **iOS best-effort** — data-only uses background / `content-available` delivery. iOS may delay or skip waking the app. When the OS runs your code, ComRaid bridges into the same JS handlers as Android.
-- **Delivered ≠ opened** — receive ACK records delivered; opened is not implied. Tray taps from `presentNotification` auto-ACK opened; in-app UI must call `acknowledgeOpened` explicitly if you want CTR.
+- **Android force-stop:** if the user force-stops the app, pushes may not wake it until they open it again. Don't rely on data-only pushes always arriving.
+- **iOS is best-effort:** iOS may delay or skip waking your app for a data-only push. When it does run, the same JS handlers fire as on Android.
+- **Delivered isn't opened:** receiving the push records **delivered**. Taps on a tray item shown with `presentNotification` record **opened** automatically. If you show your own UI instead, call `acknowledgeOpened` yourself when the user acts.
 
-## Rematch example: tray vs modal
+## Example: a rematch invite
 
-Game-invite / rematch flows often send ACCEPT / REJECT on a Data-only Notification. The app chooses presentation: promote to the shade with `presentNotification`, or show an in-app modal.
+A game sends a data-only "Rematch?" invite with **Accept** and **Reject** buttons. The app can either show it in the notification tray, or show its own in-app dialog.
 
 ### Send (API / Node)
 
@@ -72,9 +75,9 @@ await comraid.push.send({
 });
 ```
 
-### Promote to tray
+### Show it in the tray
 
-Call `presentNotification` from a receive handler when you want a shade item. Body and action taps fire open callbacks and auto `acknowledgeOpened` (with `actionId` for buttons).
+Call `presentNotification` from the receive handlers. Taps on the Notification or its buttons call `onNotificationOpenedApp` and record **opened** automatically, with the button's `actionId`.
 
 ```ts
 import { ComRaid } from '@comraid/react-native';
@@ -99,9 +102,9 @@ ComRaid.onNotificationOpenedApp((message) => {
 });
 ```
 
-### In-app modal (explicit ACK)
+### Show your own dialog
 
-If you draw your own UI, do not call `presentNotification`. Call `acknowledgeOpened` yourself when the user acts (or skip opens if you do not want CTR for that path).
+If you draw your own UI, don't call `presentNotification`. Call `acknowledgeOpened` yourself when the user taps a button, so it counts as opened.
 
 ```ts
 ComRaid.onMessage((message) => {

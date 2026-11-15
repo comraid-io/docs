@@ -1,9 +1,9 @@
 ---
 title: Notification attribution
-description: Attribute opens and delivery outcomes.
+description: The cr_ keys ComRaid adds to every push, and how to use them to measure conversions.
 ---
 
-ComRaid injects stable IDs into push data payloads so your product can join acknowledgements and conversions to the original Notification.
+Every push ComRaid sends carries a few extra keys in its data, all starting with `cr_`. They tell your app which Notification and Delivery it is, so you can acknowledge it and link later actions, such as a purchase, back to the Notification that caused them.
 
 ## Not the same as contact attributes
 

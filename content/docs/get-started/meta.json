@@ -1,6 +1,7 @@
 {
   "title": "Get Started",
   "pages": [
+    "quickstart",
     "authentication",
     "push-providers",
     "migrate-from-onesignal",

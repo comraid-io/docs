@@ -4,6 +4,7 @@
     "api",
     "errors",
     "rate-limits",
-    "notification-attribution"
+    "notification-attribution",
+    "changelog"
   ]
 }

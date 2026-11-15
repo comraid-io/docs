@@ -376,7 +376,7 @@ for (const file of scanned) {
 			fail('sdks/android.mdx must document Maven coordinate com.comraid:comraid');
 		}
 		if (!/mobileSubscriptionSession|HTTP-only|no SDK method/i.test(t)) {
-			fail('sdks/android.mdx must note mobileSubscriptionSession as HTTP-only / not wrapped');
+			fail('sdks/android.mdx must note mobileSubscriptionSession runs automatically (no public method)');
 		}
 		const requiredMethods = [
 			'configure',
@@ -606,8 +606,8 @@ for (const file of scanned) {
 		if (!/Objective-C|ObjC|ComRaidObjCBridge/.test(t)) {
 			fail('sdks/ios.mdx must note the Objective-C bridge subset');
 		}
-		if (!/mobileSubscriptionSession|\/session/.test(t) || !/HTTP-only|not wrapped|no.*SDK wrapper/i.test(t)) {
-			fail('sdks/ios.mdx must document mobileSubscriptionSession as HTTP-only');
+		if (!/mobileSubscriptionSession|\/session/.test(t) || !/automatically|HTTP-only|not wrapped|no.*SDK wrapper/i.test(t)) {
+			fail('sdks/ios.mdx must document that mobileSubscriptionSession runs automatically (no public method)');
 		}
 		if (!/external_user_id/.test(t)) {
 			fail('sdks/ios.mdx must use external_user_id');
@@ -700,10 +700,10 @@ for (const file of scanned) {
 		const guideText = guides.map((p) => p.text).join('\n');
 		const gaps = [
 			{
-				label: 'mobile session (HTTP-only)',
+				label: 'mobile session (recorded automatically by the SDKs)',
 				ok:
 					/\/mobile\/subscriptions\/\{'?\{id\}'?\}\/session|\/session/.test(guideText) &&
-					/HTTP-only|no SDK (method|wrapper)|not wrapped/i.test(guideText),
+					/automatically|HTTP-only|no SDK (method|wrapper)|not wrapped/i.test(guideText),
 			},
 			{
 				label: 'mobile opt-out',
@@ -790,7 +790,7 @@ const dashboardPageSpecs = [
 			'Connect iOS (APNs)',
 			'Copy the App ID',
 			'Set up Android notification categories',
-			'Turn on identity verification (recommended)',
+			'Set up identity verification',
 			'From the API',
 		],
 		needles: [

@@ -141,7 +141,7 @@ The **Failed** tile on **Overview** counts failed deliveries in the last 24 hour
 | **Endpoint inactive** | The device was already Inactive before this send. | Nothing. It's skipped until the app registers again. |
 | **Opted out** | The Contact turned off push. | Nothing. This is the user's choice. |
 | **Category preference disabled** | The Contact turned off this category. | Nothing, or send with a different category. |
-| **Identity verification not met** | Identity verification is required and this device logged in without a signed token. | See [identity verification](/dashboard/push-setup#turn-on-identity-verification-recommended). |
+| **Identity verification not met** | Identity verification is required and this device logged in without a signed token. | See [identity verification](/dashboard/push-setup#set-up-identity-verification). |
 | **Provider configuration error** | Your FCM or APNs credentials were rejected. | Fix them in [Set up push](/dashboard/push-setup), then send again. |
 | **Provider error** | A temporary or unexpected error from Google or Apple, after retries. | Send again later. If it continues, check the provider's status page. |
 | **TTL expired** | The phone stayed offline longer than the time to live. | Nothing, or use a longer **Time to live**. |

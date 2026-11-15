@@ -1,0 +1,117 @@
+---
+title: Quickstart
+description: Go from a new account to a push Notification on your own phone, then send one from your server.
+---
+
+This guide takes a React Native app from zero to receiving a ComRaid push, then sends one from a Node.js server. Using native Android or iOS? The steps are the same. Swap step 3 for the [Android](/sdks/android) or [iOS](/sdks/ios) SDK's getting started section.
+
+**You need:** a React Native 0.79+ app (Expo development builds work, Expo Go doesn't), a Firebase project for it, an Apple Developer account if you're testing on iPhone, and a real phone.
+
+## 1. Create your account and Project
+
+Sign up at [app.comraid.io](https://app.comraid.io), verify your email, and name your organization and first Project. Use a **Development** Project while you build, so test data never mixes with real users. See [Workspace and Members](/dashboard/auth).
+
+## 2. Connect Firebase and Apple
+
+In the Dashboard, open **Push → Push settings**:
+
+- **Android** tab: paste your Firebase service account, then click **Save provider** and **Test credentials**.
+- **iOS** tab: paste your APNs key details, then save and test.
+- On the **Android** tab, copy the **Mobile App ID** (`cr_app_…`). You need it in the next step.
+
+Step-by-step instructions, including where to find each value in Firebase and Apple: [Set up push](/dashboard/push-setup).
+
+## 3. Add the SDK to your app
+
+```bash
+npm install @comraid/react-native
+```
+
+For Expo, add the config plugin to `app.json` and point it at your `google-services.json`. See the [React Native SDK](/sdks/react-native#install) for the full plugin options. Then initialize ComRaid when your app starts, and ask for permission:
+
+```ts
+import { ComRaid } from '@comraid/react-native';
+
+await ComRaid.initialize({
+  appId: 'cr_app_your_id', // from step 2
+  ios: { apnsEnvironment: __DEV__ ? 'sandbox' : 'production' },
+});
+
+const granted = await ComRaid.requestNotificationPermission();
+if (granted) {
+  await ComRaid.register();
+}
+```
+
+Build the app and run it on your phone. Accept the notification permission prompt.
+
+Not using Expo? On iOS you also need to forward the APNs token from your `AppDelegate`. The Expo plugin does this for you. See the [React Native SDK](/sdks/react-native#getting-started).
+
+## 4. Send a test push
+
+1. In the Dashboard, open **Contacts → Devices**. Your phone appears as an **Anonymous** device.
+2. Click **Add to Test devices** and give it a label.
+3. Open **Push → New notification**, write a title and body, click **Test send**, and pick your phone.
+
+The Notification should appear within a few seconds. If it doesn't, see [Troubleshooting](/dashboard/push#troubleshooting).
+
+## 5. Tell ComRaid who's logged in
+
+So far your phone is anonymous. To send to a specific person, the app must log them in with your own user ID. Without **identity verification**, anyone with your public App ID could claim to be another user. Your server should sign a short-lived token proving which user is logged in.
+
+1. Generate a key pair and add the **public** key under **Push → Push settings → Identity verification**. See [Authentication](/get-started/authentication#identity-verification).
+2. On your server, create a token for the logged-in user:
+
+   ```js
+   import { identity } from '@comraid/node';
+
+   const jwt = identity.createToken(user.id, {
+     projectId: process.env.COMRAID_PROJECT_ID, // Dashboard → Settings → Project ID
+     privateKey: process.env.COMRAID_IDENTITY_PRIVATE_KEY,
+     kid: process.env.COMRAID_IDENTITY_KID,
+   });
+   ```
+
+3. Return the token to your app after login, and pass it to the SDK:
+
+   ```ts
+   await ComRaid.login(user.id, jwt);
+   ```
+
+4. When you're ready to enforce it, turn on **Require Identity verification JWT on login** in Push settings.
+
+When the user logs out of your app, call `ComRaid.logout()`.
+
+<Callout type="info" title="Verification starts off">
+New Projects leave Require **off**, so `login` works without a token while you set this up. Once you turn Require **on**, every `login` needs a valid token — and fails with `identity_key_required` if the Project has no active key.
+</Callout>
+
+## 6. Send from your server
+
+Create a secret API key under **API Keys** in the Dashboard and store it on your server as `COMRAID_API_KEY`. See [API keys](/dashboard/keys). Then:
+
+```bash
+npm install @comraid/node
+```
+
+```js
+import { ComRaid } from '@comraid/node';
+
+const comraid = new ComRaid({ apiKey: process.env.COMRAID_API_KEY });
+
+await comraid.push.send({
+  to: { external_user_ids: ['user_123'] }, // the ID you passed to login()
+  content: { title: 'Your order shipped', body: 'Arriving Thursday.' },
+  idempotencyKey: comraid.createIdempotencyKey(),
+});
+```
+
+Open the Notification under **Push** in the Dashboard to see whether it was sent and delivered.
+
+## Next steps
+
+- **Organise Notifications into categories**, so Android users can mute promotions but keep order updates: [Set up push](/dashboard/push-setup#set-up-android-notification-categories).
+- **Keep Contacts in sync** with your users and their Attributes, such as plan or country: [Contacts](/guides/contacts).
+- **Target groups** with [Segments](/dashboard/segments).
+- **Track opens and deep links** in your app: [Acknowledgements](/guides/acknowledgements).
+- **Learn every send option:** [Notifications](/guides/notifications).

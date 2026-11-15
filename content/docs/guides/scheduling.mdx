@@ -1,0 +1,67 @@
+---
+title: Scheduling and local time
+description: Send now, at one fixed moment, or at each Contact's local wall-clock time.
+---
+
+Leave schedule fields out to send immediately. Use one of two fields to schedule. You can't set both.
+
+| Schedule | Field | Example | Who receives it when |
+|---|---|---|---|
+| **Fixed time** | `send_at` — timestamp with offset or `Z` | `"2026-11-07T21:00:00+05:30"` | Everyone at the same instant |
+| **Each person's local time** | `send_at_local` — date and time with **no** offset | `"2026-11-07T21:00:00"` | Each Contact at that clock time in their own timezone |
+
+```json
+{
+  "channel": "push",
+  "targeting": { "segment_ids": ["seg_daily_digest"] },
+  "send_at_local": "2026-11-07T09:00:00",
+  "content": {
+    "push": {
+      "title": "Your morning digest",
+      "body": "Three things waiting for you."
+    }
+  }
+}
+```
+
+With [`@comraid/node`](/sdks/node):
+
+```js
+await comraid.messages.create({
+  channel: 'push',
+  targeting: { segment_ids: ['seg_daily_digest'] },
+  send_at_local: '2026-11-07T09:00:00',
+  content: { push: { title: 'Your morning digest', body: 'Three things waiting for you.' } },
+});
+```
+
+## When to use which
+
+- **Fixed time** for events that happen once for everyone (a live match, a launch).
+- **Local time** for digests and reminders that should arrive at a sensible hour everywhere.
+
+A local-time Notification starts when that clock time first arrives anywhere in the world, then releases each Delivery at local time. One Notification can take about a day to finish.
+
+## Timezones
+
+Local time uses each Contact's `timezone` Property (IANA name, for example `Asia/Kolkata`).
+
+- The mobile SDKs usually set timezone from the phone.
+- You can set or override it from your server when you upsert a Contact. See [Contacts](/guides/contacts).
+- Contacts without a timezone (or with an invalid IANA name) are treated as **UTC**.
+
+## Audience freeze
+
+For scheduled sends to a **custom** Segment, ComRaid freezes the Segment's rules when you create the Notification. Later edits to the Segment don't change that send. Built-in Segments still resolve at send time. See [Segments](/guides/segments).
+
+## Dashboard
+
+In the composer, under **Delivery**, turn on **Schedule send** and pick a date and time. See [Send a Notification](/dashboard/push).
+
+## Cancel
+
+You can cancel while a Notification is `scheduled`, `preparing`, or `processing`. See [Notifications → Cancel](/guides/notifications#cancel).
+
+## Not covered here
+
+Device **local** schedules and countdown timers (armed on the phone, not via `/messages`) are separate. See [Local notifications](/guides/local-notifications).

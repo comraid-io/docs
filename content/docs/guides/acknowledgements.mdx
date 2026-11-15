@@ -1,86 +1,87 @@
 ---
 title: Acknowledgements
-description: Optional mobile acknowledgements for delivered, opened, and action-button click events.
+description: How ComRaid learns that a Notification was delivered or opened, what the SDKs do for you, and when to report it yourself.
 ---
 
-## Why acknowledgements?
+When Google or Apple accepts a Notification, ComRaid marks the Delivery **sent**. That doesn't mean the phone showed it. Only your app knows that, so the app reports back with an **acknowledgement** (ack):
 
-Provider acceptance alone is Delivery status **sent**. It does not mean the Endpoint displayed or opened the Notification. App-side acknowledgements advance the Delivery to `delivered` and `opened`. Dashboard open rate is **opened ÷ delivered**.
+| Ack | Moves the Delivery to | Sent when |
+|---|---|---|
+| **Delivered** | `delivered` | The push arrives on the phone |
+| **Opened** | `opened` (and `delivered`) | The user taps the Notification or one of its buttons |
 
-When a Notification includes action buttons, a button tap should call the opened endpoint with `action_id`. That marks the Delivery opened and records the first click for that button (per-Delivery, first write wins).
+These power the Dashboard's delivered counts, open rate (opened ÷ delivered), and per-button click counts. Without them, everything stays at **sent**.
 
-## React Native
+## What the SDKs do for you
 
-With `@comraid/react-native`, call `ComRaid.initialize` with `ConfigureOptions`, then use `acknowledgeDelivered` / `acknowledgeOpened` (and `flushAcks` if needed). Remote display and durable ACK enqueue usually run inside the native FCM / APNs path; JS can also forward explicit ACKs. See [React Native SDK](/sdks/react-native).
+With a ComRaid SDK you usually don't need any code:
+
+| | Android | iOS | React Native |
+|---|---|---|---|
+| **Delivered** | Sent by the SDK's messaging service, even if the app is in the background or closed | Sent when the app is running. In the background or when closed, you need a [Notification Service Extension](/guides/ios-images-and-action-buttons). | Same as the native SDKs |
+| **Opened** | Sent automatically on tap, including the button's `actionId` | Sent when you pass the tap to `handleNotificationResponse` | Same as the native SDKs. Taps on Notifications you show with `presentNotification` are also acknowledged automatically. |
+
+Acks are saved in a queue on the phone and retried after network failures and app restarts.
+
+<Callout type="warn" title="Most common cause of low delivered counts">
+On iOS, without a Notification Service Extension, pushes that arrive while the app is in the background or closed are never acknowledged as delivered. Add the extension to get accurate numbers. See [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
+</Callout>
+
+## When to acknowledge yourself
+
+Call the SDK's ack methods yourself only when the SDK can't see the interaction, for example when you show a [data-only Notification](/guides/notifications#data-only-notifications) as your own in-app dialog:
 
 ```ts
 import { ComRaid } from '@comraid/react-native';
 
-await ComRaid.initialize({
-  appId: 'cr_app_...',
-  ios: { apnsEnvironment: 'sandbox' },
+ComRaid.onMessage((message) => {
+  showMyDialog({
+    onAccept: () =>
+      ComRaid.acknowledgeOpened(message.deliveryId, message.attributionToken, 'accept'),
+  });
 });
-
-// After you extract cr_delivery_id / cr_attribution_token from the payload:
-await ComRaid.acknowledgeDelivered(deliveryId, attributionToken);
-await ComRaid.acknowledgeOpened(deliveryId, attributionToken, 'accept');
-await ComRaid.flushAcks();
 ```
 
-On Android, `ComraidMessagingService` presents the Notification and enqueues the delivered ACK from a background or cold process (config from on-device storage). On iOS, alert pushes always carry `mutable-content`; delivered from background or killed requires a [Notification Service Extension](/guides/ios-images-and-action-buttons). Force-stopped Android apps and Endpoints that treat swipe-away as force-stop still receive nothing from FCM.
+Native equivalents: `acknowledgeDelivered` and `acknowledgeOpened` on [Android](/sdks/android#delivery-acks) and [iOS](/sdks/ios#remote-notifications-and-acks).
 
-## Mark delivered
+Receiving a push never counts as opened by itself. If the user never interacts with it, don't send an opened ack.
+
+## Acknowledge over HTTP
+
+For custom clients without an SDK. Every push carries `cr_delivery_id` and `cr_attribution_token` in its data. Use them to call:
 
 ```http
-POST https://api.comraid.io/deliveries/{id}/delivered
+POST https://api.comraid.io/deliveries/{cr_delivery_id}/delivered
 Content-Type: application/json
 
-{
-  "attribution_token": "delivery-scoped-token-from-payload"
-}
+{ "attribution_token": "…cr_attribution_token…" }
 ```
-
-Custom clients POST here with the delivery-scoped attribution token from the payload (`cr_delivery_id`, `cr_attribution_token`).
-
-## Mark opened
 
 ```http
-POST https://api.comraid.io/deliveries/{id}/opened
+POST https://api.comraid.io/deliveries/{cr_delivery_id}/opened
 Content-Type: application/json
 
-{
-  "attribution_token": "delivery-scoped-token-from-payload"
-}
+{ "attribution_token": "…cr_attribution_token…", "action_id": "accept" }
 ```
 
-Body tap (no button): same route without `action_id`.
+- No API key is needed. The attribution token authorises this one Delivery only, so never put a secret key in your app.
+- Leave out `action_id` for a tap on the Notification itself. Include it for a button tap. It must match one of that Notification's action `id`s. Don't send `action_id` on `/delivered`.
+- Opened also marks delivered.
 
-## Mark opened with action button
+### Responses
 
-```http
-POST https://api.comraid.io/deliveries/{id}/opened
-Content-Type: application/json
+| Status | Meaning |
+|---|---|
+| `200` | Recorded, or already recorded. The body shows the stored status. Repeats are safe, and an opened Delivery never goes back to delivered. |
+| `400` | Unknown `action_id`. |
+| `401` | Missing or wrong attribution token. |
+| `409` | The Delivery was `skipped` or `failed`, so it can't be acknowledged. |
+| `410` | More than 30 days since the Delivery was sent, or the Project was deleted. |
 
-{
-  "attribution_token": "delivery-scoped-token-from-payload",
-  "action_id": "accept"
-}
-```
+Only the first button click on a Delivery is recorded. Later clicks don't change it. The SDKs don't retry `4xx` responses.
 
-- `action_id` must match an id from `content.push.actions` on that Notification.
-- Sets `opened_at` (and delivered) like a normal open, and stores `action_id` / `action_clicked_at` on the Delivery once.
-- Retries do not change a recorded action id (first write wins). Message detail exposes `status_summary.action_clicks` rollups.
-- Do not send `action_id` on `/delivered`.
+## What acks are not
 
-## Behavior
+Acks measure whether people saw and tapped your Notifications. They don't prove a purchase or sign-up. To measure conversions, save the payload's `cr_message_id` and `cr_delivery_id` with your own events, such as a purchase after a tap. See [Notification attribution](/reference/notification-attribution).
 
-- Both endpoints are safe to retry — timestamps are set once. A repeat ack returns **200** with the **stored** Delivery status (not the requested one when they differ; delivered never downgrades opened).
-- Acks are accepted for **30 days** after the Delivery's `sent_at` (or creation time when it was never sent). Later requests, and acks for a deleted Project, return **410**.
-- An ack on a `skipped` or `failed` Delivery returns **409**.
-- Unknown `action_id` on opened → **400**. Bad or missing attribution token → **401**.
-- Official SDKs drop 4xx responses from the durable ack queue (no endless retry on client errors).
-- Marking opened also marks delivered.
-- Send the Delivery-scoped attribution token from the payload (`cr_delivery_id`, `cr_attribution_token`) — do not ship your Project API key in the mobile binary.
-- On React Native, prefer `ComRaid.acknowledgeDelivered` / `acknowledgeOpened` so the native durable queue can flush retries across restarts.
-
-Acknowledgements are telemetry about communication, not proof of purchase or conversion. Store product conversions in your own database using attribution IDs. Schemas: [markDeliveryDelivered](/reference/api/deliveries/markDeliveryDelivered), [markDeliveryOpened](/reference/api/deliveries/markDeliveryOpened).
+Schemas: [markDeliveryDelivered](/reference/api/deliveries/markDeliveryDelivered), [markDeliveryOpened](/reference/api/deliveries/markDeliveryOpened).

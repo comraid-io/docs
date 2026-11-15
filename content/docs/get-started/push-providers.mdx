@@ -1,38 +1,47 @@
 ---
 title: Push providers
-description: Configure FCM and APNs for push delivery.
+description: How ComRaid reaches Android and iOS devices, and which provider each device uses.
 ---
 
-Configure Firebase Cloud Messaging for Android (and optional Firebase iOS) and direct APNs credentials for Expo / native iOS tokens.
+ComRaid doesn't deliver push to phones itself. It hands each Notification to the phone platform's own push service, called a **provider**:
 
-## FCM (Android and Firebase iOS)
+| Provider | Used for |
+|---|---|
+| **FCM** (Firebase Cloud Messaging, from Google) | All Android devices, plus iOS apps that get their push token from Firebase Messaging |
+| **APNs** (Apple Push Notification service) | iOS apps that get their push token directly from Apple. This includes Expo and most native iOS apps. |
 
-ComRaid delivers Android push through Firebase Cloud Messaging. iOS can also use FCM when the app obtains a Firebase Messaging registration token. Configure your Firebase service account in the Dashboard before sending.
+You connect each provider once per Project in the Dashboard. Step-by-step instructions: [Set up push](/dashboard/push-setup).
 
-1. In Firebase, create or open a project and enable Cloud Messaging for your Android and iOS apps.
-2. Create a Firebase service account and download its JSON key.
-3. In the ComRaid Dashboard, open **Push → Push settings** and enter:
-   - Firebase project ID
-   - Client email
-   - Private key
-4. Save the provider, then use **Test credentials** to confirm ComRaid can authenticate with Google using the **saved** service account (unsaved form edits are not tested). This is an auth-only check — it does not send a push to a device.
-5. To send a real test push, add a phone to the Project’s [Test devices](/dashboard/test-devices), then click **Test send** in the composer. Saving a token only stores it and doesn't prove it's valid (ComRaid only rejects empty tokens, whitespace, or values over 4,096 characters). FCM accepting the send is not the same as the device receiving the Notification. Permanently invalid tokens mark that Endpoint Inactive.
-6. From your product, register each device’s FCM token with `POST /contacts/{external_user_id}/endpoints` (see [Endpoints](/guides/endpoints)).
+## Which provider does my iOS app use?
 
-<Callout>
-The private key is never returned by the API after save. Rotate credentials in Firebase and update FCM setup whenever you need a new key.
+It depends on where your app gets its push token:
+
+- **Directly from Apple:** the ComRaid iOS SDK, the React Native SDK with its Expo plugin, and any app that reads the token from `didRegisterForRemoteNotificationsWithDeviceToken`. Register with `provider: "apns"` and set up the **iOS** tab.
+- **From Firebase Messaging:** apps that call Firebase's `Messaging.messaging().token`. Register with `provider: "fcm"` and `platform: "ios"`. Set up the **Android** (FCM) tab, and upload your APNs key to Firebase too, since Firebase needs it to reach Apple.
+
+The SDKs choose the right provider for you. You only need to decide this if you register devices yourself through the [Endpoints](/guides/endpoints) API.
+
+<Callout type="warn">
+Never send an **Expo push token** (`ExponentPushToken[…]`) to ComRaid. ComRaid talks to Apple and Google directly, so it needs the native device token.
 </Callout>
 
-## APNs (Expo and native iOS)
+## Sandbox and production on iOS
 
-Expo iOS (and native apps that obtain an APNs device token) register with `provider: "apns"`. Configure an APNs provider key under **Push → Push settings → iOS**: Key ID, Team ID, Bundle ID (topic), and the `.p8` private key. Each Endpoint's `apns_environment` is `sandbox` or `production`; the iOS and React Native SDKs detect it from the app's provisioning profile (see [iOS → APNs environment](/sdks/ios#apns-environment)). Set it yourself when you register Endpoints from your server. Never send Expo Push tokens to ComRaid.
+Apple has two push servers: **sandbox** for development builds and **production** for TestFlight and App Store builds. A token from one doesn't work on the other.
 
-<Callout>
-Use `provider: "fcm"` with `platform: "ios"` only when the device token is a Firebase Messaging registration token — not an APNs device token.
-</Callout>
+Each iOS device tells ComRaid which one it uses (`apns_environment`). The iOS and React Native SDKs detect it from the app's provisioning profile (see [iOS → APNs environment](/sdks/ios#apns-environment)); override with `apnsEnvironment` only when you need to. Set it yourself when you register Endpoints from your server. If pushes to an iPhone are accepted but never show up, a sandbox/production mismatch is the usual cause.
+
+## Checking that it works
+
+- **Test credentials** in the Dashboard checks that ComRaid can sign in to the provider. It doesn't send anything to a device.
+- **Test send** sends a real push to one of your [Test devices](/dashboard/test-devices).
+- A device registering successfully only means ComRaid stored its token. ComRaid can't check the token until it sends to it.
+- **Sent** means the provider accepted the Notification. **Delivered** means your app confirmed it arrived. See [Acknowledgements](/guides/acknowledgements).
+
+If the provider permanently rejects a token, for example after the app is uninstalled, ComRaid marks that Endpoint **Inactive** and stops sending to it.
 
 ## Next
 
-- [Authentication](/get-started/authentication) — API keys and App ID
-- [Android SDK](/sdks/android), [iOS SDK](/sdks/ios), [React Native SDK](/sdks/react-native)
-- [Set up push](/dashboard/push-setup) — step-by-step Push settings in the Dashboard
+- [Set up push](/dashboard/push-setup): connect FCM and APNs in the Dashboard.
+- [Authentication](/get-started/authentication): API keys and the Mobile App ID.
+- SDK setup: [React Native](/sdks/react-native), [Android](/sdks/android), [iOS](/sdks/ios).
