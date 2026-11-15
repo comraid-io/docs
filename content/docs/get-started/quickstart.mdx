@@ -57,9 +57,7 @@ The Notification should appear within a few seconds. If it doesn't, see [Trouble
 
 ## 5. Tell ComRaid who's logged in
 
-So far your phone is anonymous. To send to a specific person, the app must log them in with your own user ID.
-
-New Projects require **identity verification**: your server signs a short-lived token proving which user is logged in, so nobody can claim to be someone else and read their Notifications.
+So far your phone is anonymous. To send to a specific person, the app must log them in with your own user ID. Without **identity verification**, anyone with your public App ID could claim to be another user. Your server should sign a short-lived token proving which user is logged in.
 
 1. Generate a key pair and add the **public** key under **Push → Push settings → Identity verification**. See [Authentication](/get-started/authentication#identity-verification).
 2. On your server, create a token for the logged-in user:
@@ -80,10 +78,12 @@ New Projects require **identity verification**: your server signs a short-lived 
    await ComRaid.login(user.id, jwt);
    ```
 
+4. When you're ready to enforce it, turn on **Require Identity verification JWT on login** in Push settings.
+
 When the user logs out of your app, call `ComRaid.logout()`.
 
-<Callout type="warn" title="Login fails until a key is added">
-While identity verification is required and the Project has no active key, every `login` call fails with `identity_key_required`. Push to anonymous devices and Test sends still work.
+<Callout type="info" title="Verification starts off">
+New Projects leave Require **off**, so `login` works without a token while you set this up. Once you turn Require **on**, every `login` needs a valid token — and fails with `identity_key_required` if the Project has no active key.
 </Callout>
 
 ## 6. Send from your server

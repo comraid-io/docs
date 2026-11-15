@@ -29,7 +29,7 @@ Never send an **Expo push token** (`ExponentPushToken[…]`) to ComRaid. ComRaid
 
 Apple has two push servers: **sandbox** for development builds and **production** for TestFlight and App Store builds. A token from one doesn't work on the other.
 
-Each iOS device tells ComRaid which one it uses (`apns_environment`). The React Native SDK uses sandbox in development (`__DEV__`) builds unless you set `ios.apnsEnvironment`. If pushes to an iPhone are accepted but never show up, a sandbox/production mismatch is the usual cause.
+Each iOS device tells ComRaid which one it uses (`apns_environment`). The iOS and React Native SDKs detect it from the app's provisioning profile (see [iOS → APNs environment](/sdks/ios#apns-environment)); override with `apnsEnvironment` only when you need to. Set it yourself when you register Endpoints from your server. If pushes to an iPhone are accepted but never show up, a sandbox/production mismatch is the usual cause.
 
 ## Checking that it works
 

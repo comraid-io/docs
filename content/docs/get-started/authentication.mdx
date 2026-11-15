@@ -27,6 +27,7 @@ Content-Type: application/json
 
 - **One key, one Project.** The key decides which Project the request acts on, so you never send a project ID.
 - **One kind of key.** There are no separate test or live keys, and no per-key permissions. Use a separate **Development** Project for testing.
+- **API keys do not expire.** They work until an Admin revokes them.
 - With [`@comraid/node`](/sdks/node), pass the key once: `new ComRaid({ apiKey: process.env.COMRAID_API_KEY })`.
 
 ### Safe retries with Idempotency-Key
@@ -45,7 +46,17 @@ Idempotency-Key: order_8392_shipped
 
 Keys are scoped to the Project. `@comraid/node` can create one for you with `comraid.createIdempotencyKey()`.
 
-## Mobile App ID
+## Rotating an API key
+
+To replace a secret key without downtime:
+
+1. Create a new key in the Dashboard (**API Keys → Create key**).
+2. Deploy your server with the new key.
+3. Revoke the old key once traffic has moved over.
+
+See [API keys](/dashboard/keys) for the Dashboard steps. Revoking takes effect immediately — any server still using the old key gets authentication errors.
+
+## App ID
 
 Each Project has one Mobile App ID. Copy it from **Push → Push settings → Android** in the Dashboard and pass it to the SDK:
 
@@ -63,13 +74,13 @@ When your app calls `ComRaid.login(userId)`, ComRaid links that phone to that us
 
 With identity verification, your server signs a short-lived token for the user, and ComRaid only accepts the login if the signature is valid.
 
-<Callout type="warn" title="Required by default on new Projects">
-New Projects start with verification **required**. Until you add a public key, every `login` call fails with `identity_key_required`. Anonymous devices and Test sends still work. To develop without it, an Admin can turn **Require** off under **Push → Push settings → Identity verification**, but turn it back on before you launch.
+<Callout type="info" title="Off by default on new Projects">
+New Projects start with verification **off**, so the first SDK `login` works before you upload a key. Turn **Require** on under **Push → Push settings → Identity verification** only after you have uploaded an active public key and your app sends tokens — required mode fails closed without a key.
 </Callout>
 
 ### Set it up
 
-**1. Create a key pair** and keep the private key on your server:
+**1. Create a key pair** and keep the private key on your server. Only RS256 is supported in V1 (RSA 2048+ bits). ComRaid does not generate keys for you:
 
 ```bash
 openssl genrsa -out comraid-identity.pem 2048
@@ -78,7 +89,7 @@ openssl rsa -in comraid-identity.pem -pubout -out comraid-identity.pub.pem
 
 **2. Add the public key** in the Dashboard under **Push → Push settings → Identity verification**. Choose a **Key ID** (`kid`), for example `acme-2026-03`, and paste `comraid-identity.pub.pem`.
 
-**3. Mint a token on your server** when the user logs in to your app, and return it to the app:
+**3. Mint a token on your server** when the user logs in to your app, and return it to the app. Use `identity.createToken` from [`@comraid/node`](/sdks/node) so the header `kid`, audience `comraid:identity`, and claims (`iss`, `sub`, `external_user_id`, `iat`, `exp`) match what the server checks:
 
 ```js
 import { identity } from '@comraid/node';
@@ -87,6 +98,9 @@ import { readFileSync } from 'node:fs';
 const privateKey = readFileSync('./comraid-identity.pem', 'utf8');
 
 export function comraidTokenFor(userId) {
+  // Header: alg=RS256, kid=<Key ID you uploaded>
+  // Claims: iss=comraid:{projectId}, aud=comraid:identity,
+  //         sub + external_user_id, iat, exp (≤10 minutes)
   return identity.createToken(userId, {
     projectId: process.env.COMRAID_PROJECT_ID, // Dashboard → Settings → Project ID
     privateKey,

@@ -8,7 +8,7 @@ Your server calls the ComRaid API with a **secret API key**, which starts with `
 Only **Admins** can see and manage API keys.
 
 <Callout type="error" title="Keep secret keys on your server">
-A secret key can send Notifications and change Contacts. Store it in your server's secrets manager or environment variables. Never put it in a mobile app, a website, or a public repository. Your mobile app uses the public **Mobile App ID** (`cr_app_…`) instead. See [Set up push](/dashboard/push-setup#copy-the-mobile-app-id).
+A secret key can send Notifications and change Contacts. Store it in your server's secrets manager or environment variables. Never put it in a mobile app, a website, or a public repository. Your mobile app uses the public **App ID** (`cr_app_…`) instead. See [Set up push](/dashboard/push-setup#copy-the-app-id).
 </Callout>
 
 {/* screenshot: API keys page */}
@@ -24,13 +24,15 @@ Use a separate key for each server or environment. That way you can revoke one w
 
 ## Check your keys
 
-The list shows each key's **Name**, **Prefix** (the first characters, so you can tell keys apart), **Last used**, **Created**, **Expires**, and **State**. A key that's never been used, or not used for a long time, is a good candidate to revoke.
+The list shows each key's **Name**, **Prefix** (the first characters, so you can tell keys apart), **Last used**, **Created**, and **State**. A key that's never been used, or not used for a long time, is a good candidate to revoke.
 
 ## Revoke a key
 
 Click **Revoke** on the key and confirm. The key stops working **immediately**, and any server still using it gets authentication errors.
 
-To replace a key without downtime:
+## Rotating an API key
+
+API keys do not expire. They work until an Admin revokes them. To replace a key without downtime:
 
 1. Create a new key.
 2. Deploy your server with the new key.

@@ -788,7 +788,7 @@ const dashboardPageSpecs = [
 		headings: [
 			'Connect Android (FCM)',
 			'Connect iOS (APNs)',
-			'Copy the Mobile App ID',
+			'Copy the App ID',
 			'Set up Android notification categories',
 			'Set up identity verification',
 			'From the API',
@@ -858,11 +858,19 @@ const dashboardPageSpecs = [
 	},
 	{
 		file: 'dashboard/keys.mdx',
-		headings: ['Create a key', 'Revoke a key', 'From the API'],
+		headings: ['Create a key', 'Revoke a key', 'Rotating an API key', 'From the API'],
 		needles: ['cr_sk_', 'cr_app_', '/get-started/authentication', '/dashboard/push-setup'],
 		patterns: [
 			[/Keep secret keys on your server|server secrets|backend-only/i, 'must warn that API keys stay on the server'],
 			[/only shown once|shown once/i, 'must say the key is shown once'],
+			[
+				/do(?:es)? not expire|don't expire|do not expire/i,
+				'must say API keys do not expire',
+			],
+			[
+				/Create a new key[\s\S]*[Dd]eploy[\s\S]*[Rr]evoke/,
+				'must say rotate by create → deploy → revoke',
+			],
 		],
 	},
 	{
@@ -982,6 +990,69 @@ for (const spec of dashboardPageSpecs) {
 			if (!t.includes(needle)) {
 				fail(`reference/notification-attribution.mdx must document ${needle}`);
 			}
+		}
+	}
+}
+
+// --- Ticket 12: RS256 identity snippet + API key rotation ---
+{
+	const auth = pageBySuffix(pages, 'get-started/authentication.mdx');
+	if (!auth) {
+		fail('content/docs/get-started/authentication.mdx missing');
+	} else if (!auth.stub) {
+		const t = auth.text;
+		if (!/openssl\s+genrsa[\s\S]*2048/i.test(t)) {
+			fail(
+				'get-started/authentication.mdx must show openssl genrsa for an RS256 key pair (2048+ bits)',
+			);
+		}
+		if (!/openssl\s+rsa[\s\S]*-pubout/i.test(t)) {
+			fail('get-started/authentication.mdx must show openssl rsa -pubout for the public key');
+		}
+		if (!/only RS256 is supported in V1|RS256 only in V1|V1 supports only RS256/i.test(t)) {
+			fail('get-started/authentication.mdx must say only RS256 is supported in V1');
+		}
+		if (!/\bkid\b/.test(t) || !/comraid:identity/.test(t)) {
+			fail(
+				'get-started/authentication.mdx must document JWT kid and audience comraid:identity',
+			);
+		}
+		if (
+			!/identity\.createToken|jsonwebtoken|jose|SignJWT|jwt\.sign/.test(t) ||
+			!/external_user_id/.test(t)
+		) {
+			fail(
+				'get-started/authentication.mdx must include a Node signing example with kid/aud/claims',
+			);
+		}
+		if (!hasMarkdownHeading(t, 'Rotating an API key')) {
+			fail('get-started/authentication.mdx must include heading "Rotating an API key"');
+		}
+		if (!/do(?:es)? not expire|don't expire|do not expire/i.test(t)) {
+			fail('get-started/authentication.mdx must say API keys do not expire');
+		}
+		if (!/Create a new key[\s\S]*[Dd]eploy[\s\S]*[Rr]evoke/.test(t)) {
+			fail(
+				'get-started/authentication.mdx must say rotate by create → deploy → revoke',
+			);
+		}
+	}
+
+	const pushSetup = pageBySuffix(pages, 'dashboard/push-setup.mdx');
+	if (pushSetup && !pushSetup.stub) {
+		const t = pushSetup.text;
+		if (!/openssl\s+genrsa[\s\S]*2048/i.test(t)) {
+			fail(
+				'dashboard/push-setup.mdx must show openssl genrsa for an RS256 key pair (2048+ bits)',
+			);
+		}
+		if (
+			!/identity\.createToken|jsonwebtoken|jose|SignJWT|jwt\.sign/.test(t) ||
+			!/comraid:identity/.test(t)
+		) {
+			fail(
+				'dashboard/push-setup.mdx must include a Node signing example with kid/aud claims',
+			);
 		}
 	}
 }

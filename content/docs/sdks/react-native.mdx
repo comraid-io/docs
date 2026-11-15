@@ -65,9 +65,9 @@ import { ComRaid } from '@comraid/react-native';
 // 1. Configure once, when the app starts
 await ComRaid.initialize({
   appId: 'cr_app_your_id',
-  android: { smallIconResourceName: 'ic_notification' },
-  ios: { apnsEnvironment: __DEV__ ? 'sandbox' : 'production' },
   // apiBaseURL: 'http://localhost:8080', // optional; default https://api.comraid.io
+  android: { smallIconResourceName: 'ic_notification' },
+  // ios: { apnsEnvironment: 'sandbox' }, // optional override; detected by default
 });
 
 // 2. Ask for permission, then register the device (anonymous until login)
@@ -226,7 +226,7 @@ native SDKs. Does not register a Subscription — call
 | `options.android.defaultChannelId` | `string` | no | Android notification channel id |
 | `options.android.defaultChannelName` | `string` | no | Android notification channel name |
 | `options.android.smallIconResourceName` | `string` | no | Drawable resource name for the small icon |
-| `options.ios.apnsEnvironment` | `'sandbox' \| 'production'` | yes on iOS | APNs environment |
+| `options.ios.apnsEnvironment` | `'sandbox' \| 'production'` | no | Override for the APNs environment. When omitted, the iOS SDK detects it: Simulator and development provisioning profiles → sandbox; production profiles and App Store / TestFlight → production. See [iOS → APNs environment](/sdks/ios#apns-environment) |
 | `options.ios.storageSuiteName` | `string` | no | App Group id shared with the Notification Service Extension (delivered ACK + durable queue) |
 
 **Returns:** `Promise<void>`
