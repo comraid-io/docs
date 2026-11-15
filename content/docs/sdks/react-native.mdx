@@ -175,16 +175,17 @@ set — never empty strings. Wrong-typed values are dropped by the parser.
 Every Reserved key (`cr_*`) ComRaid may write into the Push payload — kind, meaning,
 encoding, and per-payload-kind presence — is listed once under
 [Notification attribution](/reference/notification-attribution#reserved-keys).
+Receive events expose the presentation fields below (mapped from those hints); they do not restate the key list.
 
-| Field | Type | Source | Platform notes |
-|-------|------|--------|----------------|
-| `imageUrl` | `string?` | `cr_image_url` | Shown by `presentNotification` on both platforms; iOS OS-drawn alerts also need a [Notification Service Extension](/guides/ios-images-and-action-buttons). |
-| `subtitle` | `string?` | `cr_subtitle`, else iOS `aps.alert.subtitle` | Drawn on iOS only; Android exposes it but never draws it. |
-| `sound` | `string?` | `cr_sound`, else iOS `aps.sound` | Raw value as sent. iOS applies it on present; Android 8+ uses the Category channel (ADR 0012), Android 7 and older use `sound`. |
-| `badge` | `number?` (≥ 0) | `cr_badge`, else iOS `aps.badge` | Applied on present on both platforms. |
-| `threadId` | `string?` | `cr_thread_id`, else iOS `aps.thread-id` | Android notification tag / iOS thread grouping. |
-| `androidChannelId` | `string?` | `cr_android_channel_id` | Android channel for present; carried on iOS for parity, not drawn. |
-| `priority` | `'high' \| 'normal'` | `cr_priority` (else default / APNs hint) | Always present on received events. |
+| Field | Type | Platform notes |
+|-------|------|----------------|
+| `imageUrl` | `string?` | Shown by `presentNotification` on both platforms; iOS OS-drawn alerts also need a [Notification Service Extension](/guides/ios-images-and-action-buttons). |
+| `subtitle` | `string?` | Drawn on iOS only; Android exposes it but never draws it. |
+| `sound` | `string?` | Raw value as sent. iOS applies it on present; Android 8+ uses the Category channel (ADR 0012), Android 7 and older use `sound`. |
+| `badge` | `number?` (≥ 0) | Applied on present on both platforms. |
+| `threadId` | `string?` | Android notification tag / iOS thread grouping. |
+| `androidChannelId` | `string?` | Android channel for present; carried on iOS for parity, not drawn. |
+| `priority` | `'high' \| 'normal'` | Always present on received events (default `'high'`). |
 
 `message.data` stays sender keys only.
 
