@@ -17,16 +17,18 @@
     "check:cloudflare": "node ./scripts/check-cloudflare-deploy-path.mjs",
     "check:cloudflare:artifacts": "node ./scripts/check-cloudflare-deploy-path.mjs --artifacts",
     "sync:openapi": "node ./scripts/sync-openapi.mjs && node ./scripts/generate-openapi-document.mjs",
+    "sync:push-payload-contract": "node ./scripts/sync-push-payload-contract.mjs",
     "check:openapi-document": "node ./scripts/generate-openapi-document.mjs --check",
     "check:openapi": "node ./scripts/check-openapi.mjs",
     "validate:openapi": "node ./scripts/validate-openapi.mjs",
     "check:routes": "node ./scripts/check-route-coverage.mjs",
     "check:contracts": "node ./scripts/check-contract-examples.mjs",
+    "check:push-payload-contract": "node ./scripts/check-push-payload-contract.mjs",
     "check:copy": "node ./scripts/check-copy-consistency.mjs",
     "check:openapi-reference": "node ./scripts/check-openapi-reference.mjs",
     "check:shipping-path": "node ./scripts/check-shipping-path.mjs",
     "check:smoke": "node ./scripts/check-production-smoke.mjs",
-    "check:all": "pnpm run check:openapi && pnpm run check:openapi-document && pnpm run validate:openapi && pnpm run check:routes && pnpm run check:contracts && pnpm run check:copy && pnpm run check:openapi-reference && pnpm run check:stubs && pnpm run check:shipping-path && pnpm run check:cloudflare"
+    "check:all": "pnpm run check:openapi && pnpm run check:openapi-document && pnpm run validate:openapi && pnpm run check:routes && pnpm run check:contracts && pnpm run check:push-payload-contract && pnpm run check:copy && pnpm run check:openapi-reference && pnpm run check:stubs && pnpm run check:shipping-path && pnpm run check:cloudflare"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.15",
