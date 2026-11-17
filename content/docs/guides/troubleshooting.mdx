@@ -1,0 +1,54 @@
+---
+title: Troubleshooting
+description: No token, push accepted but not shown, login JWT errors, and low delivered counts — what to check first.
+---
+
+## The device never gets a token / never registers
+
+| Check | What to do |
+|---|---|
+| App ID | `cr_app_…` from **Push → Push settings**, same Project you send from. |
+| Provider credentials | Android needs a Firebase service account; iOS needs an APNs `.p8` (or FCM for iOS). Use **Test credentials**. |
+| Permission | User must allow notifications. Call `requestNotificationPermission` / `requestPermission` before `register`. |
+| Expo Go | Not supported for push. Use a development build. |
+| Network / API host | Custom `apiBaseURL` only for local servers; production default is `https://api.comraid.io`. |
+
+## Push shows as sent but never appears
+
+| Check | What to do |
+|---|---|
+| Sandbox vs production (iOS) | Token environment must match the build. SDKs detect this; override only if needed. See [Push providers](/get-started/push-providers#sandbox-and-production-on-ios). |
+| Data-only | `data_only: true` never draws a system notification. Your app must handle `onMessage` / present UI. |
+| Category muted | User muted the Android channel, or Contact preference disabled that category. |
+| Wrong Project | App registered under Development, send went to Production (or the reverse). |
+| Invalid token | Delivery **failed** / token cleaned up after provider rejection. Re-open the app so it re-registers. |
+
+Dashboard tip: open the Notification → **Results by platform**. One platform failing usually means that provider's credentials.
+
+## Login fails
+
+| Error | Fix |
+|---|---|
+| `identity_key_required` | Require is on but the Project has no active public key. Upload a key or turn Require off while developing. |
+| `jwt_required` | Require is on; pass a JWT as the second argument to `login`. |
+| `jwt_invalid` / `jwt_expired` / `jwt_mismatch` | Check `kid`, RS256, `aud=comraid:identity`, `iss`, `sub`, and `exp` ≤ 10 minutes after `iat`. |
+
+Walkthrough: [Identity verification](/guides/identity-verification). Error table: [Authentication](/get-started/authentication#login-errors).
+
+## Delivered count stays near zero
+
+- **iOS background / killed:** you need a [Notification Service Extension](/guides/ios-images-and-action-buttons) for delivered acks.
+- **Test sends** without delivery IDs are not acknowledged (by design).
+- Confirm the SDK version includes automatic acks. See [Acknowledgements](/guides/acknowledgements).
+
+## Scheduled send didn't go out
+
+- Status still `scheduled`? Check `send_at` timezone offset.
+- `send_at_local`: Contacts without `timezone` fall back to UTC — they may fire hours earlier or later than you expect.
+- Cancelled or expired (`ttl`) Deliveries show as **skipped**.
+
+## Still stuck
+
+1. Send a [Test send](/dashboard/test-devices) to a phone you control.
+2. Compare **sent** vs **delivered** vs **failed** on the Notification detail page.
+3. Check [Errors](/reference/errors) for API response codes.

@@ -1,0 +1,74 @@
+---
+title: Identity verification
+description: Sign a short-lived JWT on your server so ComRaid only accepts logins you authorize.
+---
+
+When your app calls `ComRaid.login(userId)`, ComRaid links that phone to that user. Without verification, anyone who has your public App ID could log in as another user and receive their Notifications.
+
+**Identity verification** stops that. Your server signs a short-lived token (JWT) for the logged-in user. The app passes it to the SDK. ComRaid accepts the login only if the signature checks out.
+
+New Projects leave **Require** **off**, so `login` works without a token while you set this up. Turn Require on before launch.
+
+## End-to-end flow
+
+```text
+Your app signs the user in
+        │
+        ▼
+Your server mints an RS256 JWT (≤10 minutes)
+        │
+        ▼
+App calls ComRaid.login(external_user_id, jwt)
+        │
+        ▼
+ComRaid verifies kid + signature + claims, then binds the device
+```
+
+## 1. Create and upload a key
+
+Only **RS256** (RSA 2048+ bits) is supported in V1. ComRaid does not generate keys for you.
+
+```bash
+openssl genrsa -out comraid-identity.pem 2048
+openssl rsa -in comraid-identity.pem -pubout -out comraid-identity.pub.pem
+```
+
+Keep the private key on your server. In the Dashboard, open **Push → Push settings → Identity verification**, choose a **Key ID (`kid`)**, paste the public PEM, and add the key.
+
+## 2. Mint a token on login
+
+Use [`identity.createToken`](/sdks/node) from `@comraid/node` so the header and claims match what the server checks:
+
+```js
+import { identity } from '@comraid/node';
+import { readFileSync } from 'node:fs';
+
+export function comraidTokenFor(userId) {
+  return identity.createToken(userId, {
+    projectId: process.env.COMRAID_PROJECT_ID,
+    privateKey: readFileSync('./comraid-identity.pem', 'utf8'),
+    kid: process.env.COMRAID_IDENTITY_KID, // same kid you uploaded
+    expiresIn: 300, // seconds; default 300, maximum 600
+  });
+}
+```
+
+Return that JWT from your session / login API. Full claim table and login errors: [Authentication](/get-started/authentication#identity-verification).
+
+## 3. Pass it to the SDK
+
+```ts
+await ComRaid.login(user.id, jwtFromYourServer);
+```
+
+When the user signs out of your app, call `ComRaid.logout()`.
+
+## 4. Turn Require on
+
+Once your app ships tokens and you have an active public key, turn on **Require Identity verification JWT on login**. Required mode fails closed without a key (`identity_key_required`).
+
+If you later turn Require on while some devices logged in without a token, those devices stop receiving user-targeted Notifications until they log in again with a signed JWT.
+
+## Rotating a key
+
+Add the new public key first, move your server to the new `kid`, then **Revoke** the old key. See [Set up push](/dashboard/push-setup#set-up-identity-verification).

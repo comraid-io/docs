@@ -376,7 +376,7 @@ for (const file of scanned) {
 			fail('sdks/android.mdx must document Maven coordinate com.comraid:comraid');
 		}
 		if (!/mobileSubscriptionSession|HTTP-only|no SDK method/i.test(t)) {
-			fail('sdks/android.mdx must note mobileSubscriptionSession as HTTP-only / not wrapped');
+			fail('sdks/android.mdx must note mobileSubscriptionSession runs automatically (no public method)');
 		}
 		const requiredMethods = [
 			'configure',
@@ -606,8 +606,8 @@ for (const file of scanned) {
 		if (!/Objective-C|ObjC|ComRaidObjCBridge/.test(t)) {
 			fail('sdks/ios.mdx must note the Objective-C bridge subset');
 		}
-		if (!/mobileSubscriptionSession|\/session/.test(t) || !/HTTP-only|not wrapped|no.*SDK wrapper/i.test(t)) {
-			fail('sdks/ios.mdx must document mobileSubscriptionSession as HTTP-only');
+		if (!/mobileSubscriptionSession|\/session/.test(t) || !/automatically|HTTP-only|not wrapped|no.*SDK wrapper/i.test(t)) {
+			fail('sdks/ios.mdx must document that mobileSubscriptionSession runs automatically (no public method)');
 		}
 		if (!/external_user_id/.test(t)) {
 			fail('sdks/ios.mdx must use external_user_id');
@@ -700,10 +700,10 @@ for (const file of scanned) {
 		const guideText = guides.map((p) => p.text).join('\n');
 		const gaps = [
 			{
-				label: 'mobile session (HTTP-only)',
+				label: 'mobile session (recorded automatically by the SDKs)',
 				ok:
 					/\/mobile\/subscriptions\/\{'?\{id\}'?\}\/session|\/session/.test(guideText) &&
-					/HTTP-only|no SDK (method|wrapper)|not wrapped/i.test(guideText),
+					/automatically|HTTP-only|no SDK (method|wrapper)|not wrapped/i.test(guideText),
 			},
 			{
 				label: 'mobile opt-out',
@@ -788,9 +788,9 @@ const dashboardPageSpecs = [
 		headings: [
 			'Connect Android (FCM)',
 			'Connect iOS (APNs)',
-			'Copy the Mobile App ID',
+			'Copy the App ID',
 			'Set up Android notification categories',
-			'Turn on identity verification (recommended)',
+			'Set up identity verification',
 			'From the API',
 		],
 		needles: [
@@ -858,11 +858,19 @@ const dashboardPageSpecs = [
 	},
 	{
 		file: 'dashboard/keys.mdx',
-		headings: ['Create a key', 'Revoke a key', 'From the API'],
+		headings: ['Create a key', 'Revoke a key', 'Rotating an API key', 'From the API'],
 		needles: ['cr_sk_', 'cr_app_', '/get-started/authentication', '/dashboard/push-setup'],
 		patterns: [
 			[/Keep secret keys on your server|server secrets|backend-only/i, 'must warn that API keys stay on the server'],
 			[/only shown once|shown once/i, 'must say the key is shown once'],
+			[
+				/do(?:es)? not expire|don't expire|do not expire/i,
+				'must say API keys do not expire',
+			],
+			[
+				/Create a new key[\s\S]*[Dd]eploy[\s\S]*[Rr]evoke/,
+				'must say rotate by create → deploy → revoke',
+			],
 		],
 	},
 	{
@@ -963,7 +971,7 @@ for (const spec of dashboardPageSpecs) {
 		const t = attribution.text;
 		for (const h2 of [
 			'Not the same as contact attributes',
-			'Injected payload keys',
+			'Reserved keys',
 			'Product-owned conversions',
 		]) {
 			if (!hasMarkdownHeading(t, h2)) {
@@ -975,6 +983,8 @@ for (const spec of dashboardPageSpecs) {
 			'cr_delivery_id',
 			'cr_attribution_token',
 			'cr_message_recipient_id',
+			'Presentation hint',
+			'Attribution key',
 			'/guides/contact-attributes',
 			'/guides/acknowledgements',
 			'/deliveries/',
@@ -982,6 +992,92 @@ for (const spec of dashboardPageSpecs) {
 			if (!t.includes(needle)) {
 				fail(`reference/notification-attribution.mdx must document ${needle}`);
 			}
+		}
+	}
+}
+
+// Ticket npc-06: SDK pages + acknowledgements link to the single Reserved-key table.
+{
+	for (const suffix of [
+		'sdks/android.mdx',
+		'sdks/ios.mdx',
+		'sdks/react-native.mdx',
+		'guides/acknowledgements.mdx',
+	]) {
+		const page = pageBySuffix(pages, suffix);
+		if (!page) {
+			fail(`content/docs/${suffix} missing`);
+			continue;
+		}
+		if (page.stub) continue;
+		if (
+			!hasDocsLink(page.text, '/reference/notification-attribution') &&
+			!page.text.includes('/reference/notification-attribution')
+		) {
+			fail(`${suffix} must link to /reference/notification-attribution Reserved-key table`);
+		}
+	}
+}
+
+// --- Ticket 12: RS256 identity snippet + API key rotation ---
+{
+	const auth = pageBySuffix(pages, 'get-started/authentication.mdx');
+	if (!auth) {
+		fail('content/docs/get-started/authentication.mdx missing');
+	} else if (!auth.stub) {
+		const t = auth.text;
+		if (!/openssl\s+genrsa[\s\S]*2048/i.test(t)) {
+			fail(
+				'get-started/authentication.mdx must show openssl genrsa for an RS256 key pair (2048+ bits)',
+			);
+		}
+		if (!/openssl\s+rsa[\s\S]*-pubout/i.test(t)) {
+			fail('get-started/authentication.mdx must show openssl rsa -pubout for the public key');
+		}
+		if (!/only RS256 is supported in V1|RS256 only in V1|V1 supports only RS256/i.test(t)) {
+			fail('get-started/authentication.mdx must say only RS256 is supported in V1');
+		}
+		if (!/\bkid\b/.test(t) || !/comraid:identity/.test(t)) {
+			fail(
+				'get-started/authentication.mdx must document JWT kid and audience comraid:identity',
+			);
+		}
+		if (
+			!/identity\.createToken|jsonwebtoken|jose|SignJWT|jwt\.sign/.test(t) ||
+			!/external_user_id/.test(t)
+		) {
+			fail(
+				'get-started/authentication.mdx must include a Node signing example with kid/aud/claims',
+			);
+		}
+		if (!hasMarkdownHeading(t, 'Rotating an API key')) {
+			fail('get-started/authentication.mdx must include heading "Rotating an API key"');
+		}
+		if (!/do(?:es)? not expire|don't expire|do not expire/i.test(t)) {
+			fail('get-started/authentication.mdx must say API keys do not expire');
+		}
+		if (!/Create a new key[\s\S]*[Dd]eploy[\s\S]*[Rr]evoke/.test(t)) {
+			fail(
+				'get-started/authentication.mdx must say rotate by create → deploy → revoke',
+			);
+		}
+	}
+
+	const pushSetup = pageBySuffix(pages, 'dashboard/push-setup.mdx');
+	if (pushSetup && !pushSetup.stub) {
+		const t = pushSetup.text;
+		if (!/openssl\s+genrsa[\s\S]*2048/i.test(t)) {
+			fail(
+				'dashboard/push-setup.mdx must show openssl genrsa for an RS256 key pair (2048+ bits)',
+			);
+		}
+		if (
+			!/identity\.createToken|jsonwebtoken|jose|SignJWT|jwt\.sign/.test(t) ||
+			!/comraid:identity/.test(t)
+		) {
+			fail(
+				'dashboard/push-setup.mdx must include a Node signing example with kid/aud claims',
+			);
 		}
 	}
 }

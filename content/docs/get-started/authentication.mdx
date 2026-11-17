@@ -1,122 +1,162 @@
 ---
 title: Authentication
-description: API keys, App ID, and identity verification.
+description: The three credentials ComRaid uses, where each one goes, and how to set up identity verification.
 ---
 
-Authenticate product APIs with secret project keys, and mobile SDK calls with a publishable App ID.
+ComRaid uses three credentials. Each one belongs in exactly one place:
 
-## Bearer API keys (backend only)
+| Credential | Looks like | Where it goes | What it can do |
+|---|---|---|---|
+| **Secret API key** | `cr_sk_…` | Your server only | Everything in the API for one Project: send Notifications, manage Contacts and Segments. |
+| **Mobile App ID** | `cr_app_…` | Inside your mobile app (public) | Only the `/mobile/*` routes the SDK uses: register a device, log a user in or out, sync categories. It can't send anything. |
+| **Identity token (JWT)** | a signed token | Minted by your server, passed to the SDK at login | Proves which user is logged in on a device. |
 
-Pass your project API key in the `Authorization` header. The key resolves exactly one project. Do not send a trusted `project_id` from the client — tenancy comes from the key.
+<Callout type="error" title="Never put a secret key in an app">
+Anyone can extract strings from a mobile app or website. If your app needs to do something that requires a secret key, such as sending a Notification, have it call your own server, and let the server call ComRaid.
+</Callout>
+
+## Secret API keys
+
+Create keys in the Dashboard under **API Keys**. See [API keys](/dashboard/keys). Send the key as a Bearer token on every request:
 
 ```http
+POST https://api.comraid.io/messages
 Authorization: Bearer cr_sk_...
-Idempotency-Key: acme_event_8392_user_123
+Content-Type: application/json
 ```
 
-## Key prefixes
+- **One key, one Project.** The key decides which Project the request acts on, so you never send a project ID.
+- **One kind of key.** There are no separate test or live keys, and no per-key permissions. Use a separate **Development** Project for testing.
+- **API keys do not expire.** They work until an Admin revokes them.
+- With [`@comraid/node`](/sdks/node), pass the key once: `new ComRaid({ apiKey: process.env.COMRAID_API_KEY })`.
 
-```text
-cr_sk_...    # secret project API key (backend only)
-cr_app_...   # publishable mobile App ID (safe to embed in apps)
-```
+### Safe retries with Idempotency-Key
 
-- Secret keys (`cr_sk_`) may call all public product APIs for their project. There is a single secret prefix — no separate production vs sandbox/test key types.
-- Publishable App IDs (`cr_app_`) may only call `/mobile/*` endpoints.
-- There are no per-secret-key capability scopes in v1.
-- Create and revoke secret keys from the Dashboard API Keys page. The mobile App ID is created automatically per project and stays copyable under **Push → Push settings → Platforms**.
-
-## Mobile App ID
-
-React Native apps initialize with `ComRaid.initialize({ appId: COMRAID_APP_ID })` and send:
+Network errors happen. To retry a request that sends something without sending it twice, add an `Idempotency-Key` header with a unique value per action, for example `order_8392_shipped`. This matters most for `POST /messages` and `POST /campaigns`.
 
 ```http
-X-ComRaid-App-Id: cr_app_...
+Idempotency-Key: order_8392_shipped
 ```
 
-This grants category sync and anonymous push registration only. It never authorizes Notification sends, contact lists, segments, Dashboard data, API keys, FCM credentials, or delivery inspection.
+| You send | ComRaid responds |
+|---|---|
+| Same key, same body | The original response. Nothing new is created. |
+| Same key, different body | `409 idempotency_conflict` |
+| Same key, while the first request is still running | `409 idempotency_in_progress`. Wait and retry. |
 
-<Callout>
-Never embed `cr_sk_...` in mobile apps. Use your product backend as a proxy for those APIs. See the [React Native SDK](/sdks/react-native) for register and `login(externalUserId, jwt)`.
+Keys are scoped to the Project. `@comraid/node` can create one for you with `comraid.createIdempotencyKey()`.
+
+## Rotating an API key
+
+To replace a secret key without downtime:
+
+1. Create a new key in the Dashboard (**API Keys → Create key**).
+2. Deploy your server with the new key.
+3. Revoke the old key once traffic has moved over.
+
+See [API keys](/dashboard/keys) for the Dashboard steps. Revoking takes effect immediately — any server still using the old key gets authentication errors.
+
+## App ID
+
+Each Project has one Mobile App ID. Copy it from **Push → Push settings → Android** in the Dashboard and pass it to the SDK:
+
+```ts
+await ComRaid.initialize({ appId: 'cr_app_...' });
+```
+
+The SDK sends it as the `X-ComRaid-App-Id` header on `/mobile/*` calls. It's safe to ship in your app because it can only register devices and manage their own login state. It can't send Notifications, read Contacts, or see your Dashboard data.
+
+If an App ID is misused, an Admin can rotate it in the Dashboard. The old ID stops working immediately, so ship an app update with the new one first. See [Set up push](/dashboard/push-setup#rotating-the-app-id).
+
+## Identity verification
+
+When your app calls `ComRaid.login(userId)`, ComRaid links that phone to that user. Without verification, anyone who has your public App ID could log in as another user and receive their Notifications.
+
+With identity verification, your server signs a short-lived token for the user, and ComRaid only accepts the login if the signature is valid.
+
+<Callout type="info" title="Off by default on new Projects">
+New Projects start with verification **off**, so the first SDK `login` works before you upload a key. Turn **Require** on under **Push → Push settings → Identity verification** only after you have uploaded an active public key and your app sends tokens — required mode fails closed without a key.
 </Callout>
 
-## Mobile login
+### Set it up
 
-After anonymous `POST /mobile/subscriptions`, the response includes a `subscription_credential` (issued once). Store it with the Subscription id. Then bind the device with `ComRaid.login(externalUserId, jwt)` (`POST /mobile/subscriptions/{'{id}'}/login`).
-
-- Body always includes `external_user_id` and `subscription_credential` once issued.
-- Projects can require an RS256 `jwt` for Identity verification (issuer `comraid:{'{project_id}'}`, audience `comraid:identity`, recommend 5 minutes, max 10). Configure public keys and the required toggle under Push settings.
-- Identity verification stays **optional** per project. Leave the required toggle off when you do not need verified login — optional mode allows login without a JWT (unverified bind). Any supplied invalid JWT is still rejected.
-- When the same FCM/APNs token registers without ownership, the previous Endpoint is deactivated and unbound (last-writer-wins).
-- Token rotation keeps the same `subscription_id` via `POST /mobile/subscriptions/{'{id}'}/token` with `subscription_credential`. The SDK refreshes the device token this way; do not re-register anonymously for the same install when you still hold the credential.
-
-<Callout>
-New projects default to required verification. Existing projects stay optional until an admin enables the toggle. Enable only after uploading an active identity key — required mode fails closed without one.
-</Callout>
-
-## Minting an Identity verification JWT
-
-When verification is on, your backend mints a short-lived RS256 JWT and the app passes it to `ComRaid.login(externalUserId, jwt)`. Use `@comraid/node` `identity.createToken` so claims match server verification.
+**1. Create a key pair** and keep the private key on your server. Only RS256 is supported in V1 (RSA 2048+ bits). ComRaid does not generate keys for you:
 
 ```bash
-# 1. Generate a key pair (keep the private key on your backend only)
 openssl genrsa -out comraid-identity.pem 2048
 openssl rsa -in comraid-identity.pem -pubout -out comraid-identity.pub.pem
 ```
 
-Upload `comraid-identity.pub.pem` under Push settings → Identity verification (choose a `kid`). Then mint and return a token from your session endpoint:
+**2. Add the public key** in the Dashboard under **Push → Push settings → Identity verification**. Choose a **Key ID** (`kid`), for example `acme-2026-03`, and paste `comraid-identity.pub.pem`.
+
+**3. Mint a token on your server** when the user logs in to your app, and return it to the app. Use `identity.createToken` from [`@comraid/node`](/sdks/node) so the header `kid`, audience `comraid:identity`, and claims (`iss`, `sub`, `external_user_id`, `iat`, `exp`) match what the server checks:
 
 ```js
-import { identity } from "@comraid/node";
-import { readFileSync } from "node:fs";
+import { identity } from '@comraid/node';
+import { readFileSync } from 'node:fs';
 
-const privateKey = readFileSync("./comraid-identity.pem", "utf8");
+const privateKey = readFileSync('./comraid-identity.pem', 'utf8');
 
-export function mintComRaidIdentityJwt(externalUserId) {
-  return identity.createToken(externalUserId, {
-    projectId: process.env.COMRAID_PROJECT_ID,
+export function comraidTokenFor(userId) {
+  // Header: alg=RS256, kid=<Key ID you uploaded>
+  // Claims: iss=comraid:{projectId}, aud=comraid:identity,
+  //         sub + external_user_id, iat, exp (≤10 minutes)
+  return identity.createToken(userId, {
+    projectId: process.env.COMRAID_PROJECT_ID, // Dashboard → Settings → Project ID
     privateKey,
     kid: process.env.COMRAID_IDENTITY_KID,
-    expiresIn: 300, // seconds; default 300, max 600
+    expiresIn: 300, // seconds: default 300 (5 minutes), maximum 600
   });
 }
-
-// App: ComRaid.login(externalUserId, mintComRaidIdentityJwt(externalUserId))
 ```
 
-See the [Node SDK](/sdks/node) method reference for parameters. Leaving verification off skips this flow entirely.
+Not using Node? Any JWT library works. Sign with **RS256**, put your key's `kid` in the header, and set these claims:
 
-## Mobile credential APIs
+| Claim | Value |
+|---|---|
+| `sub` | The user's `external_user_id` |
+| `iss` | `comraid:{project_id}` |
+| `aud` | `comraid:identity` |
+| `iat` | Now |
+| `exp` | At most 10 minutes after `iat` |
 
-With `X-ComRaid-App-Id` and `subscription_credential`, the Subscription can also call:
+**4. Pass the token to the SDK:**
 
-- `POST /mobile/subscriptions/{'{id}'}/session` — session heartbeat (HTTP-only — no SDK method today)
-- `POST /mobile/subscriptions/{'{id}'}/opt-out` — opt out of push on this Subscription
-- `POST /mobile/subscriptions/{'{id}'}/opt-in` — opt back in
-- `PUT /mobile/subscriptions/{'{id}'}/attributes` — upsert Subscription-scoped Attributes
-
-Prefer the platform SDK when it wraps login, logout, token rotation, opt-in/out, and attributes. Request and response schemas are in the [API Reference](/reference/api) (Mobile tag).
-
-## Mobile session (HTTP-only)
-
-`POST /mobile/subscriptions/{'{id}'}/session` (`mobileSubscriptionSession`) records an SDK session: increments `session_count`, refreshes `last_seen_at`, and upserts first-class Properties (locale, timezone, app/OS versions). It is distinct from Contact Attributes.
-
-There is **no SDK method** for session today — call it over HTTP with `X-ComRaid-App-Id` and `subscription_credential`. Do not invent wrappers in app code docs.
-
-<Callout>
-Session is HTTP-only until product work adds an SDK wrapper. Prefer the SDK for register, login, logout, token rotation, opt-in/out, and attributes when your platform ships those methods.
-</Callout>
-
-## Idempotency
-
-For retry-safe creates that trigger communication (especially `POST /messages` and `POST /campaigns`), send an `Idempotency-Key` header. Keys are scoped to the authenticated project.
-
-- Same key + same body → stored response, no duplicate rows.
-- Same key + different body → `409 idempotency_conflict`.
-- Same key while the first request is in flight → `409 idempotency_in_progress`.
-
-## Host
-
-```text
-https://api.comraid.io
+```ts
+await ComRaid.login(userId, tokenFromYourServer);
 ```
+
+### Login errors
+
+| Error | Cause |
+|---|---|
+| `identity_key_required` | Verification is required, but the Project has no active public key. |
+| `jwt_required` | Verification is required, and the app called `login` without a token. |
+| `jwt_invalid` | The signature, audience, `kid`, or lifetime is wrong, for example `exp` more than 10 minutes after `iat`. |
+| `jwt_expired` | The token is too old. Mint a new one for each login. |
+| `jwt_mismatch` | The token was minted for a different user (`sub`) or Project (`iss`). |
+
+### If verification is off
+
+Logins without a token still work but are marked **unverified**. If you send a token anyway, it must be valid. If you later turn **Require** on, unverified devices stop receiving user-targeted Notifications until the user logs in again with a token.
+
+## How the SDK keeps a device signed in
+
+You don't need this if you use an SDK. It's here for custom integrations and debugging.
+
+1. On first launch, the SDK registers the device anonymously (`POST /mobile/subscriptions`) and receives a `subscription_credential`. It stores it securely and sends it on every later call.
+2. `login` binds the device to a user (`POST /mobile/subscriptions/{'{id}'}/login`).
+3. When the push token changes, the SDK updates it on the same registration (`POST /mobile/subscriptions/{'{id}'}/token`) instead of registering again.
+4. `logout` clears the credential and registers a fresh anonymous device.
+5. If the same push token registers again without the credential, the newest registration wins and the old one is deactivated.
+
+With the App ID and credential, a device can also call:
+
+| Route | What it does | SDK |
+|---|---|---|
+| `POST /mobile/subscriptions/{'{id}'}/session` | Records an app session (session count, last seen, locale, timezone, app and OS version) | Android and iOS SDKs call it automatically when the app comes to the foreground. There's no method to call it yourself. |
+| `POST /mobile/subscriptions/{'{id}'}/opt-out` | Opts this user out of push | `optOut()` on Android and iOS. Not in React Native. |
+| `POST /mobile/subscriptions/{'{id}'}/opt-in` | Opts them back in | `optIn()` on Android and iOS. Not in React Native. |
+| `PUT /mobile/subscriptions/{'{id}'}/attributes` | Sets Attributes from the app | `setAttributes()` in all SDKs |
+
+Request and response schemas: [API reference](/reference/api) (Mobile section).

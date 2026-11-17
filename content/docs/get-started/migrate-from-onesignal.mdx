@@ -1,52 +1,51 @@
 ---
 title: Migrate from OneSignal
-description: Move push traffic from OneSignal to ComRaid.
+description: Import your OneSignal audience into ComRaid, then switch your app and server over.
 ---
 
-Import a OneSignal Audience CSV into ComRaid via the Dashboard. Supports dashboard exports and API-style columns, including Contact and Endpoint Properties.
+Moving from OneSignal takes three parts. Import your existing audience so you can keep sending to it, switch your app to the ComRaid SDK, and switch your server's send calls.
 
-## Dashboard CSV import
+## Before you start
 
-V1 migration uses a Dashboard CSV upload under **Contacts → OneSignal Import**. There is no CLI importer.
+- Create a ComRaid Project and [set up push](/dashboard/push-setup) with the **same Firebase project and APNs key** your app uses with OneSignal. Tokens from other projects won't work.
+- Export your audience from OneSignal (**Audience → Export**) as a CSV.
 
-- Upload either a OneSignal **dashboard Audience export** or an **API-style** CSV (columns below).
-- **Dry run** is the safe default: it returns a summary and row-level error report without writing data.
-- **Apply** writes Contacts, Endpoints, Attributes, and push opt-outs. Re-runs overwrite Properties present on the row and stay idempotent by active push token (`(provider, provider_identifier)`).
+## 1. Import your audience
 
-## Export shapes
+1. In the Dashboard, open **Contacts → OneSignal Import**.
+2. Upload the CSV.
+3. Keep **Dry run** on. ComRaid checks every row and lists errors (column, code, message) without saving anything.
+4. Choose a **Default APNs environment** (usually **production**) for iOS rows that don't say which one they use.
+5. Fix any problems in the CSV, turn **Dry run** off, and upload again.
 
-Both shapes use the same importer. Prefer the file OneSignal already gave you from Audience export; reshape only if you are building a minimal CSV by hand.
+It's safe to import more than once. Rows are matched by push token, so a re-run updates existing devices instead of duplicating them. That means you can import again just before you switch over, to pick up new installs.
 
-| Shape | Token | Platform | External user ID |
-|-------|-------|----------|------------------|
-| Dashboard Audience | `push_token` | `channel` (e.g. Google Android) | `external_id` (alias `external_user_id`) |
-| API-style | `identifier` / `token` / `push_token` | `device_type` (0=iOS, 1=Android) / `platform` | `external_user_id` (alias `external_id`) |
+{/* screenshot: OneSignal Import page with a dry-run error report */}
 
-Android `channel` values such as `Google Android` (and FireOS-like) map to android Endpoints; Apple / iPhone / iPad map to ios. Email, SMS, and web push rows are skipped with a row error (`unsupported_channel`); sibling push rows still import.
+<Callout title="The import doesn't check tokens">
+ComRaid stores the tokens without asking Google or Apple whether they're still valid. Tokens from uninstalled apps are marked **Inactive** the first time you send to them.
+</Callout>
 
-## Property mapping summary
+### What gets imported
 
-First-class OneSignal columns become Contact or Endpoint **Properties** (not Attributes). Custom `tags` JSON becomes typed Contact Attributes. Unsubscribed rows create a push channel opt-out on the Contact.
+| From OneSignal | Becomes in ComRaid |
+|---|---|
+| Each push subscription | An Endpoint (Android or iOS) |
+| `external_id` | The Contact's `external_user_id`. Rows without one become anonymous Contacts. |
+| `tags` (JSON) | Contact Attributes, for targeting Segments |
+| `timezone_id`, `language_code`, `country` | The Contact's timezone, language, and country |
+| `first_session`, `last_active` | First-seen and last-active dates, so the **New contacts** and **Recently active** Segments keep working |
+| `app_version`, `device`, `sdk_version`, `sessions` | The device's app version, model and OS, SDK version, and session count |
+| Unsubscribed (`subscribed` is No/false/0, or `unsubscribed_at` is set) | The Contact is opted out of push |
 
-| CSV column | ComRaid |
-|------------|---------|
-| `timezone_id` | Contact timezone Property |
-| `language_code` | Contact language Property |
-| `country` | Contact country Property |
-| `first_session` | Contact + Endpoint first-seen Properties |
-| `last_active` | Contact last-active + Endpoint last-seen |
-| `app_version` | Endpoint first/current app version |
-| `device` | Endpoint model / OS / OS version (when parseable) |
-| `sdk_version` | Endpoint `sdk_version` |
-| `sessions` | Endpoint `session_count` |
-| `tags` (JSON object) | Contact Attributes |
-| `subscribed` No/false/0 or `unsubscribed_at` set | Contact push channel opt-out |
+Skipped:
 
-- Rows without an External user ID create anonymous Contacts (targetable by Endpoint id).
-- iOS/APNs rows may set `apns_environment`, or use the Dashboard default (sandbox / production).
-- `phone_number` and `email` are ignored for write (V1 is push-only). Orphan OneSignal columns such as `player_id` are ignored and are not turned into Attributes.
+- Email, SMS, and web push rows. These are listed as `unsupported_channel` errors, and the Contact's push rows still import.
+- `email`, `phone_number`, `player_id`, and other columns not listed above.
 
-## API-style example
+### Supported CSV formats
+
+Upload the file exactly as OneSignal exported it. If you're building a CSV by hand, this smaller API-style format also works:
 
 ```csv
 identifier,device_type,external_user_id,tags
@@ -55,10 +54,38 @@ android-device-token,1,user_99,"{""plan"":""free""}"
 anon-token,1,,
 ```
 
-## After import
+| | Dashboard export | API-style |
+|---|---|---|
+| Token | `push_token` | `identifier`, `token`, or `push_token` |
+| Platform | `channel`: Google Android and FireOS values become Android; Apple, iPhone, and iPad values become iOS | `device_type` (`0` = iOS, `1` = Android) or `platform` |
+| User ID | `external_id` or `external_user_id` | `external_user_id` or `external_id` |
+| iOS environment | `apns_environment` (optional) | `apns_environment` (optional) |
 
-Imported Endpoints appear under Contacts / Endpoints and can be targeted in Message sends by `external_user_id` or Endpoint id (anonymous Contacts). See [Contacts and segments](/dashboard/audience) and the [Notifications](/guides/notifications) guide.
+## 2. Switch your app
 
-<Callout>
-Configure FCM and APNs credentials before sending to imported Endpoints — see [Push providers](/get-started/push-providers). The import stores tokens; it does not verify them with the provider.
-</Callout>
+Replace the OneSignal SDK with the ComRaid SDK for your platform: [React Native](/sdks/react-native), [Android](/sdks/android), or [iOS](/sdks/ios).
+
+| OneSignal | ComRaid |
+|---|---|
+| `OneSignal.initialize(appId)` | `ComRaid.initialize({ appId: 'cr_app_…' })` |
+| `OneSignal.login(externalId)` | `ComRaid.login(externalUserId, jwt)`. See [identity verification](/get-started/authentication#identity-verification). |
+| `OneSignal.logout()` | `ComRaid.logout()` |
+| `OneSignal.User.addTags(…)` | `ComRaid.setAttributes(…)`, or set Attributes from your server |
+
+When users open the updated app, the ComRaid SDK registers the device again. The imported Endpoint with the same push token is retired, so the device isn't counted twice. Once the app calls `login`, the device is linked to the user's Contact.
+
+## 3. Switch your server
+
+Replace OneSignal API calls with the ComRaid API, using a secret key from [API keys](/dashboard/keys):
+
+- Sending to specific users: **Single send** with `to.external_user_ids`.
+- Sending to a group: **Broadcast** to a [Segment](/dashboard/segments).
+- Keeping user data in sync: [Contacts](/guides/contacts) and [Contact attributes](/guides/contact-attributes).
+
+See the [Notifications guide](/guides/notifications) for every send option, or use [`@comraid/node`](/sdks/node).
+
+## Check before you switch off OneSignal
+
+1. Add a phone that was in the import to your [Test devices](/dashboard/test-devices) and use **Test send**.
+2. Send a small Broadcast to a narrow Segment, and check delivery on the Notification's page.
+3. Compare the size of **Everyone** with your OneSignal subscriber count.

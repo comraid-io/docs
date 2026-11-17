@@ -7,7 +7,7 @@ The [ComRaid Dashboard](https://app.comraid.io) is where your team sets up push,
 
 ## Who uses it
 
-- **Developers** connect Firebase and Apple, copy the Mobile App ID into the app, create API keys, and check that devices register.
+- **Developers** connect Firebase and Apple, copy the App ID into the app, create API keys, and check that devices register.
 - **Marketing, product, and support teams** send Notifications, build Segments, and look up Contacts.
 
 Your production setup still runs through code: the [SDKs](/sdks/react-native) register devices, and your server uses the [API](/get-started/authentication) to keep Contacts up to date and to send Notifications from your product.
@@ -16,8 +16,8 @@ Your production setup still runs through code: the [SDKs](/sdks/react-native) re
 
 If you're setting up a new Project, do these in order:
 
-1. [Create your account and invite your team](/dashboard/auth).
-2. [Set up push](/dashboard/push-setup): connect FCM and APNs, and copy the Mobile App ID into your app.
+1. [Create your account, invite your team, and manage the organization](/dashboard/auth).
+2. [Set up push](/dashboard/push-setup): connect FCM and APNs, and copy the App ID into your app.
 3. [Create an API key](/dashboard/keys) for your server.
 4. Install the app on your phone and [add it as a Test device](/dashboard/test-devices).
 5. [Send a Notification](/dashboard/push), with a Test send first.
@@ -31,7 +31,7 @@ The sidebar is organised by Project. Switch Project or organization from the men
 | Sidebar item | What it's for |
 |---|---|
 | **Overview** | Setup checklist, delivery health (sent, delivered, and failed in the last 24 hours), Contact growth, and recent Notifications. |
-| **Push** | Write, schedule, and track Notifications: [Send a Notification](/dashboard/push). The **Push settings** button on that page opens provider setup: [Set up push](/dashboard/push-setup). |
+| **Push** | Write, schedule, and track Notifications (delivery progress and results by platform): [Send a Notification](/dashboard/push). The **Push settings** button opens provider setup: [Set up push](/dashboard/push-setup). |
 | **Contacts** | Look up people and their devices, and import from OneSignal: [Contacts and devices](/dashboard/audience). |
 | **Test devices** | Your team's phones for Test sends: [Test devices](/dashboard/test-devices). |
 | **Segments** | Saved audiences for sends: [Segments](/dashboard/segments). |

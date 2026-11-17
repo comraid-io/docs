@@ -1,18 +1,27 @@
 ---
 title: Endpoints
-description: Register, list, and deactivate push Endpoints (FCM for Android, APNs for Expo iOS, or FCM for Firebase iOS), and manage Channel opt-outs.
+description: How devices are registered for push, and how to register, list, and deactivate them from your server.
 ---
 
-## Endpoints and Subscriptions
+An **Endpoint** is one way to reach a Contact. For push, that's one phone's push token. A Contact can have several Endpoints, for example a phone and a tablet. In the SDKs and the Dashboard, a push Endpoint is also called a **device** or **Subscription**.
 
-An **Endpoint** is a Channel plus an address (for example a push token). A **Subscription** is the SDK-facing name for a push Endpoint registered by the mobile SDK — same core row, different audience.
+## Let the SDK do it (recommended)
 
-## Register FCM endpoint
+If your app uses a ComRaid SDK, you don't need this API. The SDK:
 
-React Native apps should register anonymously via `POST /mobile/subscriptions` with `X-ComRaid-App-Id`, then bind the user with `login(externalUserId, jwt)`. See [React Native SDK](/sdks/react-native). The endpoint below is for product backends using secret API keys.
+1. Registers the phone as soon as the user allows notifications, before they log in.
+2. Links it to the user when you call `login`.
+3. Updates the token when the phone changes it, keeping the same Endpoint.
+4. Records app version, OS, and sessions for targeting.
+
+See [React Native](/sdks/react-native), [Android](/sdks/android), or [iOS](/sdks/ios).
+
+Use the server API below only if you get push tokens some other way, for example from your own push code or another SDK.
+
+## Register a device from your server
 
 ```http
-POST https://api.comraid.io/contacts/{external_user_id}/endpoints
+POST https://api.comraid.io/contacts/user_123/endpoints
 Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
@@ -28,18 +37,25 @@ Content-Type: application/json
 }
 ```
 
-- Platforms: `android`, `ios`. When `provider` is omitted, android → `fcm` and ios → `apns`. Use `provider: "fcm"` with ios for Firebase Messaging tokens. For APNs, set `metadata.apns_environment` to `sandbox` or `production`. Never send Expo Push tokens.
-- Upserts/creates the Contact if needed.
-- May deactivate older Active Endpoints for the same project/provider/address when appropriate.
-- Creates a fresh Endpoint row and sets `last_seen_at` on that row.
-- Raw `address` values are redacted in normal API responses.
+| Field | Value |
+|---|---|
+| `channel` | Always `push` |
+| `platform` | `android` or `ios` |
+| `provider` | `fcm` or `apns`. If you leave it out, Android uses `fcm` and iOS uses `apns`. Use `fcm` with `ios` only for Firebase Messaging tokens. See [Push providers](/get-started/push-providers#which-provider-does-my-ios-app-use). |
+| `address` | The push token. It's never returned in API responses. |
+| `metadata.apns_environment` | For APNs: `sandbox` or `production`, matching how the app was built |
 
-## List endpoints for a Contact
+Things to know:
 
-Returns Endpoints for the Contact. Provider tokens (`address`) are omitted.
+- If the Contact doesn't exist, it's created.
+- Registering a token that's already active on another Endpoint deactivates the old one, so each token only belongs to one place.
+- Never send Expo push tokens (`ExponentPushToken[…]`).
+- ComRaid stores the token without checking it. You'll find out whether it works the first time you send to it.
+
+## List a Contact's devices
 
 ```http
-GET https://api.comraid.io/contacts/{external_user_id}/endpoints
+GET https://api.comraid.io/contacts/user_123/endpoints
 Authorization: Bearer cr_sk_...
 ```
 
@@ -59,82 +75,27 @@ Authorization: Bearer cr_sk_...
 }
 ```
 
-## Deactivate endpoint
+## Deactivate a device
 
-Marks the Endpoint Inactive. Soft deactivation — the row is retained.
+For example, when the user removes a device in your app's settings:
 
 ```http
 DELETE https://api.comraid.io/endpoints/{endpoint_id}
 Authorization: Bearer cr_sk_...
 ```
 
-Permanent FCM token errors also deactivate Endpoints automatically during send processing.
+The Endpoint becomes **Inactive** and stops receiving Notifications. It isn't deleted, so it still appears in history.
 
-## Opt-out per Channel
+ComRaid also deactivates Endpoints by itself when Google or Apple permanently reject the token, for example after the app is uninstalled.
 
-Opted out is a hard gate per Contact per Channel: no Deliveries on that Channel while Opted out. It is separate from Inactive Endpoints and from Category preferences. Only `push` is supported in V1.
+## Inactive vs opted out
 
-```http
-PUT https://api.comraid.io/contacts/{external_user_id}/opt-outs/push
-Authorization: Bearer cr_sk_...
-Content-Type: application/json
+| | Inactive Endpoint | Opted-out Contact |
+|---|---|---|
+| Applies to | One device | The person, on every device |
+| Caused by | Uninstall, rejected token, logout, or deactivation | The user's choice, set by your app, server, or the Dashboard |
+| Undo by | The app registering again | Opting back in. See [Contacts](/guides/contacts#opt-a-contact-out-of-push). |
 
-{
-  "opted_out": true
-}
-```
+## Reference
 
-```http
-GET https://api.comraid.io/contacts/{external_user_id}/opt-outs
-Authorization: Bearer cr_sk_...
-```
-
-Set `opted_out` to `false` to clear the opt-out (opt in again). Skipped Deliveries use outcome `skipped` when a Contact is Opted out.
-
-From the app (App ID + Subscription credential), use `POST /mobile/subscriptions/{id}/opt-out` and `POST /mobile/subscriptions/{id}/opt-in` — same Contact Channel gate, different auth. SDKs wrap these as `optOut` / `optIn`. Request bodies and responses are in the [API Reference](/reference/api).
-
-{/* copy-check: /mobile/subscriptions/{'{id}'}/opt-out /mobile/subscriptions/{'{id}'}/opt-in */}
-
-## Communication preferences
-
-Set Category-level push preferences for a Contact. Sends with a matching `category` are skipped when the preference is disabled. Preferences only apply when the Contact is not Opted out of the Channel.
-
-```http
-PUT https://api.comraid.io/contacts/{external_user_id}/preferences
-Authorization: Bearer cr_sk_...
-Content-Type: application/json
-
-{
-  "preferences": [
-    {"category": "marketing", "channel": "push", "enabled": false}
-  ]
-}
-```
-
-Read the current preferences back — for example to render a notification-settings screen or confirm a preference change. The Contact must already exist (unlike `PUT`, this does not create one).
-
-```http
-GET https://api.comraid.io/contacts/{external_user_id}/preferences
-Authorization: Bearer cr_sk_...
-```
-
-```json
-{
-  "contact_id": "e11a3d2a-a5b2-4f8c-8f2a-45f8fb78a89d",
-  "external_user_id": "user_123",
-  "preferences": [
-    {
-      "category": "marketing",
-      "channel": "push",
-      "enabled": false,
-      "updated_at": "2026-09-09T10:00:00Z"
-    }
-  ]
-}
-```
-
-## Mobile session (HTTP-only)
-
-`POST /mobile/subscriptions/{id}/session` (`mobileSubscriptionSession`) records an SDK session: increments `session_count`, refreshes `last_seen_at`, and upserts first-class Properties (locale, timezone, app/OS versions). It is distinct from Contact attributes.
-
-There is **no SDK method** for session today — call it over HTTP with `X-ComRaid-App-Id` and `subscription_credential`. Session is HTTP-only until a product/SDK wrapper lands. Prefer the SDK for register, login, logout, token rotation, opt-in/out, and attributes when your platform ships those methods. Schemas: [API Reference](/reference/api/mobile/mobileSubscriptionSession).
+Every field and response: [API reference](/reference/api).

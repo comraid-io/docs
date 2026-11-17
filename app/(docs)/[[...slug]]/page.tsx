@@ -4,6 +4,7 @@ import {
 	DocsDescription,
 	DocsPage,
 	DocsTitle,
+	EditOnGitHub,
 } from 'fumadocs-ui/layouts/docs/page';
 import {createRelativeLink} from 'fumadocs-ui/mdx';
 import type {Metadata} from 'next';
@@ -11,14 +12,35 @@ import {notFound} from 'next/navigation';
 import {getMDXComponents} from '@/components/mdx';
 import {OpenAPIPage} from '@/components/api-page';
 
+const githubContentBase =
+	'https://github.com/comraid-io/docs/blob/draft/content/docs';
+
+function editHref(page: NonNullable<ReturnType<typeof source.getPage>>) {
+	const path =
+		'path' in page && typeof page.path === 'string'
+			? page.path.replace(/^\/+/, '')
+			: page.url === '/'
+				? 'index.mdx'
+				: `${page.url.replace(/^\//, '')}.mdx`;
+	return `${githubContentBase}/${path}`;
+}
+
 export default async function Page(props: PageProps<'/[[...slug]]'>) {
 	const params = await props.params;
 	const page = source.getPage(params.slug);
 	if (!page) notFound();
 
+	const edit = (
+		<EditOnGitHub href={editHref(page)}>Edit on GitHub</EditOnGitHub>
+	);
+
 	if (page.type === 'openapi') {
 		return (
-			<DocsPage full toc={page.data.toc}>
+			<DocsPage
+				full
+				toc={page.data.toc}
+				tableOfContent={{header: edit}}
+			>
 				<DocsTitle>{page.data.title}</DocsTitle>
 				{page.data.description ? (
 					<DocsDescription>{page.data.description}</DocsDescription>
@@ -33,7 +55,11 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
 	const MDX = page.data.body;
 
 	return (
-		<DocsPage toc={page.data.toc} full={page.data.full}>
+		<DocsPage
+			toc={page.data.toc}
+			full={page.data.full}
+			tableOfContent={{header: edit}}
+		>
 			<DocsTitle>{page.data.title}</DocsTitle>
 			<DocsDescription>{page.data.description}</DocsDescription>
 			<DocsBody>

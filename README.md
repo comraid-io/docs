@@ -52,7 +52,9 @@ under `/reference/api/{tag}/{operationId}`.
 ## Checks and build
 
 ```bash
-pnpm run check:all      # OpenAPI, routes, contracts, copy, reference, stubs, shipping path, Cloudflare path
+pnpm run sync:push-payload-contract  # refresh contracts/push-payload from sibling planning (ADR 0017)
+pnpm run sync:push-payload-contract -- --check  # local stale-copy check (not CI)
+pnpm run check:all      # OpenAPI, routes, contracts, push-payload table, copy, reference, stubs, shipping path, Cloudflare path
 pnpm run build          # opennextjs-cloudflare build → build:next (check:all + sync:openapi + next build) → .open-next/
 ```
 

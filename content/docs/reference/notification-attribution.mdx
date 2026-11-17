@@ -1,17 +1,46 @@
 ---
 title: Notification attribution
-description: Attribute opens and delivery outcomes.
+description: The Reserved keys (cr_*) ComRaid writes into every Push payload, and how to use them to measure conversions.
 ---
 
-ComRaid injects stable IDs into push data payloads so your product can join acknowledgements and conversions to the original Notification.
+Every Push payload ComRaid sends can carry **Reserved keys** — data keys with the `cr_` prefix that only ComRaid writes. Presentation hints let an SDK draw a Notification and fill its receive event. Attribution keys identify the Message and Delivery so you can acknowledge it and link later actions, such as a purchase, back to the Notification that caused them.
+
+The API rejects caller-supplied `cr_` keys in Message create, Draft save, and Test send so they never collide with your product `data` keys.
 
 ## Not the same as contact attributes
 
 [Contact attributes](/guides/contact-attributes) describe Contact state for targeting (plan, region, stage). Notification attribution identifies a specific send touchpoint after delivery. Keep targeting keys on the Contact; store `cr_*` IDs on your own conversion or analytics rows.
 
-## Injected payload keys
+## Reserved keys
 
-Before send, ComRaid adds attribution identifiers to the FCM/APNs data payload. All ComRaid keys use the `cr_` prefix so they never collide with your product `data` keys.
+This is the single reference for every Reserved key in a Push payload. Presence is per payload kind (FCM data message, APNs alert, APNs data-only). Attribution keys are never present on a Test send.
+
+| Key | Kind | Meaning | Encoding | FCM data | APNs alert | APNs data-only |
+|---|---|---|---|---|---|---|
+| `cr_title` | Presentation hint | Notification title for SDK presentation and receive events. | text | always | when actions | always |
+| `cr_body` | Presentation hint | Notification body for SDK presentation and receive events. | text | always | when actions | always |
+| `cr_data_only` | Presentation hint | Marks a Data-only Notification so SDKs skip system-tray presentation until presentNotification. | "true" | when Data-only | never | always |
+| `cr_image_url` | Presentation hint | Image URL shown with the Notification. | URL | when image | when image | when image |
+| `cr_deep_link` | Presentation hint | Deep link opened when the Notification is tapped. | URL | when deep link | when deep link | when deep link |
+| `cr_actions` | Presentation hint | Action buttons for the Notification. | JSON array as a string | when actions | when actions | when actions |
+| `cr_sound` | Presentation hint | Sound name. On APNs alert, sound is written to aps.sound instead (default "default" when blank). | sound name | when sound | never | when sound |
+| `cr_subtitle` | Presentation hint | Subtitle text. On APNs alert, subtitle is written to aps.alert.subtitle instead. | text | when subtitle | never | when subtitle |
+| `cr_badge` | Presentation hint | App badge count. On APNs alert, badge is written to aps.badge as an integer instead. | decimal integer as a string | when badge | never | when badge |
+| `cr_thread_id` | Presentation hint | Thread / grouping id. On APNs alert, thread is written to aps.thread-id instead. | text | when thread | never | when thread |
+| `cr_android_channel_id` | Presentation hint | Android Category channel id for SDK-drawn trays. FCM-only; never present on APNs. | Category channel id | when channel set | never | never |
+| `cr_priority` | Presentation hint | Android delivery priority hint. Present only when priority is normal; absent means high. FCM-only; never present on APNs. | "normal" only; absent means high | when priority is normal | never | never |
+| `cr_message_id` | Attribution key | Message id for Delivery attribution. | UUID | when Delivery | when Delivery | when Delivery |
+| `cr_delivery_id` | Attribution key | Delivery id for acks and open tracking. | UUID | when Delivery | when Delivery | when Delivery |
+| `cr_message_recipient_id` | Attribution key | Message recipient id when the Delivery has one. | UUID | when Delivery with a message recipient | when Delivery with a message recipient | when Delivery with a message recipient |
+| `cr_attribution_token` | Attribution key | Opaque token required to acknowledge delivered or opened. | opaque string | when Delivery with a token | when Delivery with a token | when Delivery with a token |
+
+Android FCM payloads never include a system `notification` block. Every Android Notification is a data message; the Android SDK presents non–Data-only alerts (ADR 0014).
+
+APNs alert Notifications keep presentation in `aps` (sound, subtitle, badge, thread-id) where the table shows `never` for those hints. Alert APNs always sets `mutable-content` so a Notification Service Extension can ack delivered. `cr_priority` and `cr_android_channel_id` are FCM-only, as intended.
+
+Apps read `cr_deep_link` on open to navigate; ComRaid does not auto-route. See [React Native SDK](/sdks/react-native) for displaying action buttons and [Acknowledgements](/guides/acknowledgements) for recording which button was tapped.
+
+Example Attribution keys on a Delivery:
 
 ```json
 {
@@ -21,24 +50,6 @@ Before send, ComRaid adds attribution identifiers to the FCM/APNs data payload. 
   "cr_attribution_token": "opaque_signed_or_random_token"
 }
 ```
-
-- `cr_message_id` — logical Message (push Notification).
-- `cr_message_recipient_id` — per-Contact recipient on Broadcasts; omitted for simple Single sends that only set the Message `contact_id`.
-- `cr_delivery_id` — per-Endpoint Delivery attempt.
-- `cr_attribution_token` — opaque token for Delivery acknowledgements and product joins.
-
-Android FCM payloads never include a system `notification` block. Every Android Notification is a data message; the Android SDK presents non–Data-only alerts and injects display helpers:
-
-- `cr_title`, `cr_body`, optional `cr_image_url` / `cr_android_channel_id`
-- `cr_actions` — JSON string of `[{ "id", "text", "icon?" }]`
-- optional `cr_sound`, `cr_subtitle`, `cr_badge` (integer as a string), `cr_thread_id`, and `cr_priority` (`normal` only; absent means high)
-- `cr_data_only` — `"true"` for a Data-only Notification (never auto-shown)
-
-APNs alert Notifications keep presentation in `aps` (sound, subtitle, badge, thread-id). APNs Data-only payloads carry the same `cr_*` presentation hints except `cr_priority` / `cr_android_channel_id`. Alert APNs always sets `mutable-content` so a Notification Service Extension can ack delivered.
-
-First-class `content.push.deep_link` is delivered as `cr_deep_link` in the same FCM/APNs data payload (alongside attribution keys). Apps read it on open to navigate; ComRaid does not auto-route.
-
-See [React Native SDK](/sdks/react-native) for displaying those buttons and [Acknowledgements](/guides/acknowledgements) for recording which button was tapped.
 
 ## Product-owned conversions
 

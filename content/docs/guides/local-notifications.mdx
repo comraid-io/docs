@@ -1,0 +1,58 @@
+---
+title: Local notifications and timers
+description: Schedule a notification on the device itself, or start a countdown timer — not a server Message.
+---
+
+Local notifications are armed **on the phone**. They never create a Message, Delivery, or Dashboard row. Use them for reminders and countdowns that don't need your server.
+
+For pushes from ComRaid's API or Dashboard, see [Notifications](/guides/notifications) and [Scheduling](/guides/scheduling).
+
+## Schedule a one-shot local notification
+
+### React Native
+
+```ts
+import { ComRaid } from '@comraid/react-native';
+
+await ComRaid.schedule({
+  notification: {
+    id: 'water-reminder',
+    title: 'Hydrate',
+    body: 'Time for a glass of water.',
+  },
+  triggerAt: Date.now() + 15 * 60 * 1000,
+  precision: 'inexact', // default
+});
+```
+
+Cancel with `ComRaid.cancel('water-reminder')`. List pending with `ComRaid.pendingSchedules()`.
+
+### Android / iOS
+
+Same idea via `schedule` / `cancel` / `pendingSchedules` on the native SDKs. See the [Android](/sdks/android) and [iOS](/sdks/ios) method references.
+
+## Countdown timers
+
+`startTimer` fires a local notification after `durationMs`. On Android and iOS you can pause, resume, and list timers; React Native exposes `startTimer` / `cancelTimer` (pause/resume/list are native-only — not bridged).
+
+```ts
+await ComRaid.startTimer({
+  notification: {
+    id: 'game-turn',
+    title: 'Your turn',
+    body: 'The timer ran out.',
+  },
+  durationMs: 60_000,
+});
+```
+
+## Precision
+
+| Option | Meaning |
+|---|---|
+| `inexact` (default) | OS may delay slightly to save battery. Prefer this. |
+| `exact` | Tries for a precise alarm. May need platform permissions; use `fallbackPolicy: 'useInexact'` if exact isn't available. |
+
+## Prefer ComRaid helpers over Expo Notifications
+
+When `@comraid/react-native` is installed, use these schedule APIs instead of Expo's local notification helpers so taps and presentation stay consistent with ComRaid's native layer.

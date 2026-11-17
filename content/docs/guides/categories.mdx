@@ -1,0 +1,72 @@
+---
+title: Notification categories
+description: Android channels in ComRaid — define them once, send with a category slug, and honour Contact preferences.
+---
+
+On Android 8 and later, notifications live in **channels**. Users can mute a channel or change its sound in system settings. In ComRaid those channels are **categories**.
+
+You define categories in the Dashboard. Each send can name a category. Contacts can turn a category off in their preferences without opting out of all push.
+
+## Set them up
+
+1. Open **Push → Push settings → Android Push Categories**.
+2. Every Project starts with an active default category, `general`.
+3. Click **Add category** when you need separate controls (for example **Orders** and **Promotions**).
+
+| Field | What it does |
+|---|---|
+| **Name** | Shown in Android settings. ComRaid derives the `category` slug from it. |
+| **Importance** | How interruptive the channel is (heads-up vs quiet). |
+| **Sound / lights / vibration** | Channel defaults on new installs. |
+| **Default category** | Used when a send omits `category`. Only one can be default. |
+| **Active** | Sends that use an inactive category are rejected. |
+
+Full Dashboard steps: [Set up push](/dashboard/push-setup#set-up-android-notification-categories).
+
+<Callout type="warn" title="Android locks channel settings on first create">
+Editing sound or importance in ComRaid does not change channels already created on a device. To change them for existing installs, create a new category and switch your sends to it.
+</Callout>
+
+On Android 8+, the **category's** sound is what plays. A sound on an individual Notification is ignored.
+
+## Send with a category
+
+```json
+{
+  "channel": "push",
+  "to": { "external_user_ids": ["user_42"] },
+  "category": "orders",
+  "content": {
+    "push": {
+      "title": "Order shipped",
+      "body": "Track package #8392"
+    }
+  }
+}
+```
+
+- Leave `category` out to use the Project's default.
+- Unknown or inactive category slugs are rejected.
+- The SDK creates matching Android channels on the device when the app runs.
+
+## Contact preferences
+
+A Contact can disable one category and keep others:
+
+```http
+PUT https://api.comraid.io/contacts/user_42
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{
+  "communication_preferences": [
+    { "category": "marketing", "channel": "push", "enabled": false }
+  ]
+}
+```
+
+A later send with `"category": "marketing"` skips that Contact (`preference_disabled`). See [Contacts → Category preferences](/guides/contacts#category-preferences).
+
+## iOS
+
+Categories here are the Android channel model. iOS **action** categories (button sets) are configured separately in the SDKs and Dashboard. See [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).

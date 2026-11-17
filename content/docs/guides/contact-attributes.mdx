@@ -1,66 +1,65 @@
 ---
 title: Contact attributes
-description: Store latest-state audience data on Contacts for targeting and Segments.
+description: Attach your own data to Contacts, such as plan or country, and use it to target Segments.
 ---
 
-## What contact attributes are for
+**Attributes** are key/value data your product attaches to a Contact, such as `plan: premium` or `country: IN`. You use them to build [Segments](/guides/segments), for example "premium users in India".
 
-Contact attributes describe who someone is for messaging: plan, region, stage, or any other latest-state fields your product supplies. Use them to build Segments and target Notifications. They are not delivery or conversion IDs — those belong to [notification attribution](/reference/notification-attribution).
+Attributes describe *who someone is right now*. They aren't for tracking what happened to a Notification. For that, see [Notification attribution](/reference/notification-attribution).
 
-Example: a Contact with `plan=premium` and `region=us-east-1` can match a “premium US” Segment. When that Contact receives a push, ComRaid still injects separate `cr_*` attribution keys into the payload for acknowledgements and product-owned reporting.
+## Set Attributes
 
-## Preferred: upsert with the contact
-
-Send attributes together with the Contact. Keys are free-form. The first time a Project receives a given key, ComRaid registers a project-level attribute definition; later upserts reuse that definition and store the per-Contact value.
+Send them with the Contact, from your server:
 
 ```http
-PUT https://api.comraid.io/contacts/{external_user_id}
+PUT https://api.comraid.io/contacts/user_123
 Authorization: Bearer cr_sk_...
 Content-Type: application/json
 
 {
-  "name": "Jane Doe",
   "attributes": {
     "plan": "premium",
-    "plan_tier": "gold",
-    "region": "us-east-1",
-    "favorite_category": "electronics",
-    "stage": "active_user"
+    "country": "IN",
+    "trial_ends_at": "2026-12-01T00:00:00Z",
+    "lessons_completed": 12
   }
 }
 ```
 
-Successful responses echo the Contact and which attribute keys changed. Full response schemas live in the [API Reference](/reference/api).
+The response shows which keys changed.
 
-## Optional: attributes-only alias
+To update only Attributes, there's also `PUT /contacts/{external_user_id}/attributes` with the same `attributes` object. It also creates the Contact if needed.
 
-If you only need to refresh audience state, you can still call the dedicated endpoint. Prefer the [contact upsert](/guides/contacts) when updating profile and attributes together.
+### From the app
 
-```http
-PUT https://api.comraid.io/contacts/{external_user_id}/attributes
-Authorization: Bearer cr_sk_...
-Content-Type: application/json
+A logged-in app can set Attributes with the SDK's `setAttributes`, for example `ComRaid.setAttributes({ plan: 'premium' })`. It calls `PUT /mobile/subscriptions/{'{id}'}/attributes`. It only works after `login`, since anonymous devices are rejected.
 
-{
-  "attributes": {
-    "plan": "silver"
-  }
-}
-```
-
-## From the mobile app
-
-Logged-in Subscriptions can upsert the same Contact attributes with `PUT /mobile/subscriptions/{id}/attributes` (`mobileSubscriptionUpsertAttributes`) using the App ID and `subscription_credential`. Anonymous Subscriptions are rejected — login first. JWT is not accepted on this call. Semantics match the server attributes-only route above; SDKs expose this as `setAttributes`. See the [API Reference](/reference/api) for the Mobile request body.
+Prefer setting Attributes from your server for anything that matters for billing or permissions. The server is the source of truth, and app values can be changed by the user.
 
 {/* copy-check: /mobile/subscriptions/{'{id}'}/attributes */}
 
-## Behavior
+## How Attributes behave
 
-- Upserts/creates the Contact if needed in the authenticated Project (`external_user_id` from the path).
-- Infers simple types from JSON values: string, number, boolean, datetime string, or JSON.
-- Call again on downgrade, expiry, refund, or any other audience-state change. Unspecified keys are not deleted.
-- Set a key to JSON `null` to **remove** that Attribute (API and mobile `setAttributes`). SDKs that allow nullable values send JSON null the same way.
-- Limits: non-empty keys ≤ 128 characters; values ≤ 4 KB serialized; ≤ 200 keys per Contact. Oversized JSON bodies are rejected (`413 body_too_large`, 1 MB default).
-- The Dashboard segment builder lists attribute keys from project definitions (including keys that currently have no Contact values). Definitions are not seeded — products must supply keys through the API. Combined audience sizes for multiple filters are computed when you preview targeting, not stored ahead of time.
+- **Keys are your choice.** The first time ComRaid sees a key, it adds it to the Project. From then on it appears in the Dashboard's Segment builder.
+- **Types are detected** from the JSON value: string, number, boolean, date (an ISO 8601 string), or JSON.
+- **Updates merge.** Keys you leave out are kept. To remove a key, send it as `null`.
+- **Send changes as they happen**, for example on upgrade, downgrade, refund, or trial expiry, so Segments stay accurate.
 
-Do **not** store purchases, subscriptions, entitlements, refunds, revenue, or order state in ComRaid. Keep those in your product database. Contact attributes are for messaging audience state only.
+| Limit | Value |
+|---|---|
+| Key length | 1 to 128 characters |
+| Value size | 4 KB, as JSON |
+| Keys per Contact | 200 |
+| Request body | 1 MB (`413 body_too_large` if larger) |
+
+## Attributes vs Properties
+
+ComRaid also records **Properties**: facts the SDK collects automatically, such as locale, timezone, app version, OS, and session count. You don't set these yourself, and they're kept separate from your Attributes. Segments can use both. Locale, timezone, and last active are their own rule fields.
+
+## What not to store
+
+Don't use Attributes as your database for purchases, entitlements, revenue, or orders. Keep those in your own system, and copy only what you need for targeting, such as `plan` or `is_subscriber`.
+
+## Reference
+
+Every field and response: [API reference](/reference/api).

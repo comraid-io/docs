@@ -1,31 +1,15 @@
 ---
 title: Android SDK
-description: Register Endpoints and complete Login with the Android SDK.
+description: Add ComRaid push to a native Android app with com.comraid:comraid.
 ---
 
-Native Android SDK for push Subscriptions, remote notification display, delivery ACKs, and local timers. Maven coordinate: `com.comraid:comraid`.
+The Android SDK (`com.comraid:comraid`) registers the phone for push, shows Notifications, links the phone to your logged-in user, and reports deliveries and opens. Source and README: [comraid-android](https://github.com/comraid-io/comraid-android).
 
-Package namespace `com.comraid.android`. Vocabulary: **Endpoint** / **Subscription**, `external_user_id`, Identity verification **JWT** (`login(..., jwt)`), Contact **Attributes**, Subscription **Properties**. Canonical package README: [comraid-android](https://github.com/comraid-io/comraid-android).
-
-Use a publishable App ID (`cr_app_…`) in the mobile SDK. Keep secret API keys (`cr_sk_…`) on your backend only — never ship them in the Android app.
-
-<Callout title="Automatic Properties and sessions">
-On `register` and eligible app foregrounds the SDK sends app/SDK version, OS, model,
-locale, language, IANA timezone and country, and POSTs
-[`/session`](/reference/api/mobile/mobileSubscriptionSession) (debounced ~30 minutes
-since last background). There is no public `session` method — use
-`setDeviceProperties` only to override auto-collected fields.
-</Callout>
-
-Server-side Notification sends (Single send, Broadcast, Multi-send) use Message / Campaign
-HTTP resources (`/messages`, `/campaigns`). Delivery outcomes are
-**sent**, **delivered**, **opened**, **failed**, and **skipped**; Message statuses include
-**scheduled**, **preparing**, **processing**, **completed**, **failed**, and **cancelled**.
-See [Notifications](/guides/notifications) and [API Reference](/reference/api).
+Before you start, [set up push](/dashboard/push-setup) in the Dashboard and copy your **Mobile App ID** (`cr_app_…`). Your app only ever uses this public ID. Secret API keys (`cr_sk_…`) stay on your server.
 
 ## Install
 
-Add `com.comraid:comraid` from Maven Central and Firebase Messaging (the host app owns the Firebase project).
+Add the SDK and Firebase Messaging. Your app keeps its own Firebase project and `google-services.json`.
 
 ```kotlin
 dependencies {
@@ -34,51 +18,55 @@ dependencies {
 }
 ```
 
-Declare `com.comraid.android.internal.ComraidMessagingService` (or a subclass) in the host
-manifest for FCM token rotation (`onPushTokenRefresh`), remote display, and durable
-delivered/opened ACKs. ComRaid never sends an FCM `notification` block on Android: every
-alert Notification is a data message, and this service presents it (title, body, image,
-actions, Category channel, sound, badge, grouping) and enqueues a delivered ACK — including
-when the app is in the background or was swiped closed (as long as the OS delivers FCM).
-Data-only Notifications are never shown. React Native on Android uses the same native
-service. Configure FCM credentials under Push → Push settings → Platforms → **Android — FCM**.
-Related: [Push providers](/get-started/push-providers), [Notifications](/guides/notifications),
-[Acknowledgements](/guides/acknowledgements).
+Declare the SDK's messaging service, `com.comraid.android.internal.ComraidMessagingService` (or your subclass of it), in your manifest. It's the only `FirebaseMessagingService` your app should have. It:
+
+- Picks up new FCM tokens.
+- Shows each Notification with its title, body, image, buttons, category channel, sound, badge, and grouping, even when the app is in the background or was swiped away.
+- Sends delivered and opened [acknowledgements](/guides/acknowledgements).
+
+ComRaid sends every Android Notification as an FCM data message, so the SDK, not the system, draws it. [Data-only Notifications](/guides/notifications#data-only-notifications) are never shown. Your code handles them.
 
 ## Getting started
 
-Configure early in `Application.onCreate` with a publishable App ID (`cr_app_…`). The default
-channel is created here **before** permission / token acquisition (Android 13+), and category
-channels sync in the background. Then request
-permission (or call the non-blocking `register` when already granted) and `login` to bind
-the Subscription to a Contact.
+**1. Configure** in `Application.onCreate` with your Mobile App ID. This creates the default notification channel and syncs your [categories](/dashboard/push-setup#set-up-android-notification-categories) in the background.
 
 ```kotlin
 ComRaid.configure(
   applicationContext,
   ComRaidConfiguration(
     appId = "cr_app_your_id",
-    // apiBaseUrl = "http://10.0.2.2:8080", // optional; default https://api.comraid.io
     smallIconResourceId = R.drawable.ic_notification,
-    // accentColor = 0xFF5474B4.toInt(), // optional tint for SDK-drawn notifications
+    // accentColor = 0xFF5474B4.toInt(), // optional tint
+    // apiBaseUrl = "http://10.0.2.2:8080", // optional; default https://api.comraid.io
   ),
 )
-
-val caps = ComRaid.capabilities(applicationContext)
-// caps.notificationsEnabled, caps.exactAlarmsAvailable
-
-ComRaid.requestPermission(activity) { granted ->
-  if (granted) {
-    ComRaid.login("user_123", jwt = jwtFromYourBackend)
-  }
-}
-// or when permission is already granted:
-ComRaid.register { result ->
-  result.onSuccess {
-    ComRaid.login("user_123", jwt = jwtFromYourBackend)
-  }
-}
 ```
+
+**2. Ask for permission and register.** Android 13+ needs the notification permission. Registering creates an anonymous device you can already send to.
+
+```kotlin
+ComRaid.requestPermission(activity) { granted ->
+  // registers automatically when granted
+}
+// If permission was already granted:
+ComRaid.register { result -> /* … */ }
+```
+
+**3. Log the user in** after they sign in to your app, with your own user ID (`external_user_id`) and a token from your server. New Projects require the token. See [identity verification](/get-started/authentication#identity-verification).
+
+```kotlin
+ComRaid.login("user_123", jwt = jwtFromYourBackend)
+```
+
+Call `ComRaid.logout()` when they sign out.
+
+**4. Test it:** add the phone to [Test devices](/dashboard/test-devices) and use **Test send** in the Dashboard.
+
+<Callout title="Collected automatically">
+The SDK sends app version, SDK version, OS, model, locale, language, timezone, and country when it registers, and records an app session ([`/session`](/reference/api/mobile/mobileSubscriptionSession)) when the app comes to the foreground, at most every ~30 minutes. These power Segments such as **Engaged**. There's no session method to call. Use `setDeviceProperties` only to override a value.
+</Callout>
+
+To send Notifications, use your server: [Notifications](/guides/notifications) or [`@comraid/node`](/sdks/node).
 
 ## Method reference
 
@@ -492,15 +480,20 @@ val pending = ComRaid.pendingSchedules()
 are absent (`null`) when not set — never empty strings. `priority` is always `"high"` or
 `"normal"` on received events (default `"high"` per ADR 0012).
 
-| Field | Type | Source | Platform notes |
-|-------|------|--------|----------------|
-| `imageUrl` | `String?` | `cr_image_url` | Downloaded when the SDK draws the tray item (≤ 5 MB, 10 s). |
-| `subtitle` | `String?` | `cr_subtitle` | Exposed for parity / in-app UI; **never drawn** on Android trays. |
-| `sound` | `String?` | `cr_sound` | Raw name as sent (`chime.wav`, `default`). Used on Android 7 and older only; on 8+ the Category channel decides (ADR 0012). |
-| `badge` | `Int?` (≥ 0) | `cr_badge` | Notification count when the SDK draws. |
-| `threadId` | `String?` | `cr_thread_id` | Notification tag when the SDK draws. |
-| `androidChannelId` | `String?` | `cr_android_channel_id` | Category channel for SDK-drawn items; unknown ids fall back to the default after one sync. |
-| `priority` | `String` (`"high"` \| `"normal"`) | `cr_priority` (else default `"high"`) | Always present on received events. Tray importance on Android 8+ still follows the channel. |
+Every Reserved key (`cr_*`) ComRaid may write into the Push payload — kind, meaning,
+encoding, and per-payload-kind presence — is listed once under
+[Notification attribution](/reference/notification-attribution#reserved-keys).
+Receive events expose the presentation fields below (mapped from those hints); they do not restate the key list.
+
+| Field | Type | Platform notes |
+|-------|------|----------------|
+| `imageUrl` | `String?` | Downloaded when the SDK draws the tray item (≤ 5 MB, 10 s). |
+| `subtitle` | `String?` | Exposed for parity / in-app UI; **never drawn** on Android trays. |
+| `sound` | `String?` | Raw name as sent (`chime.wav`, `default`). Used on Android 7 and older only; on 8+ the Category channel decides (ADR 0012). |
+| `badge` | `Int?` (≥ 0) | Notification count when the SDK draws. |
+| `threadId` | `String?` | Notification tag when the SDK draws. |
+| `androidChannelId` | `String?` | Category channel for SDK-drawn items; unknown ids fall back to the default after one sync. |
+| `priority` | `String` (`"high"` \| `"normal"`) | Always present on received events (default `"high"`). Tray importance on Android 8+ still follows the channel. |
 
 `data` stays sender keys only — reserved `cr_*` keys (including `cr_subtitle`) are stripped.
 `presentNotification(event)` uses these fields; see the method above.
