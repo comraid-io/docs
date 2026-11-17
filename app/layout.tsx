@@ -1,6 +1,7 @@
 import {RootProvider} from 'fumadocs-ui/provider/next';
 import {Geist, Geist_Mono} from 'next/font/google';
 import {ClarityInit} from '@/components/clarity-init';
+import {CookieConsent} from '@/components/cookie-consent';
 import './global.css';
 
 const geist = Geist({
@@ -23,6 +24,7 @@ export default function Layout({children}: LayoutProps<'/'>) {
 			<body className="flex min-h-screen flex-col font-sans antialiased">
 				<ClarityInit />
 				<RootProvider>{children}</RootProvider>
+				<CookieConsent />
 			</body>
 		</html>
 	);

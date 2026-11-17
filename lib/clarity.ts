@@ -14,9 +14,24 @@ export function shouldInitClarity(isProd: boolean, projectId: string | undefined
 }
 
 /**
- * Inject the Clarity tag. Consent is set before the script loads and cookies stay
- * off (denied), so no banner is needed. Balanced masking is a Clarity project
- * setting, not something this code controls.
+ * Tell Clarity what the visitor chose. Clarity only writes cookies once consent is
+ * granted; until then it stays in its denied (cookie-free) state.
+ */
+export function setClarityConsent(granted: boolean): void {
+	if (typeof window === 'undefined' || !window.clarity) {
+		return;
+	}
+	const value = granted ? 'granted' : 'denied';
+	window.clarity('consentv2', {
+		ad_Storage: value,
+		analytics_Storage: value,
+	});
+}
+
+/**
+ * Inject the Clarity tag. Consent is set (denied) before the script loads, so nothing
+ * is stored until the visitor accepts in the cookie banner. Balanced masking is a
+ * Clarity project setting, not something this code controls.
  */
 export function loadClarity(projectId: string): void {
 	const id = projectId.trim();
@@ -50,10 +65,12 @@ export function loadClarity(projectId: string): void {
 	document.head.appendChild(script);
 }
 
-/** Production builds only; no-op when NEXT_PUBLIC_CLARITY_PROJECT_ID is unset. */
+/** Clarity project "ComRaid Docs". The id is public (it ships in the page), so it lives in code. */
+const CLARITY_PROJECT_ID = 'zb13v7pdfs';
+
+/** Production builds only. */
 export function initClarity(): void {
-	const projectId = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID;
-	if (projectId && shouldInitClarity(process.env.NODE_ENV === 'production', projectId)) {
-		loadClarity(projectId);
+	if (shouldInitClarity(process.env.NODE_ENV === 'production', CLARITY_PROJECT_ID)) {
+		loadClarity(CLARITY_PROJECT_ID);
 	}
 }
