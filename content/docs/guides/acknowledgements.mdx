@@ -48,7 +48,10 @@ Receiving a push never counts as opened by itself. If the user never interacts w
 
 ## Acknowledge over HTTP
 
-For custom clients without an SDK. Every push carries `cr_delivery_id` and `cr_attribution_token` in its data. Use them to call:
+For custom clients without an SDK. Every Delivery Push payload carries
+`cr_delivery_id` and `cr_attribution_token` (see the full Reserved-key table under
+[Notification attribution](/reference/notification-attribution#reserved-keys)).
+Use them to call:
 
 ```http
 POST https://api.comraid.io/deliveries/{cr_delivery_id}/delivered

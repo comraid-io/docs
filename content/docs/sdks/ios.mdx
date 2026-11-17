@@ -700,15 +700,20 @@ Optional fields are absent (`nil`) when not set — never empty strings.
 `priority` is always `"high"` or `"normal"` on received events (default
 `"high"`).
 
-| Field | Type | Source | Platform notes |
-|-------|------|--------|----------------|
-| `imageUrl` | `String?` | `cr_image_url` | Attached on present / NSE enrich (≤ 5 MB, 10 s). OS-drawn alerts need a [Notification Service Extension](/guides/ios-images-and-action-buttons). |
-| `subtitle` | `String?` | `cr_subtitle`, else `aps.alert.subtitle` | Drawn on iOS (system alert and `presentNotification`). |
-| `sound` | `String?` | `cr_sound`, else `aps.sound` | Raw value as sent (`chime.caf`, `default`). |
-| `badge` | `Int?` (≥ 0) | `cr_badge`, else `aps.badge` | App icon badge. |
-| `threadId` | `String?` | `cr_thread_id`, else `aps.thread-id` | Thread grouping. |
-| `androidChannelId` | `String?` | `cr_android_channel_id` | Present when sent (cross-platform parity); not drawn on iOS. |
-| `priority` | `String` (`"high"` \| `"normal"`) | `cr_priority`, else optional `aps` priority hint; default `"high"` | Always present on received events. |
+Every Reserved key (`cr_*`) ComRaid may write into the Push payload — kind, meaning,
+encoding, and per-payload-kind presence — is listed once under
+[Notification attribution](/reference/notification-attribution#reserved-keys).
+Receive events expose the presentation fields below (mapped from those hints and matching `aps` fields where APNs alert keeps presentation in `aps`); they do not restate the key list.
+
+| Field | Type | Platform notes |
+|-------|------|----------------|
+| `imageUrl` | `String?` | Attached on present / NSE enrich (≤ 5 MB, 10 s). OS-drawn alerts need a [Notification Service Extension](/guides/ios-images-and-action-buttons). |
+| `subtitle` | `String?` | From the Push payload or `aps.alert.subtitle`. Drawn on iOS (system alert and `presentNotification`). |
+| `sound` | `String?` | From the Push payload or `aps.sound`. Raw value as sent (`chime.caf`, `default`). |
+| `badge` | `Int?` (≥ 0) | From the Push payload or `aps.badge`. App icon badge. |
+| `threadId` | `String?` | From the Push payload or `aps.thread-id`. Thread grouping. |
+| `androidChannelId` | `String?` | Present when sent (cross-platform parity); not drawn on iOS. |
+| `priority` | `String` (`"high"` \| `"normal"`) | Always present on received events (default `"high"`). |
 
 `data` stays sender keys only — reserved `cr_*` keys (including `cr_subtitle`)
 are stripped. `presentNotification(event)` uses these fields; see the method

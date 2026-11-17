@@ -971,7 +971,7 @@ for (const spec of dashboardPageSpecs) {
 		const t = attribution.text;
 		for (const h2 of [
 			'Not the same as contact attributes',
-			'Injected payload keys',
+			'Reserved keys',
 			'Product-owned conversions',
 		]) {
 			if (!hasMarkdownHeading(t, h2)) {
@@ -983,6 +983,8 @@ for (const spec of dashboardPageSpecs) {
 			'cr_delivery_id',
 			'cr_attribution_token',
 			'cr_message_recipient_id',
+			'Presentation hint',
+			'Attribution key',
 			'/guides/contact-attributes',
 			'/guides/acknowledgements',
 			'/deliveries/',
@@ -990,6 +992,29 @@ for (const spec of dashboardPageSpecs) {
 			if (!t.includes(needle)) {
 				fail(`reference/notification-attribution.mdx must document ${needle}`);
 			}
+		}
+	}
+}
+
+// Ticket npc-06: SDK pages + acknowledgements link to the single Reserved-key table.
+{
+	for (const suffix of [
+		'sdks/android.mdx',
+		'sdks/ios.mdx',
+		'sdks/react-native.mdx',
+		'guides/acknowledgements.mdx',
+	]) {
+		const page = pageBySuffix(pages, suffix);
+		if (!page) {
+			fail(`content/docs/${suffix} missing`);
+			continue;
+		}
+		if (page.stub) continue;
+		if (
+			!hasDocsLink(page.text, '/reference/notification-attribution') &&
+			!page.text.includes('/reference/notification-attribution')
+		) {
+			fail(`${suffix} must link to /reference/notification-attribution Reserved-key table`);
 		}
 	}
 }

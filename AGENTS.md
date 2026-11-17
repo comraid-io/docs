@@ -31,6 +31,13 @@ Keep docs copy consistent with [`../planning/GLOSSARY.md`](../planning/GLOSSARY.
 - API Reference: Fumadocs OpenAPI under `/reference/api/...` (no Scalar)
 - Do not invent API shapes that disagree with the server OpenAPI
 
+## Push payload contract
+
+- Authoritative contract: sibling `planning/contracts/push-payload/contract.json` (ADR 0017)
+- Vendored copy: `contracts/push-payload/contract.json` (committed; CI reads only this)
+- Sync with `pnpm run sync:push-payload-contract` (or `COMRAID_PLANNING_ROOT`); locally run `pnpm run sync:push-payload-contract -- --check` after a contract change
+- The single Reserved-key table lives on `/reference/notification-attribution`; `check:push-payload-contract` (in `check:all`) asserts it matches the vendored copy. SDK pages and acknowledgements link there instead of listing keys.
+
 ## Local workflow
 
 ```bash
@@ -50,7 +57,7 @@ pnpm run check:all
 pnpm run build
 ```
 
-`check:all` covers OpenAPI sync/validate, router coverage, contract examples, MDX copy/glossary consistency, OpenAPI Reference operation coverage, stub IA routes, shipping-path (no Vite/Scalar leftovers), and Cloudflare OpenNext deploy-path shape.
+`check:all` covers OpenAPI sync/validate, router coverage, contract examples, Push payload Reserved-key table vs vendored contract, MDX copy/glossary consistency, OpenAPI Reference operation coverage, stub IA routes, shipping-path (no Vite/Scalar leftovers), and Cloudflare OpenNext deploy-path shape.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
