@@ -48,12 +48,13 @@ Default limits per project + IP, per one-minute window:
 | POST | `/mobile/subscriptions/{id}/opt-out` | 30 / min |
 | POST | `/mobile/subscriptions/{id}/opt-in` | 30 / min |
 | PUT | `/mobile/subscriptions/{id}/attributes` | 30 / min |
+| GET | `/mobile/subscriptions/{id}/in-app-messages` | Per-IP guard only (300 / min) |
 
-Token rotation shares the subscribe bucket (30 / min). Session has its own bucket (6 / min; the SDK calls it at most once per foreground, debounced to about every 30 minutes). Login is stricter (20 / min). Product API key routes and Dashboard session APIs are not covered by these mobile limits.
+Token rotation shares the subscribe bucket (30 / min). Session has its own bucket (6 / min; the SDK calls it at most once per foreground, debounced to about every 30 minutes). Login is stricter (20 / min). The In-app fetch has no bucket of its own: the SDK calls it once per app foreground, and only the per-IP guard (300 / min per client IP, before the App ID lookup) applies. Product API key routes and Dashboard session APIs are not covered by these mobile limits.
 
 ### Delivery acknowledgements
 
-Delivered and opened acknowledgements are limited to 300 / min per App ID and IP. Full request and response schemas for every Mobile operation live in the [API Reference](/reference/api).
+Delivered, opened and dismissed acknowledgements are limited to 300 / min per App ID and IP. Full request and response schemas for every Mobile operation live in the [API Reference](/reference/api).
 
 ## Over-limit response
 

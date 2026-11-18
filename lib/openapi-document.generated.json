@@ -347,7 +347,7 @@
 					"Contacts"
 				],
 				"summary": "Set or clear Opted out for a Channel",
-				"description": "Opted out is a hard gate per Contact per Channel. Setting opted_out true records the opt-out; false clears it (opt-in). Only push is supported in V1.\n",
+				"description": "Opted out is a hard gate per Contact per Channel. Setting opted_out true records the opt-out; false clears it (opt-in). Supported channels are `push` and `in_app`; the two opt-outs are independent.\n",
 				"operationId": "putContactChannelOptOut",
 				"parameters": [
 					{
@@ -360,7 +360,8 @@
 						"schema": {
 							"type": "string",
 							"enum": [
-								"push"
+								"push",
+								"in_app"
 							]
 						}
 					}
@@ -540,7 +541,8 @@
 								"processing",
 								"completed",
 								"failed",
-								"cancelled"
+								"cancelled",
+								"active"
 							]
 						},
 						"description": "Filter by Message status. `draft` returns only non-archived Drafts. Other values never include drafts. Omit for Push history.\n"
@@ -1073,8 +1075,8 @@
 				"tags": [
 					"Messages"
 				],
-				"summary": "Cancel a Message while scheduled, preparing, or processing",
-				"description": "Cancels a Message while it is `scheduled`, `preparing`, or `processing`.\nDeliveries not yet offered to the Provider become `skipped` with reason\n`cancelled`; Deliveries already sent stay sent. A finished Message\n(`completed`, `failed`, or already `cancelled`) returns 409.\n",
+				"summary": "Cancel a Message while scheduled, preparing, processing, or active",
+				"description": "Cancels a Message while it is `scheduled`, `preparing`, `processing`, or `active` (an in-app Message).\nDeliveries not yet offered to the Provider become `skipped` with reason\n`cancelled`; Deliveries already sent stay sent. A finished Message\n(`completed`, `failed`, or already `cancelled`) returns 409.\n",
 				"operationId": "cancelMessage",
 				"parameters": [
 					{
@@ -1617,13 +1619,70 @@
 				}
 			}
 		},
+		"/deliveries/{id}/dismissed": {
+			"post": {
+				"tags": [
+					"Deliveries"
+				],
+				"summary": "Mark an In-app message dismissed",
+				"description": "Records that the user dismissed an In-app message. Only valid for `in_app` Deliveries (409 otherwise). A dismissal implies the message was shown, so it also sets the delivered timestamp, and it never overwrites a click. Repeat acks return 200 and keep the first dismissal time. The ack window is 30 days from the latest offer of the message to the install, or from the impression once one is recorded. Click and dismiss are not exclusive: a clicked message can also be dismissed. SDKs drop 4xx responses from the ack queue.\n",
+				"operationId": "markDeliveryDismissed",
+				"security": [],
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/DeliveryId"
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/DeliveryAck"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Acknowledged. Body `status` is the stored Delivery status."
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "The Delivery is skipped or failed, or is not an in-app Delivery",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"410": {
+						"description": "Acknowledgement window expired, or the Project is deleted",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
 		"/deliveries/{id}/opened": {
 			"post": {
 				"tags": [
 					"Deliveries"
 				],
 				"summary": "Mark delivery opened",
-				"description": "Records that the device opened the Notification (optionally with an action button). Acks are accepted for 30 days after `sent_at` (or Delivery creation when unsent). Repeat acks return 200 with the stored status. Unknown `action_id` values return 400. SDKs drop 4xx responses from the ack queue.\n",
+				"description": "Records that the device opened the Notification (optionally with an action button). Acks are accepted for 30 days after `sent_at` (or Delivery creation when unsent). Repeat acks return 200 with the stored status. Unknown `action_id` values return 400. For an `in_app` Delivery the `action_id` is one of the message's button ids (a click), and the delivered ack is the impression. SDKs drop 4xx responses from the ack queue.\n",
 				"operationId": "markDeliveryOpened",
 				"security": [],
 				"parameters": [
@@ -2030,6 +2089,78 @@
 				}
 			}
 		},
+		"/mobile/subscriptions/{id}/in-app-messages": {
+			"get": {
+				"tags": [
+					"Mobile"
+				],
+				"summary": "List the In-app messages this install may show now",
+				"description": "Returns the active In-app messages whose display window is open, whose audience\n(Segment or Single send) includes this install's Contact, that the Contact has not\nalready seen on any install, and only while the Contact is not opted out of the\n`in_app` Channel. Push permission, push opt-out and push Provider state are never\nconsulted. The first time a message is offered, a Delivery is created for this install;\n`delivery_id` and `attribution_token` are what the SDK sends to the delivery ACK routes.\nAn impression is recorded with the `delivered` ACK and stops the message being offered to\nany install of the Contact (two installs fetching at the same moment before either\nrecords an impression can both be offered it). Clicks go to `POST /deliveries/{id}/opened`\nwith the button's `action_id`, and dismissals to `POST /deliveries/{id}/dismissed`. The\ntoken is the same on every fetch.\nSend the Subscription credential in the `X-ComRaid-Subscription-Credential` header.\nMissing or wrong credential returns 401; inactive Subscriptions return 409\n(`subscription_inactive`). Returns 503 (`not_configured`) when the server has no\n`COMRAID_INAPP_ATTRIBUTION_KEY`. Supports `ETag` and `If-None-Match` (304).\n",
+				"operationId": "mobileSubscriptionInAppMessages",
+				"security": [
+					{
+						"appId": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"name": "X-ComRaid-Subscription-Credential",
+						"in": "header",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Eligible messages, oldest first (the SDK shows at most one per session)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": [
+										"messages"
+									],
+									"properties": {
+										"messages": {
+											"type": "array",
+											"items": {
+												"$ref": "#/components/schemas/MobileInAppMessage"
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"304": {
+						"description": "Not modified"
+					},
+					"401": {
+						"description": "Missing or invalid Subscription credential"
+					},
+					"404": {
+						"description": "Subscription not found"
+					},
+					"409": {
+						"description": "Subscription is inactive"
+					},
+					"503": {
+						"description": "In-app messages are not configured on the server"
+					}
+				}
+			}
+		},
 		"/mobile/subscriptions/{id}/session": {
 			"post": {
 				"tags": [
@@ -2201,7 +2332,7 @@
 					"Mobile"
 				],
 				"summary": "Opt the Contact out of a Channel",
-				"description": "Records Opted out for the Subscription's Contact on the given Channel (push in V1).\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\n",
+				"description": "Records Opted out for the Subscription's Contact on the given Channel (`push` or `in_app`).\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\n",
 				"operationId": "mobileSubscriptionOptOut",
 				"security": [
 					{
@@ -3450,6 +3581,148 @@
 					}
 				}
 			},
+			"MobileInAppMessage": {
+				"type": "object",
+				"required": [
+					"id",
+					"layout",
+					"title",
+					"body",
+					"buttons"
+				],
+				"description": "A real message carries `delivery_id` and `attribution_token`. A Test send to a Test device has `test: true` and neither field: the SDK shows it and makes no ACKs. It is delivered once and expires after an hour.\n",
+				"properties": {
+					"id": {
+						"type": "string",
+						"format": "uuid",
+						"description": "Message id (the Test send id when `test` is true)"
+					},
+					"test": {
+						"type": "boolean",
+						"description": "True for a Dashboard Test send. Omitted otherwise."
+					},
+					"delivery_id": {
+						"type": "string",
+						"format": "uuid",
+						"description": "Absent when `test` is true."
+					},
+					"attribution_token": {
+						"type": "string",
+						"description": "Send with the delivery ACK routes. Absent when `test` is true."
+					},
+					"layout": {
+						"type": "string",
+						"enum": [
+							"modal",
+							"banner_top",
+							"banner_bottom",
+							"fullscreen"
+						]
+					},
+					"title": {
+						"type": "string"
+					},
+					"body": {
+						"type": "string"
+					},
+					"image_url": {
+						"type": "string"
+					},
+					"buttons": {
+						"type": "array",
+						"maxItems": 2,
+						"items": {
+							"type": "object",
+							"required": [
+								"id",
+								"label"
+							],
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"label": {
+									"type": "string"
+								},
+								"deep_link": {
+									"type": "string"
+								}
+							}
+						}
+					},
+					"start_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"end_at": {
+						"type": "string",
+						"format": "date-time"
+					}
+				}
+			},
+			"InAppContent": {
+				"type": "object",
+				"required": [
+					"title",
+					"body",
+					"layout"
+				],
+				"description": "Content of an In-app message, drawn by the SDK in a native layout or handed to the host app's Presenter. Buttons carry an `id` the SDK reports when clicked; the host app routes `deep_link`.\n",
+				"properties": {
+					"title": {
+						"type": "string"
+					},
+					"body": {
+						"type": "string"
+					},
+					"layout": {
+						"type": "string",
+						"enum": [
+							"modal",
+							"banner_top",
+							"banner_bottom",
+							"fullscreen"
+						]
+					},
+					"image_url": {
+						"type": "string",
+						"description": "Optional http(s) image URL."
+					},
+					"buttons": {
+						"type": "array",
+						"maxItems": 2,
+						"description": "At most 2 buttons. Ids must be unique within the message.",
+						"items": {
+							"type": "object",
+							"required": [
+								"id",
+								"label"
+							],
+							"properties": {
+								"id": {
+									"type": "string"
+								},
+								"label": {
+									"type": "string"
+								},
+								"deep_link": {
+									"type": "string"
+								}
+							}
+						}
+					},
+					"start_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Optional. The message is not shown before this time."
+					},
+					"end_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Optional. Must be after `start_at`. The message is not shown after this time."
+					}
+				}
+			},
 			"MessageCreate": {
 				"type": "object",
 				"required": [
@@ -3461,14 +3734,15 @@
 					"draft": {
 						"type": "boolean",
 						"default": false,
-						"description": "When true, save as a Draft (`status: draft`) instead of sending. Segment may be empty. Limited to push Broadcast Everyone or segment_id.\n"
+						"description": "When true, save as a Draft (`status: draft`) instead of sending. Segment may be empty. Limited to Broadcast Everyone or segment_id, for `push` or `in_app`.\n"
 					},
 					"channel": {
 						"type": "string",
 						"enum": [
-							"push"
+							"push",
+							"in_app"
 						],
-						"description": "Required. Only push is accepted in V1."
+						"description": "Required. `push` sends a Notification through FCM or APNs. `in_app` creates an In-app message with `content.in_app`: it creates no Deliveries at create (one is created for each install when the SDK first fetches it), is `active` from create until cancelled, and is fetched by the SDKs. `send_at` and `send_at_local` are rejected for `in_app`; use `content.in_app.start_at` and `end_at`. Push-only fields (`priority`, `ttl`, `collapse_key`, `data`, `data_only`) are also rejected. Cancelling an `active` in-app Message ends it.\n"
 					},
 					"to": {
 						"type": "object",
@@ -3532,10 +3806,11 @@
 					},
 					"content": {
 						"type": "object",
-						"required": [
-							"push"
-						],
+						"description": "Send `push` for channel `push`, or `in_app` for channel `in_app`.",
 						"properties": {
+							"in_app": {
+								"$ref": "#/components/schemas/InAppContent"
+							},
 							"push": {
 								"type": "object",
 								"description": "Push Content. When `data_only` is false or omitted, `title` and `body` are required. When `data_only` is true, top-level Message `data` must be a non-empty object; `title`/`body` are optional app hints and actions remain allowed. The Provider does not present system tray UI for data-only.\n",
@@ -3624,8 +3899,10 @@
 					"channel": {
 						"type": "string",
 						"enum": [
-							"push"
-						]
+							"push",
+							"in_app"
+						],
+						"description": "A Draft's channel cannot be changed (409)."
 					},
 					"targeting": {
 						"$ref": "#/components/schemas/TargetingSpec"
@@ -3670,10 +3947,11 @@
 					},
 					"content": {
 						"type": "object",
-						"required": [
-							"push"
-						],
+						"description": "Send `push` for a push Draft, or `in_app` for an in-app Draft.",
 						"properties": {
+							"in_app": {
+								"$ref": "#/components/schemas/InAppContent"
+							},
 							"push": {
 								"type": "object",
 								"properties": {
@@ -3777,7 +4055,8 @@
 							"processing",
 							"completed",
 							"failed",
-							"cancelled"
+							"cancelled",
+							"active"
 						]
 					},
 					"delivery_count": {
@@ -4116,6 +4395,10 @@
 					"opened": {
 						"type": "integer"
 					},
+					"dismissed": {
+						"type": "integer",
+						"description": "In-app messages only: Deliveries the user dismissed. Always 0 for push."
+					},
 					"total": {
 						"type": "integer"
 					},
@@ -4422,7 +4705,8 @@
 							"processing",
 							"completed",
 							"failed",
-							"cancelled"
+							"cancelled",
+							"active"
 						]
 					},
 					"status_summary": {
