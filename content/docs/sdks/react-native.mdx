@@ -379,6 +379,31 @@ await ComRaid.acknowledgeOpened(deliveryId, attributionToken, 'accept');
 await ComRaid.flushAcks();
 ```
 
+### Live activities
+
+A [Live activity](/guides/live-activities) is one thing on the lock screen that your server updates for hours. On Android the native SDK draws it as an ongoing live update and React Native needs no code. On iPhone the Live Activity is Swift code (its `ActivityAttributes` and Widget Extension), so JavaScript cannot define or start one: start it from a short Swift snippet in your iOS app and pass it to the iOS SDK.
+
+```swift
+let activity = try Activity.request(
+  attributes: DeliveryAttributes(orderId: "order_8392"),
+  content: .init(state: .init(status: "preparing"), staleDate: nil),
+  pushType: .token
+)
+await ComRaid.shared.trackActivity(activity, id: "order_8392", type: "delivery")
+```
+
+Call `trackRunningActivities(of:type:id:)` once at app launch to re-attach to activities that are still running. Both are documented in the [iOS SDK](/sdks/ios#live-activities). iOS needs `NSSupportsLiveActivities` in `Info.plist`, a Widget Extension, and iOS 16.2 or later.
+
+#### `listActivities(): Promise<{ id: string; type: string }[]>`
+
+The Live activities the native SDK is tracking or showing on this device: on iOS the activities you passed to `trackActivity`, on Android the live updates showing now.
+
+#### `endActivity(id: string): Promise<boolean>`
+
+End one of them from your app. It is removed at once and ComRaid is told it ended on this device. Resolves `false` when that id is not tracked or showing. The activity goes on for the Contact's other devices until your server ends it.
+
+**Native SDK version:** Live activities need Android and iOS SDK releases that include them. An older native SDK does not compile against this bridge.
+
 ### Local schedule and timers
 
 Local notifications only — not server Message / Campaign sends. Prefer ComRaid

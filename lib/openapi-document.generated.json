@@ -37,6 +37,9 @@
 			"name": "Segments"
 		},
 		{
+			"name": "Activities"
+		},
+		{
 			"name": "Media"
 		},
 		{
@@ -717,6 +720,260 @@
 					},
 					"422": {
 						"$ref": "#/components/responses/ValidationError"
+					}
+				}
+			}
+		},
+		"/activities": {
+			"post": {
+				"tags": [
+					"Activities"
+				],
+				"summary": "Start a Live activity",
+				"description": "Starts a Live activity for one Contact: one thing on the lock screen that changes for\nhours (an iOS Live Activity, an Android live update). It is not a Message and creates no\nDeliveries. Name it yourself with `activity_id` (for example an order id) and\n`activity_type`; starting the same activity again returns it unchanged with 200 and\nsends nothing. The activity reaches every install of the Contact.\n\nAndroid installs are started from here: the server sends a data-only FCM message and the\nSDK draws an ongoing notification from the `android` block. An iOS activity is started by\nthe app with Apple's API and the SDK reports its update token; an `ios` block here sends\nnothing until that token exists.\n\nAn activity lives at most 8 hours; `ends_at` can shorten that, never extend it. A Contact\nOpted out of push receives nothing (the activity is still created and the skipped result\nis recorded).\n",
+				"operationId": "startActivity",
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ActivityStart"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The activity already existed and is returned unchanged.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Activity"
+								}
+							}
+						}
+					},
+					"201": {
+						"description": "Started",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Activity"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"description": "No Contact has that `external_user_id`.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "`activity_id` is already used for a different Contact or `activity_type` (`activity_conflict`).\n",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					}
+				}
+			},
+			"get": {
+				"tags": [
+					"Activities"
+				],
+				"summary": "List Live activities",
+				"description": "Most recently changed first. Activities whose time has run out are listed as `expired`.",
+				"operationId": "listActivities",
+				"parameters": [
+					{
+						"name": "status",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"active",
+								"ended",
+								"expired"
+							]
+						}
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 200,
+							"default": 50
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Activities",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ActivityList"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					}
+				}
+			}
+		},
+		"/activities/{activity_id}": {
+			"get": {
+				"tags": [
+					"Activities"
+				],
+				"summary": "Get a Live activity",
+				"description": "The activity with its devices and every update, oldest first. Each update lists, per device, only what the push service said (`accepted`, `failed`, `invalid_token` or `skipped`). Neither platform confirms that a lock screen was redrawn, so there are no delivered or opened counts.\n",
+				"operationId": "getActivity",
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/ActivityId"
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Activity",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ActivityDetail"
+								}
+							}
+						}
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/activities/{activity_id}/updates": {
+			"post": {
+				"tags": [
+					"Activities"
+				],
+				"summary": "Update a Live activity",
+				"description": "Sends a new state to the activity's devices. One call updates both platforms: the `ios`\nblock goes to iPhones through Apple's `liveactivity` push, the `android` block to Android\ninstalls. A block for a platform the Contact does not use is ignored. At least one block is\nrequired.\n\nUpdates default to normal priority. `priority: high` is opt-in: Apple limits high-priority\nLive Activity updates and may throttle them silently.\n\nAt most 12 updates per activity per minute (429 with `Retry-After`). An activity that has\nended or expired returns 409 (`activity_not_active`).\n",
+				"operationId": "updateActivity",
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/ActivityId"
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ActivityUpdate"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Sent",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Activity"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"$ref": "#/components/responses/Error"
+					},
+					"429": {
+						"$ref": "#/components/responses/Error"
+					},
+					"503": {
+						"$ref": "#/components/responses/Error"
+					}
+				}
+			}
+		},
+		"/activities/{activity_id}/end": {
+			"post": {
+				"tags": [
+					"Activities"
+				],
+				"summary": "End a Live activity",
+				"description": "Sends the final state and ends the activity. On iOS `ios.dismissal_date` says when the ended activity leaves the lock screen. Ending an activity that has already ended or expired changes and sends nothing and returns 200. The blocks are optional here.\n",
+				"operationId": "endActivity",
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/ActivityId"
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/ActivityEnd"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Ended",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Activity"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
 					}
 				}
 			}
@@ -2335,6 +2592,144 @@
 				}
 			}
 		},
+		"/mobile/subscriptions/{id}/activities/{activity_id}/token": {
+			"put": {
+				"tags": [
+					"Mobile"
+				],
+				"summary": "Register or rotate a Live activity update token (iOS)",
+				"description": "The iOS SDK calls this when the app starts a Live Activity, and again whenever Apple rotates\nthe activity's push token. `update_token` is Apple's per-activity token, not the device\ntoken. If the server has not heard of `activity_id` yet, the activity is created for the\nSubscription's Contact, so the app or the server can start it first. Registering again\nrevives a device that had ended.\n\nRequires App ID auth and a valid subscription credential. The Contact must be logged in.\nOnly iOS installs have update tokens. An activity that has ended or expired returns 409\n(`activity_not_active`); an `activity_id` already used for a different Contact or\n`activity_type` returns 409 (`activity_conflict`). A Contact can hold at most 50 active\nactivities; creating more returns 429 (`too_many_activities`). Limited to 60 requests per\nproject and IP per minute.\n",
+				"operationId": "mobileSubscriptionActivityToken",
+				"security": [
+					{
+						"appId": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"$ref": "#/components/parameters/ActivityId"
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/MobileActivityTokenRequest"
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "Registered",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Activity"
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"403": {
+						"$ref": "#/components/responses/Error"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"$ref": "#/components/responses/Error"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimited"
+					}
+				}
+			}
+		},
+		"/mobile/subscriptions/{id}/activities/{activity_id}/ended": {
+			"post": {
+				"tags": [
+					"Mobile"
+				],
+				"summary": "Report a Live activity is over on this install",
+				"description": "The SDKs call this when the user dismisses the activity (Android) or it ends on the device\n(iOS). Only this install stops receiving updates; the activity goes on for the Contact's\nother installs until it is ended through the API or expires. Reporting again is fine.\nAn Android install that has not joined yet and reports first stays out of the activity.\n\nRequires App ID auth and a valid subscription credential. The Contact must be logged in.\n",
+				"operationId": "mobileSubscriptionActivityEnded",
+				"security": [
+					{
+						"appId": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					},
+					{
+						"$ref": "#/components/parameters/ActivityId"
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/MobileActivityEndedRequest"
+							}
+						}
+					}
+				},
+				"responses": {
+					"204": {
+						"description": "Recorded"
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"403": {
+						"$ref": "#/components/responses/Error"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"description": "The Subscription is inactive (`subscription_inactive`).",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimited"
+					}
+				}
+			}
+		},
 		"/mobile/subscriptions/{id}/attributes": {
 			"put": {
 				"tags": [
@@ -2460,6 +2855,15 @@
 					"type": "string",
 					"format": "uuid"
 				}
+			},
+			"ActivityId": {
+				"name": "activity_id",
+				"in": "path",
+				"required": true,
+				"description": "Your own id for the Live activity, as given when it was started.",
+				"schema": {
+					"type": "string"
+				}
 			}
 		},
 		"responses": {
@@ -2569,6 +2973,388 @@
 			}
 		},
 		"schemas": {
+			"MobileActivityTokenRequest": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"subscription_credential",
+					"activity_type",
+					"update_token"
+				],
+				"properties": {
+					"subscription_credential": {
+						"type": "string"
+					},
+					"activity_type": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9._:-]{1,64}$"
+					},
+					"update_token": {
+						"type": "string",
+						"maxLength": 512,
+						"description": "Apple's per-activity push token."
+					}
+				}
+			},
+			"MobileActivityEndedRequest": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"subscription_credential",
+					"reason"
+				],
+				"properties": {
+					"subscription_credential": {
+						"type": "string"
+					},
+					"reason": {
+						"type": "string",
+						"enum": [
+							"dismissed",
+							"ended"
+						]
+					}
+				}
+			},
+			"ActivityIOS": {
+				"type": "object",
+				"additionalProperties": false,
+				"description": "What the host app's widget receives through Apple's Live Activity push. Only these fields are accepted.\n",
+				"properties": {
+					"content_state": {
+						"type": "object",
+						"additionalProperties": true,
+						"description": "Your own JSON; your widget decodes it. At most 3,500 bytes. Required to be an object when present.\n"
+					},
+					"alert": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"title",
+							"body"
+						],
+						"description": "Optional. Makes the phone sound or show a banner for this update.",
+						"properties": {
+							"title": {
+								"type": "string"
+							},
+							"body": {
+								"type": "string"
+							}
+						}
+					},
+					"stale_date": {
+						"type": "string",
+						"format": "date-time",
+						"description": "When the widget should look out of date."
+					},
+					"relevance_score": {
+						"type": "number",
+						"minimum": 0,
+						"description": "Which activity the Dynamic Island favours."
+					},
+					"dismissal_date": {
+						"type": "string",
+						"format": "date-time",
+						"description": "End only. When the ended activity leaves the lock screen."
+					}
+				}
+			},
+			"ActivityAndroid": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"title",
+					"body"
+				],
+				"description": "What the Android SDK draws as an ongoing live update.",
+				"properties": {
+					"title": {
+						"type": "string",
+						"maxLength": 200
+					},
+					"body": {
+						"type": "string",
+						"maxLength": 500
+					},
+					"progress": {
+						"type": "integer",
+						"minimum": 0,
+						"maximum": 100
+					},
+					"status_text": {
+						"type": "string",
+						"maxLength": 100
+					}
+				}
+			},
+			"ActivityStart": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"activity_id",
+					"activity_type",
+					"external_user_id"
+				],
+				"properties": {
+					"activity_id": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9._:-]{1,128}$"
+					},
+					"activity_type": {
+						"type": "string",
+						"pattern": "^[A-Za-z0-9._:-]{1,64}$"
+					},
+					"external_user_id": {
+						"type": "string"
+					},
+					"ends_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "Optional. Must be in the future and within 8 hours."
+					},
+					"priority": {
+						"type": "string",
+						"enum": [
+							"normal",
+							"high"
+						],
+						"default": "normal"
+					},
+					"ios": {
+						"$ref": "#/components/schemas/ActivityIOS"
+					},
+					"android": {
+						"$ref": "#/components/schemas/ActivityAndroid"
+					}
+				}
+			},
+			"ActivityUpdate": {
+				"type": "object",
+				"additionalProperties": false,
+				"description": "At least one of `ios` or `android` is required.",
+				"properties": {
+					"priority": {
+						"type": "string",
+						"enum": [
+							"normal",
+							"high"
+						],
+						"default": "normal"
+					},
+					"ios": {
+						"$ref": "#/components/schemas/ActivityIOS"
+					},
+					"android": {
+						"$ref": "#/components/schemas/ActivityAndroid"
+					}
+				}
+			},
+			"ActivityEnd": {
+				"type": "object",
+				"additionalProperties": false,
+				"properties": {
+					"priority": {
+						"type": "string",
+						"enum": [
+							"normal",
+							"high"
+						],
+						"default": "normal"
+					},
+					"ios": {
+						"$ref": "#/components/schemas/ActivityIOS"
+					},
+					"android": {
+						"$ref": "#/components/schemas/ActivityAndroid"
+					}
+				}
+			},
+			"Activity": {
+				"type": "object",
+				"required": [
+					"activity_id",
+					"activity_type",
+					"external_user_id",
+					"status",
+					"started_at",
+					"ends_at"
+				],
+				"properties": {
+					"activity_id": {
+						"type": "string"
+					},
+					"activity_type": {
+						"type": "string"
+					},
+					"external_user_id": {
+						"type": "string"
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"active",
+							"ended",
+							"expired"
+						]
+					},
+					"started_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"ends_at": {
+						"type": "string",
+						"format": "date-time"
+					}
+				}
+			},
+			"ActivitySummary": {
+				"allOf": [
+					{
+						"$ref": "#/components/schemas/Activity"
+					},
+					{
+						"type": "object",
+						"required": [
+							"device_count",
+							"last_update_at"
+						],
+						"properties": {
+							"device_count": {
+								"type": "integer",
+								"description": "Installs still taking part."
+							},
+							"last_update_at": {
+								"type": "string",
+								"format": "date-time"
+							}
+						}
+					}
+				]
+			},
+			"ActivityList": {
+				"type": "object",
+				"required": [
+					"data"
+				],
+				"properties": {
+					"data": {
+						"type": "array",
+						"items": {
+							"$ref": "#/components/schemas/ActivitySummary"
+						}
+					}
+				}
+			},
+			"ActivityDetail": {
+				"allOf": [
+					{
+						"$ref": "#/components/schemas/ActivitySummary"
+					},
+					{
+						"type": "object",
+						"required": [
+							"devices",
+							"updates"
+						],
+						"properties": {
+							"devices": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": [
+										"platform",
+										"status"
+									],
+									"properties": {
+										"platform": {
+											"type": "string",
+											"enum": [
+												"android",
+												"ios"
+											]
+										},
+										"status": {
+											"type": "string",
+											"enum": [
+												"active",
+												"ended"
+											]
+										},
+										"ended_reason": {
+											"type": "string"
+										}
+									}
+								}
+							},
+							"updates": {
+								"type": "array",
+								"items": {
+									"type": "object",
+									"required": [
+										"kind",
+										"priority",
+										"created_at",
+										"results"
+									],
+									"properties": {
+										"kind": {
+											"type": "string",
+											"enum": [
+												"start",
+												"update",
+												"end"
+											]
+										},
+										"priority": {
+											"type": "string",
+											"enum": [
+												"normal",
+												"high"
+											]
+										},
+										"created_at": {
+											"type": "string",
+											"format": "date-time"
+										},
+										"results": {
+											"type": "array",
+											"items": {
+												"type": "object",
+												"required": [
+													"platform",
+													"outcome"
+												],
+												"properties": {
+													"platform": {
+														"type": "string",
+														"enum": [
+															"android",
+															"ios"
+														]
+													},
+													"outcome": {
+														"type": "string",
+														"enum": [
+															"accepted",
+															"failed",
+															"invalid_token",
+															"skipped"
+														]
+													},
+													"message": {
+														"type": "string"
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				]
+			},
 			"ErrorBody": {
 				"type": "object",
 				"required": [

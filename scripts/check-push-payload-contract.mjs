@@ -20,6 +20,7 @@ const pagePath = join(
 const KIND_LABEL = {
 	presentation_hint: 'Presentation hint',
 	attribution_key: 'Attribution key',
+	live_activity: 'Live activity key',
 };
 
 function fail(msg) {
@@ -119,7 +120,10 @@ function parseReservedKeyTable(md) {
 
 function splitRow(line) {
 	const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-	return trimmed.split('|').map((c) => c.trim());
+	// A literal pipe inside a cell is written \| in the table.
+	return trimmed
+		.split(/(?<!\\)\|/)
+		.map((c) => c.trim().replace(/\\\|/g, '|'));
 }
 
 function findCol(cells, re) {
