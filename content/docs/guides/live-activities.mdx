@@ -1,0 +1,148 @@
+---
+title: Live activities
+description: Put one thing on the lock screen that changes for hours, such as a delivery or a ride, and update it from your server.
+---
+
+A **Live activity** is one thing on a person's lock screen that keeps changing for hours: where a delivery is, how far a ride is, a game score. On iPhone it is a Live Activity (lock screen and Dynamic Island). On Android it is a live update, an ongoing notification. ComRaid uses one name, **Live activity**, for both.
+
+It is not a [Notification](/guides/notifications). A Notification is sent once and stays as it was sent. A Live activity is started once and then **updated** in place, and **ended** when it is over. It is not a Message, and it creates no Deliveries.
+
+## How it works
+
+You name each activity yourself and tell ComRaid which Contact it is for:
+
+| Field | What it is |
+|---|---|
+| `activity_id` | Your own id for it, for example an order id. 1 to 128 characters of letters, digits and `. _ : -` |
+| `activity_type` | The kind of activity, for example `delivery`. 1 to 64 characters of the same set |
+| `external_user_id` | The [Contact](/guides/contacts) it is for |
+
+An activity reaches **every install** the Contact has, so one API call can update their iPhone and their Android phone. Starting an activity that already exists returns it unchanged and sends nothing, so retrying a start is safe.
+
+<Callout type="warn" title="Use ids people cannot guess">
+`activity_id` is shared across your Project and the first creator owns it. Use ids that are not easy to guess, such as an order id with a random suffix. An iPhone can register at most 50 active activities per Contact: creating more by registering tokens returns 429 `too_many_activities`. Starting an activity with `POST /activities` has no such limit.
+</Callout>
+
+## Start, update and end
+
+All calls use your `cr_sk_` API key. See the [API Reference](/reference/api) for every field.
+
+**Start**
+
+```http
+POST https://api.comraid.io/activities
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{
+  "activity_id": "order_8392_k2x9",
+  "activity_type": "delivery",
+  "external_user_id": "user_123",
+  "android": { "title": "Preparing", "body": "The kitchen has your order", "progress": 10 }
+}
+```
+
+**Update**
+
+One call carries both platforms. A block for a platform the Contact does not use is ignored. An update needs at least one block.
+
+```http
+POST https://api.comraid.io/activities/order_8392_k2x9/updates
+
+{
+  "ios": {
+    "content_state": { "status": "on_the_way", "eta_minutes": 7 },
+    "alert": { "title": "Almost there", "body": "7 min away" },
+    "stale_date": "2026-11-18T15:00:00Z",
+    "relevance_score": 50
+  },
+  "android": { "title": "On the way", "body": "7 min", "progress": 70, "status_text": "Arriving soon" }
+}
+```
+
+**End**
+
+```http
+POST https://api.comraid.io/activities/order_8392_k2x9/end
+
+{
+  "ios": { "content_state": { "status": "delivered" }, "dismissal_date": "2026-11-18T14:30:00Z" },
+  "android": { "title": "Delivered", "body": "Enjoy your meal" }
+}
+```
+
+Ending an activity that has already ended sends nothing and returns 200.
+
+| Block | Fields |
+|---|---|
+| `ios` | `content_state` (your own JSON object, at most 3,500 bytes; required on an update), optional `alert` (`title` and `body`, both or neither), `stale_date`, `relevance_score`, and `dismissal_date` when ending. Nothing else is accepted |
+| `android` | `title` and `body` (required), optional `progress` (a whole number from 0 to 100) and `status_text` |
+
+Read an activity with `GET /activities/{activity_id}`, or list them with `GET /activities?status=active`.
+
+## Priority
+
+Updates go out at normal priority. Ask for `"priority": "high"` only when an update must show at once. Apple limits how many high-priority Live Activity updates an app can send and may throttle them without telling anyone, so a stream of high-priority updates can leave lock screens stale.
+
+## Limits and errors
+
+| Rule | What happens |
+|---|---|
+| An activity lives at most **8 hours** | `ends_at` on start can shorten that. It cannot extend it |
+| At most **12 updates per activity per minute** | The 13th gets **429** with `Retry-After`. Rejected requests do not count |
+| Update an activity that ended or expired | **409** `activity_not_active` |
+| Reuse an `activity_id` for a different Contact or type | **409** `activity_conflict` |
+| Update an unknown activity | **404** |
+| A Contact already has 50 active activities (iOS token registration) | **429** `too_many_activities` |
+
+See [Errors](/reference/errors) and [Rate limits](/reference/rate-limits).
+
+## Consent
+
+- A Contact who is **opted out of push** gets no Live activity updates. The activity is still created, and the skipped result is recorded.
+- **Android** shows a live update only when the app has notification permission (`POST_NOTIFICATIONS` on Android 13 and later) and notifications are on.
+- **iOS** needs the person's Live Activities setting on for your app.
+
+## What you can see
+
+For each update, ComRaid records what the push service said about each device: `accepted`, `failed`, `invalid_token` or `skipped`. Neither platform tells ComRaid that a lock screen was redrawn, so there are no delivered or opened counts.
+
+When a person dismisses an activity on one device, only that device stops getting updates. The activity goes on for their other devices until you end it or it expires. A device whose iOS token is no longer valid is ended the same way. See the [Activities page](/dashboard/activities) for the history.
+
+## iPhone
+
+On iPhone **your app owns the Live Activity**: it defines the `ActivityAttributes` and a Widget Extension that draws it, and starts it with Apple's API. ComRaid keeps the update token in sync so your server can update it.
+
+1. Set `NSSupportsLiveActivities` to `YES` in your app's `Info.plist`, and add a Widget Extension that draws the activity.
+2. Start the activity asking for push updates (`pushType: .token`), then pass it to ComRaid:
+
+```swift
+let activity = try Activity.request(
+  attributes: DeliveryAttributes(orderId: "order_8392_k2x9"),
+  content: .init(state: .init(status: "preparing"), staleDate: nil),
+  pushType: .token
+)
+await ComRaid.shared.trackActivity(activity, id: "order_8392_k2x9", type: "delivery")
+```
+
+3. At app launch, re-attach to activities that are still running:
+
+```swift
+await ComRaid.shared.trackRunningActivities(of: DeliveryAttributes.self, type: "delivery") {
+  $0.attributes.orderId
+}
+```
+
+This needs iOS 16.2 or later. The SDK still supports iOS 15, and apps that do not use Live activities are unaffected. The Contact must be logged in: ComRaid refuses activity tokens from anonymous Subscriptions, so the SDK waits and sends the token once they are. See the [iOS SDK](/sdks/ios#live-activities).
+
+## Android
+
+On Android there is nothing to build. Your server starts the activity, and the SDK draws one ongoing notification per `activity_id` on its own **Live updates** channel and updates it in place. Tapping it opens your app. Swiping it away stops updates on that device and tells ComRaid.
+
+End activities yourself with `POST /activities/{activity_id}/end`. If one expires without being ended, ComRaid sends nothing more, and the Android live update stays on screen until the SDK's own 8 hour timeout removes it.
+
+On Android 16 and later the SDK uses the platform progress style and asks to be promoted to a live update. Whether the system promotes it is up to the system and the person's per-app setting. Below Android 16 it is a plain ongoing notification with a progress bar. See the [Android SDK](/sdks/android#live-updates).
+
+## React Native
+
+React Native draws the Android live update through the native SDK. A Live Activity on iPhone is Swift code, so JavaScript cannot define or start one: start it from a short Swift snippet in your app (as above). JavaScript can list and end activities with `listActivities()` and `endActivity(id)`. See the [React Native SDK](/sdks/react-native#live-activities).

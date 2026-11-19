@@ -5,6 +5,7 @@
     "push-setup",
     "push",
     "in-app",
+    "activities",
     "audience",
     "test-devices",
     "segments",

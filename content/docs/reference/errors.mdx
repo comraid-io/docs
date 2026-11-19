@@ -43,6 +43,10 @@ Every API error returns the same JSON shape. Branch your code on `code`, which i
 | `idempotency_conflict` | 409 | You reused an `Idempotency-Key` with a different body | Use a new key for a different request. |
 | `idempotency_in_progress` | 409 | The first request with this key is still running | Wait, then retry with the same key. |
 | `segment_name_taken` | 409 | Another active Segment already has this name | Choose a different name. |
+| `activity_not_active` | 409 | You updated an activity that has already ended or expired | Start a new activity with a new `activity_id`. See [Live activities](/guides/live-activities). |
+| `activity_conflict` | 409 | The `activity_id` is already used for a different Contact or `activity_type` | Use a different `activity_id`. |
+| `too_many_activities` | 429 | An iOS app tried to register a token for a new activity while the Contact already holds 50 active ones. `POST /activities` does not return it. | End or wait out some activities before the app starts more. |
+| `no_running_activity` | 404 | A Dashboard Test update to an iPhone Test device named an activity that is not running on it | Start the activity on that phone first, or use an Android Test device. |
 | `body_too_large` | 413 | The request body is over 1 MB | Send less data per request. |
 | `rate_limited` | 429 | Too many requests | Wait for `Retry-After` seconds, then retry. See [Rate limits](/reference/rate-limits). |
 | `not_found` | 404 | Unknown path, or a resource that isn't in this Project | Check the URL and ID, and that you're using the right Project's API key. |

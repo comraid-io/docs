@@ -6,6 +6,7 @@
     "endpoints",
     "notifications",
     "in-app-messages",
+    "live-activities",
     "scheduling",
     "categories",
     "identity-verification",
