@@ -1,0 +1,28 @@
+---
+title: Activities
+description: Watch Live activities, see what happened to each update, and send a Test update to a Test device.
+---
+
+The **Activities** page lists the [Live activities](/guides/live-activities) in your project. You start and update real activities with the API; this page is for watching them and testing.
+
+## The list
+
+Tabs filter by status: **Active**, **Ended**, **Expired** and **All**. Each row shows the activity id, its type, the Contact, its status with the time left, how many devices are still taking part, and when it last changed. An activity whose time has run out shows as expired.
+
+## An activity
+
+Open one to see:
+
+- **Summary:** when it started and ends, its devices and its last update.
+- **Devices:** each install's platform and whether it is still active. A device that stopped shows why: the user dismissed it, it ended on the device, or its token is no longer valid.
+- **Updates:** every start, update and end, newest first, with what the push service said for each device (accepted, failed, token no longer valid, skipped) and any failure reason. Neither platform confirms the lock screen was redrawn, so there are no delivered or opened numbers.
+
+## Send a Test update
+
+**Test update** sends one update to one [Test device](/dashboard/test-devices) so you can check your widget or live update. Choose the device, fill in the fields for its platform, and send.
+
+- On an **Android** Test device you can use any activity id.
+- On an **iPhone** Test device the activity must be running on that phone, because an iPhone is updated through the token its app registered. Otherwise the Dashboard says there is no running activity with that id.
+- For iPhone, enter your widget's JSON as **Content state**. An alert needs both a title and a body.
+
+A Test update stores nothing, does not appear in the activity's history, and is not counted against the activity's update limit.

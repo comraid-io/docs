@@ -1,0 +1,157 @@
+---
+title: In-app messages
+description: Show a modal, banner or full-screen message inside your app, with no notification permission, and track impressions, clicks and dismissals.
+---
+
+An **In-app message** is a Message on the `in_app` Channel. It appears inside your app the next time someone opens it. It needs no notification permission, so it reaches people who turned push off. Nothing is sent to Google or Apple.
+
+| | Push Notification | In-app message |
+|---|---|---|
+| **Channel** | `push` | `in_app` |
+| **Reaches** | Phones, even when the app is closed | Installs, while the app is open |
+| **Needs notification permission** | Yes | No |
+| **Timing** | Sent at send time | Shown on the next foreground after the SDK fetches it |
+| **Opt-out** | `optOut()` | `optOutInApp()`, separate from push |
+
+## How it works
+
+1. You create the message in the [Dashboard](/dashboard/in-app) or with `POST /messages` and `channel: "in_app"`.
+2. Each time the app comes to the foreground, the SDK asks ComRaid for the messages this install may show, and keeps them in a cache.
+3. The SDK shows **at most one message per foreground**. Each Contact sees a given message **once**. Opening the app again does not repeat it.
+4. The SDK reports an **impression**, a **click** (with the button's id) or a **dismissal** back to ComRaid.
+
+An In-app message stays `active` until you cancel it or its end date passes. It is not "sent" at a point in time, so `send_at` is not accepted.
+
+## Create one
+
+```http
+POST https://api.comraid.io/messages
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{
+  "channel": "in_app",
+  "targeting": { "everyone": true },
+  "content": {
+    "in_app": {
+      "layout": "modal",
+      "title": "New: dark mode",
+      "body": "Switch it on in Settings.",
+      "image_url": "https://cdn.example.com/dark-mode.png",
+      "buttons": [
+        { "id": "open_settings", "label": "Open Settings", "deep_link": "myapp://settings" },
+        { "id": "later", "label": "Not now" }
+      ],
+      "start_at": "2026-12-01T09:00:00Z",
+      "end_at": "2026-12-15T09:00:00Z"
+    }
+  }
+}
+```
+
+| Field | Notes |
+|---|---|
+| `layout` | `modal`, `banner_top`, `banner_bottom` or `fullscreen` |
+| `title`, `body` | Required |
+| `image_url` | Optional `http(s)` URL |
+| `buttons` | Up to **2**. Each has a unique `id`, a `label` and an optional `deep_link` |
+| `start_at`, `end_at` | Optional display window. `end_at` must be after `start_at` |
+
+You can also target specific people with `to.external_user_ids`, or a Segment with `targeting.segment_id`. The audience is checked when the SDK fetches, so a Contact who joins the Segment later sees the message too. Push-only fields (`priority`, `ttl`, `collapse_key`, `data`, `data_only`) are rejected. To stop a message, cancel it: `POST /messages/{id}/cancel`.
+
+<Callout type="info" title="Everyone means every install">
+For In-app messages, **Everyone** is every Contact with an install who has not opted out of `in_app`, whether or not they allow push. For push, Everyone still means an active push Endpoint.
+</Callout>
+
+## What the SDK shows
+
+By default the SDK draws the message in a native layout. Nothing to build. The SDK shows it only when your app can present it. If a message is cancelled or reaches its end date, it stops being shown. A message waiting in the cache when it expires is dropped.
+
+## Handle button taps and deep links
+
+A button's `deep_link` is passed to **your app**: ComRaid does not open it, the same as for [push deep links](/guides/deep-linking). Listen for clicks and route them in your navigation:
+
+**Android**
+
+```kotlin
+ComRaid.addInAppMessageListener(object : InAppMessageListener {
+    override fun didClick(message: InAppMessage, button: InAppButton) {
+        button.deepLink?.let { router.open(it) }
+    }
+})
+```
+**iOS**
+
+```swift
+final class InAppRouter: InAppMessageListener {
+  func didClick(_ message: InAppMessage, button: InAppButton) {
+    if let link = button.deepLink { router.open(link) }
+  }
+}
+
+let token = await ComRaid.shared.addInAppMessageListener(InAppRouter())
+```
+**React Native**
+
+```ts
+ComRaid.addInAppMessageListener({
+  didClick: (message, button) => {
+    if (button.deepLink) router.push(button.deepLink);
+  },
+});
+```
+
+A listener only **observes**: it cannot change or suppress a message. Its other callbacks are `willDisplay`, `didDisplay`, `willDismiss` and `didDismiss`.
+
+## Draw your own layout (Presenter)
+
+To control the look completely, register a **Presenter**. The SDK then draws nothing: it hands you the message and you report what happens through a **handle**.
+
+| Handle method | Meaning |
+|---|---|
+| `impression()` | The message is on screen |
+| `clicked(buttonId)` | The user tapped that button |
+| `dismissed()` | The user closed it. If a button was tapped first, the click is the outcome |
+
+```ts
+ComRaid.setInAppMessagePresenter(async (message, handle, triggers) => {
+  showMyBanner(message, {
+    onShown: () => handle.impression(),
+    onButton: (id) => handle.clicked(id),
+    onClose: () => handle.dismissed(),
+  });
+});
+```
+
+Set the Presenter at app start, before other setup, so no message is drawn natively first. Pass `null` to go back to the native layouts. See each SDK page for the exact types: [Android](/sdks/android#in-app-messages), [iOS](/sdks/ios#in-app-messages), [React Native](/sdks/react-native#in-app-messages).
+
+## Triggers
+
+`addTrigger(key, value)`, `addTriggers`, `removeTrigger`, `clearTriggers` and `getTriggers` keep small key-value pairs **on the device** and pass them to your Presenter. They **do not yet decide which message is shown**: ComRaid messages carry no trigger rules, so a trigger never hides or delays a message. Use them to give your Presenter context, such as the current screen.
+
+## Consent and opt-out
+
+In-app messages have their **own opt-out per Contact**, separate from push (see Opted out in the glossary). It does not depend on notification permission.
+
+| Call | Effect |
+|---|---|
+| `optOutInApp()` | This Contact is no longer offered In-app messages. Cached ones stop showing at once |
+| `optInInApp()` | Reverses it |
+| `setInAppMessagesPaused(true)` | Local switch on this device. A message waits while paused |
+
+Push `optOut()` does **not** stop In-app messages, and `optOutInApp()` does not stop push. For a Contact who is not signed in, call these on the SDK. For a signed-in Contact you can also set it from your server: `PUT /contacts/{external_user_id}/opt-outs/in_app`.
+
+## Test before you send
+
+In the Dashboard, **Test send** shows the message on your [Test devices](/dashboard/test-devices) the next time the app opens. A test is shown once, expires after an hour, and a new test replaces one that has not been shown yet. A test message is marked `isTest` and records no results.
+
+## Results
+
+The Dashboard shows, for each In-app message: **Offered** (an install fetched it), **Shown** (impression), **Clicked** (with each button's count) and **Dismissed**, with the shown, click and dismiss rates. Push analytics stay separate: the push overview counts only push.
+
+## Limits
+
+- Up to 2 buttons. No HTML, carousels, frequency caps or repeat rules.
+- A message shows on the next foreground, not instantly while the app is open.
+- A Contact on two phones sees the message on whichever opens first.
+- Triggers do not filter messages (see above).

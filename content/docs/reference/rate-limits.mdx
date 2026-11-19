@@ -13,7 +13,7 @@ ComRaid is designed to send up to about **10,000 pushes per second** for a singl
 
 Limits are counted per one-minute window:
 
-- **Public product API** (API key): scoped per API key. Contact routes and the remaining product routes (`/messages`, `/campaigns`, `/segments`, `/media`) each use their own bucket.
+- **Public product API** (API key): scoped per API key. Contact routes and the remaining product routes (`/messages`, `/campaigns`, `/segments`, `/activities`, `/media`) each use their own bucket.
 - **Mobile SDK** (publishable `X-ComRaid-App-Id`): scoped by project and client IP.
 - Default window is `1m` unless noted.
 
@@ -29,7 +29,10 @@ Counted per API key, per minute. Each key has its own limits.
 | Messages | `/messages` | 300 / min |
 | Campaigns | `/campaigns` | 300 / min |
 | Segments | `/segments` | 300 / min |
+| Activities | `/activities` | 300 / min |
 | Media | `/media` | 60 / min |
+
+Updates to one [Live activity](/guides/live-activities) have an extra limit of **12 per activity per minute** (a separate counter for each `activity_id`). Above that the update returns `429` and sends nothing; requests that are rejected for another reason do not count.
 
 Image uploads have a lower limit. Creating and sending Messages share the Messages limit. One Broadcast is one request, however many people it reaches.
 
@@ -48,12 +51,15 @@ Default limits per project + IP, per one-minute window:
 | POST | `/mobile/subscriptions/{id}/opt-out` | 30 / min |
 | POST | `/mobile/subscriptions/{id}/opt-in` | 30 / min |
 | PUT | `/mobile/subscriptions/{id}/attributes` | 30 / min |
+| GET | `/mobile/subscriptions/{id}/in-app-messages` | Per-IP guard only (300 / min) |
+| PUT | `/mobile/subscriptions/{id}/activities/{activity_id}/token` | 60 / min |
+| POST | `/mobile/subscriptions/{id}/activities/{activity_id}/ended` | 60 / min |
 
-Token rotation shares the subscribe bucket (30 / min). Session has its own bucket (6 / min; the SDK calls it at most once per foreground, debounced to about every 30 minutes). Login is stricter (20 / min). Product API key routes and Dashboard session APIs are not covered by these mobile limits.
+Token rotation shares the subscribe bucket (30 / min). Session has its own bucket (6 / min; the SDK calls it at most once per foreground, debounced to about every 30 minutes). Login is stricter (20 / min). The In-app fetch has no bucket of its own: the SDK calls it once per app foreground, and only the per-IP guard (300 / min per client IP, before the App ID lookup) applies. The two Live activity routes each have their own 60 / min counter. Product API key routes and Dashboard session APIs are not covered by these mobile limits.
 
 ### Delivery acknowledgements
 
-Delivered and opened acknowledgements are limited to 300 / min per App ID and IP. Full request and response schemas for every Mobile operation live in the [API Reference](/reference/api).
+Delivered, opened and dismissed acknowledgements are limited to 300 / min per App ID and IP. Full request and response schemas for every Mobile operation live in the [API Reference](/reference/api).
 
 ## Over-limit response
 
