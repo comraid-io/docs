@@ -1,0 +1,38 @@
+---
+title: Send an In-app message
+description: Compose, test and track In-app messages in the Dashboard.
+---
+
+The **In-app** page is where you write messages that appear inside your app, and see how people respond. They need no notification permission. For how they work in your app, see [In-app messages](/guides/in-app-messages).
+
+Before your first send, add at least one phone to [Test devices](/dashboard/test-devices), and use an app build with an SDK version that supports In-app messages.
+
+## Send your first In-app message
+
+1. Open **In-app** and click **New in-app message**.
+2. Under **Content**, choose a **Layout** (modal, top banner, bottom banner or full screen), then write the **Title** and **Body**. Add an **Image URL** if you want one.
+3. Under **Buttons**, add up to two. Each has an **Id**, a **Label** and an optional **Deep link**. Your app opens the deep link, so use a link your app handles.
+4. Under **Display window**, optionally set a **Start** and **End** date.
+5. Under **Audience**, choose a **Segment**. **Everyone** means every Contact with an install who has not opted out of In-app messages, whether or not they allow push.
+6. Check the **Preview**. It shows the layout you chose.
+7. Click **Test send**, pick a Test device, then open the app on that phone. A test is shown once and expires after an hour.
+8. Click **Send** and confirm. The message goes live: people see it the next time they open the app.
+
+You can save a **Draft** and finish later.
+
+## Watch the results
+
+The page has **Active**, **Drafts** and **All** tabs. Open a message to see:
+
+| Number | Meaning |
+|---|---|
+| **Offered** | Installs that fetched the message |
+| **Shown** | The message appeared on screen |
+| **Clicked** | A button was tapped, with a count per button |
+| **Dismissed** | The user closed it without tapping a button |
+
+Cancel a message to end it. It stops being offered, and people who have not seen it never will. Messages that were already shown are not affected.
+
+<Callout type="info" title="Separate from push">
+The **Push** overview counts only push Notifications. In-app messages appear on this page only.
+</Callout>

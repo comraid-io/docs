@@ -7,6 +7,7 @@ This page tracks documentation and public API docs changes that developers shoul
 
 ## 2026-11
 
+- **In-app messages:** a new `in_app` Channel. Create them in the Dashboard (**In-app**) or with `channel: "in_app"` on `/messages`. The Android, iOS and React Native SDKs fetch and show them. See [In-app messages](/guides/in-app-messages). New routes: `GET /mobile/subscriptions/{id}/in-app-messages` and `POST /deliveries/{id}/dismissed`. Messages gain the status `active`.
 - **Docs rewrite (in progress):** task-first Get started (including [Quickstart](/get-started/quickstart)), Guides, SDK intros, and Reference.
 - **Identity verification** defaults **off** on new Projects; turn Require on after you upload a key and ship tokens. See [Identity verification](/guides/identity-verification).
 - **APNs environment** is detected by the iOS and React Native SDKs; `apnsEnvironment` is an override.
