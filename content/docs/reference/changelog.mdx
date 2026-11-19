@@ -7,6 +7,8 @@ This page tracks documentation and public API docs changes that developers shoul
 
 ## 2026-11
 
+- **Live activities:** one thing on the lock screen that changes for hours, on iPhone (Live Activity) and Android (live update). Start, update and end it with `POST /activities`, `/activities/{activity_id}/updates` and `/activities/{activity_id}/end`; list and read with `GET /activities`. The iOS SDK gets `trackActivity`, the Android SDK draws live updates, and the Dashboard gets an **Activities** page with Test update. The push payload contract is now version 2 with seven `cr_activity_*` keys. See [Live activities](/guides/live-activities).
+- **In-app messages:** a new `in_app` Channel. Create them in the Dashboard (**In-app**) or with `channel: "in_app"` on `/messages`. The Android, iOS and React Native SDKs fetch and show them. See [In-app messages](/guides/in-app-messages). New routes: `GET /mobile/subscriptions/{id}/in-app-messages` and `POST /deliveries/{id}/dismissed`. Messages gain the status `active`.
 - **Docs rewrite (in progress):** task-first Get started (including [Quickstart](/get-started/quickstart)), Guides, SDK intros, and Reference.
 - **Identity verification** defaults **off** on new Projects; turn Require on after you upload a key and ship tokens. See [Identity verification](/guides/identity-verification).
 - **APNs environment** is detected by the iOS and React Native SDKs; `apnsEnvironment` is an override.

@@ -24,6 +24,7 @@ tags:
   - name: Messages
   - name: Campaigns
   - name: Segments
+  - name: Activities
   - name: Media
   - name: Deliveries
   - name: Mobile
@@ -209,7 +210,8 @@ paths:
       summary: Set or clear Opted out for a Channel
       description: >
         Opted out is a hard gate per Contact per Channel. Setting opted_out true
-        records the opt-out; false clears it (opt-in). Only push is supported in V1.
+        records the opt-out; false clears it (opt-in). Supported channels are `push` and
+        `in_app`; the two opt-outs are independent.
       operationId: putContactChannelOptOut
       parameters:
         - $ref: "#/components/parameters/ExternalUserId"
@@ -218,7 +220,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [push]
+            enum: [push, in_app]
       requestBody:
         required: true
         content:
@@ -320,7 +322,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [draft, scheduled, preparing, processing, completed, failed, cancelled]
+            enum: [draft, scheduled, preparing, processing, completed, failed, cancelled, active]
           description: >
             Filter by Message status. `draft` returns only non-archived Drafts.
             Other values never include drafts. Omit for Push history.
@@ -442,6 +444,188 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/ValidationError"
+
+  /activities:
+    post:
+      tags: [Activities]
+      summary: Start a Live activity
+      description: |
+        Starts a Live activity for one Contact: one thing on the lock screen that changes for
+        hours (an iOS Live Activity, an Android live update). It is not a Message and creates no
+        Deliveries. Name it yourself with `activity_id` (for example an order id) and
+        `activity_type`; starting the same activity again returns it unchanged with 200 and
+        sends nothing. The activity reaches every install of the Contact.
+
+        Android installs are started from here: the server sends a data-only FCM message and the
+        SDK draws an ongoing notification from the `android` block. An iOS activity is started by
+        the app with Apple's API and the SDK reports its update token; an `ios` block here sends
+        nothing until that token exists.
+
+        An activity lives at most 8 hours; `ends_at` can shorten that, never extend it. A Contact
+        Opted out of push receives nothing (the activity is still created and the skipped result
+        is recorded).
+      operationId: startActivity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivityStart"
+      responses:
+        "200":
+          description: The activity already existed and is returned unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "201":
+          description: Started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: No Contact has that `external_user_id`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "409":
+          description: >
+            `activity_id` is already used for a different Contact or `activity_type`
+            (`activity_conflict`).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+    get:
+      tags: [Activities]
+      summary: List Live activities
+      description: Most recently changed first. Activities whose time has run out are listed as `expired`.
+      operationId: listActivities
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [active, ended, expired] }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        "200":
+          description: Activities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityList"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /activities/{activity_id}:
+    get:
+      tags: [Activities]
+      summary: Get a Live activity
+      description: >
+        The activity with its devices and every update, oldest first. Each update lists, per device,
+        only what the push service said (`accepted`, `failed`, `invalid_token` or `skipped`).
+        Neither platform confirms that a lock screen was redrawn, so there are no delivered or
+        opened counts.
+      operationId: getActivity
+      parameters:
+        - $ref: "#/components/parameters/ActivityId"
+      responses:
+        "200":
+          description: Activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+
+  /activities/{activity_id}/updates:
+    post:
+      tags: [Activities]
+      summary: Update a Live activity
+      description: |
+        Sends a new state to the activity's devices. One call updates both platforms: the `ios`
+        block goes to iPhones through Apple's `liveactivity` push, the `android` block to Android
+        installs. A block for a platform the Contact does not use is ignored. At least one block is
+        required.
+
+        Updates default to normal priority. `priority: high` is opt-in: Apple limits high-priority
+        Live Activity updates and may throttle them silently.
+
+        At most 12 updates per activity per minute (429 with `Retry-After`). An activity that has
+        ended or expired returns 409 (`activity_not_active`).
+      operationId: updateActivity
+      parameters:
+        - $ref: "#/components/parameters/ActivityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivityUpdate"
+      responses:
+        "200":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+
+  /activities/{activity_id}/end:
+    post:
+      tags: [Activities]
+      summary: End a Live activity
+      description: >
+        Sends the final state and ends the activity. On iOS `ios.dismissal_date` says when the ended
+        activity leaves the lock screen. Ending an activity that has already ended or expired changes
+        and sends nothing and returns 200. The blocks are optional here.
+      operationId: endActivity
+      parameters:
+        - $ref: "#/components/parameters/ActivityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ActivityEnd"
+      responses:
+        "200":
+          description: Ended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
 
   /media:
     post:
@@ -658,9 +842,9 @@ paths:
   /messages/{id}/cancel:
     post:
       tags: [Messages]
-      summary: Cancel a Message while scheduled, preparing, or processing
+      summary: Cancel a Message while scheduled, preparing, processing, or active
       description: |
-        Cancels a Message while it is `scheduled`, `preparing`, or `processing`.
+        Cancels a Message while it is `scheduled`, `preparing`, `processing`, or `active` (an in-app Message).
         Deliveries not yet offered to the Provider become `skipped` with reason
         `cancelled`; Deliveries already sent stay sent. A finished Message
         (`completed`, `failed`, or already `cancelled`) returns 409.
@@ -1034,6 +1218,47 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorBody"
 
+  /deliveries/{id}/dismissed:
+    post:
+      tags: [Deliveries]
+      summary: Mark an In-app message dismissed
+      description: >
+        Records that the user dismissed an In-app message. Only valid for `in_app`
+        Deliveries (409 otherwise). A dismissal implies the message was shown, so it also
+        sets the delivered timestamp, and it never overwrites a click. Repeat acks return 200
+        and keep the first dismissal time. The ack window is 30 days from the latest offer
+        of the message to the install, or from the impression once one is recorded.
+        Click and dismiss are not exclusive: a clicked message can also be dismissed.
+        SDKs drop 4xx responses from the ack queue.
+      operationId: markDeliveryDismissed
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/DeliveryId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryAck"
+      responses:
+        "200":
+          description: Acknowledged. Body `status` is the stored Delivery status.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          description: The Delivery is skipped or failed, or is not an in-app Delivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "410":
+          description: Acknowledgement window expired, or the Project is deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
   /deliveries/{id}/opened:
     post:
       tags: [Deliveries]
@@ -1042,8 +1267,9 @@ paths:
         Records that the device opened the Notification (optionally with an
         action button). Acks are accepted for 30 days after `sent_at` (or Delivery
         creation when unsent). Repeat acks return 200 with the stored status.
-        Unknown `action_id` values return 400. SDKs drop 4xx responses from the
-        ack queue.
+        Unknown `action_id` values return 400. For an `in_app` Delivery the `action_id`
+        is one of the message's button ids (a click), and the delivered ack is the
+        impression. SDKs drop 4xx responses from the ack queue.
       operationId: markDeliveryOpened
       security: []
       parameters:
@@ -1314,6 +1540,56 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
 
+  /mobile/subscriptions/{id}/in-app-messages:
+    get:
+      tags: [Mobile]
+      summary: List the In-app messages this install may show now
+      description: |
+        Returns the active In-app messages whose display window is open, whose audience
+        (Segment or Single send) includes this install's Contact, that the Contact has not
+        already seen on any install, and only while the Contact is not opted out of the
+        `in_app` Channel. Push permission, push opt-out and push Provider state are never
+        consulted. The first time a message is offered, a Delivery is created for this install;
+        `delivery_id` and `attribution_token` are what the SDK sends to the delivery ACK routes.
+        An impression is recorded with the `delivered` ACK and stops the message being offered to
+        any install of the Contact (two installs fetching at the same moment before either
+        records an impression can both be offered it). Clicks go to `POST /deliveries/{id}/opened`
+        with the button's `action_id`, and dismissals to `POST /deliveries/{id}/dismissed`. The
+        token is the same on every fetch.
+        Send the Subscription credential in the `X-ComRaid-Subscription-Credential` header.
+        Missing or wrong credential returns 401; inactive Subscriptions return 409
+        (`subscription_inactive`). Returns 503 (`not_configured`) when the server has no
+        `COMRAID_INAPP_ATTRIBUTION_KEY`. Supports `ETag` and `If-None-Match` (304).
+      operationId: mobileSubscriptionInAppMessages
+      security:
+        - appId: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: X-ComRaid-Subscription-Credential
+          in: header
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Eligible messages, oldest first (the SDK shows at most one per session)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MobileInAppMessage"
+        "304": { description: Not modified }
+        "401": { description: Missing or invalid Subscription credential }
+        "404": { description: Subscription not found }
+        "409": { description: Subscription is inactive }
+        "503": { description: In-app messages are not configured on the server }
   /mobile/subscriptions/{id}/session:
     post:
       tags: [Mobile]
@@ -1429,7 +1705,7 @@ paths:
       tags: [Mobile]
       summary: Opt the Contact out of a Channel
       description: |
-        Records Opted out for the Subscription's Contact on the given Channel (push in V1).
+        Records Opted out for the Subscription's Contact on the given Channel (`push` or `in_app`).
         Requires a matching subscription_credential (credential-less Endpoints return 401).
         Inactive Subscriptions return 409 (`subscription_inactive`).
       operationId: mobileSubscriptionOptOut
@@ -1505,6 +1781,104 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           description: Subscription is Inactive (`subscription_inactive`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorBody"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /mobile/subscriptions/{id}/activities/{activity_id}/token:
+    put:
+      tags: [Mobile]
+      summary: Register or rotate a Live activity update token (iOS)
+      description: |
+        The iOS SDK calls this when the app starts a Live Activity, and again whenever Apple rotates
+        the activity's push token. `update_token` is Apple's per-activity token, not the device
+        token. If the server has not heard of `activity_id` yet, the activity is created for the
+        Subscription's Contact, so the app or the server can start it first. Registering again
+        revives a device that had ended.
+
+        Requires App ID auth and a valid subscription credential. The Contact must be logged in.
+        Only iOS installs have update tokens. An activity that has ended or expired returns 409
+        (`activity_not_active`); an `activity_id` already used for a different Contact or
+        `activity_type` returns 409 (`activity_conflict`). A Contact can hold at most 50 active
+        activities; creating more returns 429 (`too_many_activities`). Limited to 60 requests per
+        project and IP per minute.
+      operationId: mobileSubscriptionActivityToken
+      security:
+        - appId: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/ActivityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileActivityTokenRequest"
+      responses:
+        "200":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /mobile/subscriptions/{id}/activities/{activity_id}/ended:
+    post:
+      tags: [Mobile]
+      summary: Report a Live activity is over on this install
+      description: |
+        The SDKs call this when the user dismisses the activity (Android) or it ends on the device
+        (iOS). Only this install stops receiving updates; the activity goes on for the Contact's
+        other installs until it is ended through the API or expires. Reporting again is fine.
+        An Android install that has not joined yet and reports first stays out of the activity.
+
+        Requires App ID auth and a valid subscription credential. The Contact must be logged in.
+      operationId: mobileSubscriptionActivityEnded
+      security:
+        - appId: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/ActivityId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileActivityEndedRequest"
+      responses:
+        "204":
+          description: Recorded
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          description: The Subscription is inactive (`subscription_inactive`).
           content:
             application/json:
               schema:
@@ -1595,6 +1969,12 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ActivityId:
+      name: activity_id
+      in: path
+      required: true
+      description: Your own id for the Live activity, as given when it was started.
+      schema: { type: string }
   responses:
     Unauthorized:
       description: Unauthorized
@@ -1665,6 +2045,163 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorBody"
   schemas:
+    MobileActivityTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [subscription_credential, activity_type, update_token]
+      properties:
+        subscription_credential: { type: string }
+        activity_type:
+          type: string
+          pattern: "^[A-Za-z0-9._:-]{1,64}$"
+        update_token:
+          type: string
+          maxLength: 512
+          description: Apple's per-activity push token.
+    MobileActivityEndedRequest:
+      type: object
+      additionalProperties: false
+      required: [subscription_credential, reason]
+      properties:
+        subscription_credential: { type: string }
+        reason: { type: string, enum: [dismissed, ended] }
+    ActivityIOS:
+      type: object
+      additionalProperties: false
+      description: >
+        What the host app's widget receives through Apple's Live Activity push. Only these fields
+        are accepted.
+      properties:
+        content_state:
+          type: object
+          additionalProperties: true
+          description: >
+            Your own JSON; your widget decodes it. At most 3,500 bytes. Required to be an object
+            when present.
+        alert:
+          type: object
+          additionalProperties: false
+          required: [title, body]
+          description: Optional. Makes the phone sound or show a banner for this update.
+          properties:
+            title: { type: string }
+            body: { type: string }
+        stale_date:
+          type: string
+          format: date-time
+          description: When the widget should look out of date.
+        relevance_score:
+          type: number
+          minimum: 0
+          description: Which activity the Dynamic Island favours.
+        dismissal_date:
+          type: string
+          format: date-time
+          description: End only. When the ended activity leaves the lock screen.
+    ActivityAndroid:
+      type: object
+      additionalProperties: false
+      required: [title, body]
+      description: What the Android SDK draws as an ongoing live update.
+      properties:
+        title: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 500 }
+        progress: { type: integer, minimum: 0, maximum: 100 }
+        status_text: { type: string, maxLength: 100 }
+    ActivityStart:
+      type: object
+      additionalProperties: false
+      required: [activity_id, activity_type, external_user_id]
+      properties:
+        activity_id:
+          type: string
+          pattern: "^[A-Za-z0-9._:-]{1,128}$"
+        activity_type:
+          type: string
+          pattern: "^[A-Za-z0-9._:-]{1,64}$"
+        external_user_id: { type: string }
+        ends_at:
+          type: string
+          format: date-time
+          description: Optional. Must be in the future and within 8 hours.
+        priority: { type: string, enum: [normal, high], default: normal }
+        ios: { $ref: "#/components/schemas/ActivityIOS" }
+        android: { $ref: "#/components/schemas/ActivityAndroid" }
+    ActivityUpdate:
+      type: object
+      additionalProperties: false
+      description: At least one of `ios` or `android` is required.
+      properties:
+        priority: { type: string, enum: [normal, high], default: normal }
+        ios: { $ref: "#/components/schemas/ActivityIOS" }
+        android: { $ref: "#/components/schemas/ActivityAndroid" }
+    ActivityEnd:
+      type: object
+      additionalProperties: false
+      properties:
+        priority: { type: string, enum: [normal, high], default: normal }
+        ios: { $ref: "#/components/schemas/ActivityIOS" }
+        android: { $ref: "#/components/schemas/ActivityAndroid" }
+    Activity:
+      type: object
+      required: [activity_id, activity_type, external_user_id, status, started_at, ends_at]
+      properties:
+        activity_id: { type: string }
+        activity_type: { type: string }
+        external_user_id: { type: string }
+        status: { type: string, enum: [active, ended, expired] }
+        started_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+    ActivitySummary:
+      allOf:
+        - $ref: "#/components/schemas/Activity"
+        - type: object
+          required: [device_count, last_update_at]
+          properties:
+            device_count:
+              type: integer
+              description: Installs still taking part.
+            last_update_at: { type: string, format: date-time }
+    ActivityList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/ActivitySummary" }
+    ActivityDetail:
+      allOf:
+        - $ref: "#/components/schemas/ActivitySummary"
+        - type: object
+          required: [devices, updates]
+          properties:
+            devices:
+              type: array
+              items:
+                type: object
+                required: [platform, status]
+                properties:
+                  platform: { type: string, enum: [android, ios] }
+                  status: { type: string, enum: [active, ended] }
+                  ended_reason: { type: string }
+            updates:
+              type: array
+              items:
+                type: object
+                required: [kind, priority, created_at, results]
+                properties:
+                  kind: { type: string, enum: [start, update, end] }
+                  priority: { type: string, enum: [normal, high] }
+                  created_at: { type: string, format: date-time }
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      required: [platform, outcome]
+                      properties:
+                        platform: { type: string, enum: [android, ios] }
+                        outcome: { type: string, enum: [accepted, failed, invalid_token, skipped] }
+                        message: { type: string }
     ErrorBody:
       type: object
       required: [error]
@@ -2053,6 +2590,69 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/EndpointSummary"
+    MobileInAppMessage:
+      type: object
+      required: [id, layout, title, body, buttons]
+      description: >
+        A real message carries `delivery_id` and `attribution_token`. A Test send to a Test
+        device has `test: true` and neither field: the SDK shows it and makes no ACKs. It is
+        delivered once and expires after an hour.
+      properties:
+        id: { type: string, format: uuid, description: Message id (the Test send id when `test` is true) }
+        test: { type: boolean, description: True for a Dashboard Test send. Omitted otherwise. }
+        delivery_id: { type: string, format: uuid, description: Absent when `test` is true. }
+        attribution_token: { type: string, description: Send with the delivery ACK routes. Absent when `test` is true. }
+        layout: { type: string, enum: [modal, banner_top, banner_bottom, fullscreen] }
+        title: { type: string }
+        body: { type: string }
+        image_url: { type: string }
+        buttons:
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            required: [id, label]
+            properties:
+              id: { type: string }
+              label: { type: string }
+              deep_link: { type: string }
+        start_at: { type: string, format: date-time }
+        end_at: { type: string, format: date-time }
+    InAppContent:
+      type: object
+      required: [title, body, layout]
+      description: >
+        Content of an In-app message, drawn by the SDK in a native layout or handed to the
+        host app's Presenter. Buttons carry an `id` the SDK reports when clicked; the host
+        app routes `deep_link`.
+      properties:
+        title: { type: string }
+        body: { type: string }
+        layout:
+          type: string
+          enum: [modal, banner_top, banner_bottom, fullscreen]
+        image_url:
+          type: string
+          description: Optional http(s) image URL.
+        buttons:
+          type: array
+          maxItems: 2
+          description: At most 2 buttons. Ids must be unique within the message.
+          items:
+            type: object
+            required: [id, label]
+            properties:
+              id: { type: string }
+              label: { type: string }
+              deep_link: { type: string }
+        start_at:
+          type: string
+          format: date-time
+          description: Optional. The message is not shown before this time.
+        end_at:
+          type: string
+          format: date-time
+          description: Optional. Must be after `start_at`. The message is not shown after this time.
     MessageCreate:
       type: object
       required: [channel, content]
@@ -2069,8 +2669,17 @@ components:
           default: false
           description: >
             When true, save as a Draft (`status: draft`) instead of sending.
-            Segment may be empty. Limited to push Broadcast Everyone or segment_id.
-        channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
+            Segment may be empty. Limited to Broadcast Everyone or segment_id, for `push` or `in_app`.
+        channel:
+          type: string
+          enum: [push, in_app]
+          description: >
+            Required. `push` sends a Notification through FCM or APNs. `in_app` creates an
+            In-app message with `content.in_app`: it creates no Deliveries at create (one is created for each install when the SDK first fetches it), is `active` from
+            create until cancelled, and is fetched by the SDKs. `send_at` and `send_at_local`
+            are rejected for `in_app`; use `content.in_app.start_at` and `end_at`. Push-only
+            fields (`priority`, `ttl`, `collapse_key`, `data`, `data_only`) are also rejected.
+            Cancelling an `active` in-app Message ends it.
         to:
           type: object
           properties:
@@ -2125,8 +2734,10 @@ components:
           example: "2026-10-22T09:00:00"
         content:
           type: object
-          required: [push]
+          description: Send `push` for channel `push`, or `in_app` for channel `in_app`.
           properties:
+            in_app:
+              $ref: "#/components/schemas/InAppContent"
             push:
               type: object
               description: >
@@ -2203,7 +2814,10 @@ components:
           type: string
           format: date-time
           description: Optimistic concurrency token from the loaded Draft.
-        channel: { type: string, enum: [push] }
+        channel:
+          type: string
+          enum: [push, in_app]
+          description: A Draft's channel cannot be changed (409).
         targeting:
           $ref: "#/components/schemas/TargetingSpec"
         category: { type: string }
@@ -2231,8 +2845,10 @@ components:
           nullable: true
         content:
           type: object
-          required: [push]
+          description: Send `push` for a push Draft, or `in_app` for an in-app Draft.
           properties:
+            in_app:
+              $ref: "#/components/schemas/InAppContent"
             push:
               type: object
               properties:
@@ -2271,7 +2887,7 @@ components:
         channel: { type: string }
         status:
           type: string
-          enum: [draft, scheduled, preparing, processing, completed, failed, cancelled]
+          enum: [draft, scheduled, preparing, processing, completed, failed, cancelled, active]
         delivery_count:
           type: integer
           description: Single send only. Absent for Broadcasts, which are built after the response.
@@ -2425,6 +3041,9 @@ components:
         remaining: { type: integer }
         delivered: { type: integer }
         opened: { type: integer }
+        dismissed:
+          type: integer
+          description: "In-app messages only: Deliveries the user dismissed. Always 0 for push."
         total: { type: integer }
         ctr: { type: number, format: double }
     CampaignMessageCounts:
@@ -2605,7 +3224,7 @@ components:
             Single send and Broadcast.
         status:
           type: string
-          enum: [draft, scheduled, preparing, processing, completed, failed, cancelled]
+          enum: [draft, scheduled, preparing, processing, completed, failed, cancelled, active]
         status_summary: { $ref: "#/components/schemas/MessageStatusSummary" }
         recipient: { type: object, additionalProperties: true, nullable: true }
         channel: { type: string }

@@ -33,10 +33,19 @@ This is the single reference for every Reserved key in a Push payload. Presence 
 | `cr_delivery_id` | Attribution key | Delivery id for acks and open tracking. | UUID | when Delivery | when Delivery | when Delivery |
 | `cr_message_recipient_id` | Attribution key | Message recipient id when the Delivery has one. | UUID | when Delivery with a message recipient | when Delivery with a message recipient | when Delivery with a message recipient |
 | `cr_attribution_token` | Attribution key | Opaque token required to acknowledge delivered or opened. | opaque string | when Delivery with a token | when Delivery with a token | when Delivery with a token |
+| `cr_activity_id` | Live activity key | Developer-chosen id of the Live activity this data message belongs to. | text | when Live activity | never | never |
+| `cr_activity_type` | Live activity key | Developer-chosen type of the Live activity, for example delivery. | text | when Live activity | never | never |
+| `cr_activity_op` | Live activity key | What to do with the Live activity: start, update or end. | start \| update \| end | when Live activity | never | never |
+| `cr_activity_title` | Live activity key | Title the Android SDK draws in the ongoing live update. | text | when Live activity | never | never |
+| `cr_activity_body` | Live activity key | Body the Android SDK draws in the ongoing live update. | text | when Live activity | never | never |
+| `cr_activity_progress` | Live activity key | Progress from 0 to 100 for the progress style. | integer as a string | when progress | never | never |
+| `cr_activity_status_text` | Live activity key | Short status text shown with the progress. | text | when status text | never | never |
 
 Android FCM payloads never include a system `notification` block. Every Android Notification is a data message; the Android SDK presents non–Data-only alerts (ADR 0014).
 
 APNs alert Notifications keep presentation in `aps` (sound, subtitle, badge, thread-id) where the table shows `never` for those hints. Alert APNs always sets `mutable-content` so a Notification Service Extension can ack delivered. `cr_priority` and `cr_android_channel_id` are FCM-only, as intended.
+
+Live activity keys ride on an FCM data-only message and are read by the Android SDK only. iOS Live Activities use Apple's own `liveactivity` push (`aps.content-state`), which carries no `cr_` keys. See [Live activities](/guides/live-activities).
 
 Apps read `cr_deep_link` on open to navigate; ComRaid does not auto-route. See [React Native SDK](/sdks/react-native) for displaying action buttons and [Acknowledgements](/guides/acknowledgements) for recording which button was tapped.
 
