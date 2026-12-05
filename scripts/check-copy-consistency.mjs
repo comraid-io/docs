@@ -229,8 +229,8 @@ if (existsSync(examplePath)) {
 	const expected = [
 		{suffix: 'sdks/node.mdx', needles: ['@comraid/node']},
 		{suffix: 'sdks/react-native.mdx', needles: ['@comraid/react-native']},
-		{suffix: 'sdks/android.mdx', needles: ['com.comraid:comraid']},
-		{suffix: 'sdks/ios.mdx', needles: ["pod 'ComRaid'", 'ComRaid']},
+		{suffix: 'sdks/android.mdx', needles: ['com.github.comraid-io:comraid-android']},
+		{suffix: 'sdks/ios.mdx', needles: ['github.com/comraid-io/comraid-ios', 'ComRaid']},
 	];
 	for (const {suffix, needles} of expected) {
 		const hit = pageBySuffix(pages, suffix);
@@ -249,7 +249,7 @@ if (existsSync(examplePath)) {
 	if (!home) {
 		fail('content/docs/index.mdx missing');
 	} else if (!home.stub) {
-		for (const needle of ['@comraid/node', '@comraid/react-native', 'com.comraid:comraid']) {
+		for (const needle of ['@comraid/node', '@comraid/react-native', 'com.github.comraid-io:comraid-android']) {
 			if (!home.text.includes(needle)) {
 				fail(`${rel(home.path)} must mention package ${needle}`);
 			}
@@ -372,8 +372,8 @@ for (const file of scanned) {
 				fail(`sdks/android.mdx must include heading ${h2}`);
 			}
 		}
-		if (!/com\.comraid:comraid/.test(t)) {
-			fail('sdks/android.mdx must document Maven coordinate com.comraid:comraid');
+		if (!/com\.github\.comraid-io:comraid-android/.test(t)) {
+			fail('sdks/android.mdx must document coordinate com.github.comraid-io:comraid-android');
 		}
 		if (!/mobileSubscriptionSession|HTTP-only|no SDK method/i.test(t)) {
 			fail('sdks/android.mdx must note mobileSubscriptionSession runs automatically (no public method)');

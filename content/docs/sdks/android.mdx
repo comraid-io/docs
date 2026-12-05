@@ -1,9 +1,9 @@
 ---
 title: Android SDK
-description: Add ComRaid push to a native Android app with com.comraid:comraid.
+description: Add ComRaid push to a native Android app with the comraid-android library.
 ---
 
-The Android SDK (`com.comraid:comraid`) registers the phone for push, shows Notifications, links the phone to your logged-in user, and reports deliveries and opens. Source and README: [comraid-android](https://github.com/comraid-io/comraid-android).
+The Android SDK (`com.github.comraid-io:comraid-android`) registers the phone for push, shows Notifications, links the phone to your logged-in user, and reports deliveries and opens. Source and README: [comraid-android](https://github.com/comraid-io/comraid-android).
 
 Before you start, [set up push](/dashboard/push-setup) in the Dashboard and copy your **Mobile App ID** (`cr_app_…`). Your app only ever uses this public ID. Secret API keys (`cr_sk_…`) stay on your server.
 
@@ -11,9 +11,23 @@ Before you start, [set up push](/dashboard/push-setup) in the Dashboard and copy
 
 Add the SDK and Firebase Messaging. Your app keeps its own Firebase project and `google-services.json`.
 
+The SDK is served by [JitPack](https://jitpack.io/#comraid-io/comraid-android), so add its repository first:
+
 ```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+  repositories {
+    google()
+    mavenCentral()
+    maven("https://jitpack.io")
+  }
+}
+```
+
+```kotlin
+// app/build.gradle.kts
 dependencies {
-  implementation("com.comraid:comraid:<version>")
+  implementation("com.github.comraid-io:comraid-android:v0.1.0")
   implementation("com.google.firebase:firebase-messaging")
 }
 ```

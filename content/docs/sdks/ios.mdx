@@ -9,16 +9,16 @@ Before you start, [set up push](/dashboard/push-setup) in the Dashboard (the **i
 
 ## Install
 
-**Swift Package Manager:** add the `comraid-ios` package and import the `ComRaid` module.
+**Swift Package Manager:** in Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/comraid-io/comraid-ios`, and select `0.1.0`. In a `Package.swift`:
+
+```swift
+.package(url: "https://github.com/comraid-io/comraid-ios", from: "0.1.0")
+```
+
+Then import the `ComRaid` module.
 
 ```swift
 import ComRaid
-```
-
-**CocoaPods:**
-
-```ruby
-pod 'ComRaid'
 ```
 
 In Xcode, enable the **Push Notifications** capability, and **Background Modes → Remote notifications**.
