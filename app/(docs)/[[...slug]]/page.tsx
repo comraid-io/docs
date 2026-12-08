@@ -31,7 +31,10 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
 	if (!page) notFound();
 
 	const edit = (
-		<EditOnGitHub href={editHref(page)}>Edit on GitHub</EditOnGitHub>
+		// Space before "On this page", which Fumadocs places directly below.
+		<EditOnGitHub className="mb-5 justify-center" href={editHref(page)}>
+			Edit on GitHub
+		</EditOnGitHub>
 	);
 
 	if (page.type === 'openapi') {

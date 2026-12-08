@@ -166,6 +166,8 @@ Content goes under `content.push`. `title` and `body` are required unless the No
 | `badge` | The iOS app icon badge number. |
 | `thread_id` | Groups related Notifications (iOS thread, Android tag). |
 | `platforms` | `["android"]`, `["ios"]`, or both. Defaults to both. |
+| `countdown` | `{ "ends_at": "…" }`. Live countdown on Android, removed at zero. iOS shows an ordinary notification. See [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications). |
+| `pinned` | `{}` or `{ "until": "…" }`. Asks Android to keep it on screen (best effort). iOS ignores it. |
 
 Options next to `content`, at the top level:
 
@@ -174,7 +176,7 @@ Options next to `content`, at the top level:
 | `category` | An active [category](/dashboard/push-setup#set-up-android-notification-categories) slug, such as `orders`. Sets the Android channel and is checked against each Contact's [preferences](/guides/contacts#category-preferences). Leave it out to use the Project's default category. Unknown or inactive categories are rejected. |
 | `data` | Your own key/value data for the app, for example `{ "order_id": "ord_8392" }`. Keys can't start with `cr_`. |
 | `priority` | `high` (default) delivers right away. `normal` lets the phone wait to save battery. |
-| `ttl` | Seconds the provider keeps trying an offline phone. Default `86400` (24 hours). Past that, the Delivery is **skipped** as `ttl_expired`. `0` means try once, right now, with no retry. |
+| `ttl` | Seconds the provider keeps trying an offline phone. Default `86400` (24 hours). Past that, the Delivery is **skipped** as `ttl_expired`. `0` means try once, right now, with no retry. With a `countdown`, it is capped at the countdown end. |
 | `collapse_key` | A newer Notification with the same key replaces the older one on the phone. |
 | `send_at` / `send_at_local` | Schedule it. See [Scheduling](#scheduling) and the [Scheduling guide](/guides/scheduling). |
 

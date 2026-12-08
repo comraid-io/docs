@@ -4662,6 +4662,12 @@
 										"items": {
 											"$ref": "#/components/schemas/PushAction"
 										}
+									},
+									"countdown": {
+										"$ref": "#/components/schemas/PushCountdown"
+									},
+									"pinned": {
+										"$ref": "#/components/schemas/PushPinned"
 									}
 								}
 							}
@@ -4789,6 +4795,12 @@
 										"items": {
 											"$ref": "#/components/schemas/PushAction"
 										}
+									},
+									"countdown": {
+										"$ref": "#/components/schemas/PushCountdown"
+									},
+									"pinned": {
+										"$ref": "#/components/schemas/PushPinned"
 									}
 								}
 							}
@@ -4988,6 +5000,12 @@
 													"items": {
 														"$ref": "#/components/schemas/PushAction"
 													}
+												},
+												"countdown": {
+													"$ref": "#/components/schemas/PushCountdown"
+												},
+												"pinned": {
+													"$ref": "#/components/schemas/PushPinned"
 												}
 											}
 										}
@@ -5919,6 +5937,31 @@
 					"action_id": {
 						"type": "string",
 						"description": "Optional action button id on opened acknowledgements. Also marks the delivery opened."
+					}
+				}
+			},
+			"PushCountdown": {
+				"type": "object",
+				"required": [
+					"ends_at"
+				],
+				"description": "Countdown Notification. Android shows a live countdown to `ends_at` and removes the notification at zero; iOS shows an ordinary notification. Send time is `send_at` when scheduled, else now. Caps the effective `ttl` at `ends_at` minus send time (`ttl: 0` stays 0). Not supported for `in_app` or with `send_at_local`. A Draft is checked again when sent.\n",
+				"properties": {
+					"ends_at": {
+						"type": "string",
+						"format": "date-time",
+						"description": "RFC3339. After the send time and at most 24 hours after it."
+					}
+				}
+			},
+			"PushPinned": {
+				"type": "object",
+				"description": "Pinned Notification, best effort on Android (Android 14+ usually still lets the user swipe it away); iOS ignores it. `{}` pins for 8 hours from send time. With a `countdown`, the countdown end replaces the pinned limit. Not supported for `in_app`; with `send_at_local` only `{}` is allowed. A Draft is checked again when sent.\n",
+				"properties": {
+					"until": {
+						"type": "string",
+						"format": "date-time",
+						"description": "RFC3339. After the send time and at most 24 hours after it."
 					}
 				}
 			},

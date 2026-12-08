@@ -7,8 +7,8 @@ description: No token, push accepted but not shown, login JWT errors, and low de
 
 | Check | What to do |
 |---|---|
-| App ID | `cr_app_…` from **Push → Push settings**, same Project you send from. |
-| Provider credentials | Android needs a Firebase service account; iOS needs an APNs `.p8` (or FCM for iOS). Use **Test credentials**. |
+| App ID | `cr_app_…` from **Settings** (under **Project**), same Project you send from. |
+| Provider credentials | Android needs a Firebase service account JSON; iOS needs an APNs `.p8` (or FCM for iOS). Use **Test credentials**. |
 | Permission | User must allow notifications. Call `requestNotificationPermission` / `requestPermission` before `register`. |
 | Expo Go | Not supported for push. Use a development build. |
 | Network / API host | Custom `apiBaseURL` only for local servers; production default is `https://api.comraid.io`. |

@@ -1,19 +1,33 @@
 ---
 title: Android SDK
-description: Add ComRaid push to a native Android app with com.comraid:comraid.
+description: Add ComRaid push to a native Android app with the comraid-android library.
 ---
 
-The Android SDK (`com.comraid:comraid`) registers the phone for push, shows Notifications, links the phone to your logged-in user, and reports deliveries and opens. Source and README: [comraid-android](https://github.com/comraid-io/comraid-android).
+The Android SDK (`com.github.comraid-io:comraid-android`) registers the phone for push, shows Notifications, links the phone to your logged-in user, and reports deliveries and opens. Source and README: [comraid-android](https://github.com/comraid-io/comraid-android).
 
-Before you start, [set up push](/dashboard/push-setup) in the Dashboard and copy your **Mobile App ID** (`cr_app_…`). Your app only ever uses this public ID. Secret API keys (`cr_sk_…`) stay on your server.
+Before you start, [set up push](/dashboard/push-setup) in the Dashboard and copy your **Mobile App ID** (`cr_app_…`) from **Settings**. Your app only ever uses this public ID. Secret API keys (`cr_sk_…`) stay on your server.
 
 ## Install
 
 Add the SDK and Firebase Messaging. Your app keeps its own Firebase project and `google-services.json`.
 
+The SDK is served by [JitPack](https://jitpack.io/#comraid-io/comraid-android), so add its repository first:
+
 ```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+  repositories {
+    google()
+    mavenCentral()
+    maven("https://jitpack.io")
+  }
+}
+```
+
+```kotlin
+// app/build.gradle.kts
 dependencies {
-  implementation("com.comraid:comraid:<version>")
+  implementation("com.github.comraid-io:comraid-android:v0.1.0")
   implementation("com.google.firebase:firebase-messaging")
 }
 ```
@@ -219,6 +233,19 @@ the payload map and uses the same display path. Requires a non-blank title.
 | `priority` | Android 7 and older only; on 8+ the Category channel importance decides |
 
 **Returns:** `Unit`. Requires prior `configure` (or persisted SdkConfigStore).
+
+#### `removeNotification(id: String)`
+
+Removes a shown push from the notification shade. `id` is the receive event's
+`deliveryId`. Does nothing when that Delivery is not showing, including when a newer push
+with the same `threadId` replaced it. Test sends have no delivery id. For Local
+notifications use [`cancel`](#cancelid-string).
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `id` | `String` | `RemoteMessageEvent.deliveryId`. |
+
+**Returns:** `Unit`. Requires prior `configure`.
 
 `ComRaidConfiguration.displayForegroundNotifications` (default `true`) controls whether
 non–data-only alerts are shown by the SDK in the foreground; set `false` to handle alerts
@@ -467,12 +494,12 @@ Schedule a local notification at an absolute trigger time.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `request` | `ComRaidScheduleRequest` | `notification`, `triggerAtMillis` (must be in the future), `precision`, `fallbackPolicy`. |
+| `request` | `ComRaidScheduleRequest` | `notification` (optionally `pinned` with `pinnedDurationMillis`, counted from when it is shown), `triggerAtMillis` (must be in the future), `precision`, `fallbackPolicy`. |
 
 **Returns:** `ComRaidScheduleResult` (`id`, requested/applied precision, trigger, optional
 `fallbackReason`). Throws `NotConfigured`, `InvalidSchedule`, or `ExactAlarmUnavailable`.
 
-#### `startTimer(notification: ComRaidNotification, durationMillis: Long, precision: SchedulePrecision = INEXACT, fallbackPolicy: FallbackPolicy = FAIL): ComRaidScheduleResult`
+#### `startTimer(notification: ComRaidNotification, durationMillis: Long, precision: SchedulePrecision = INEXACT, fallbackPolicy: FallbackPolicy = FAIL, showCountdown: Boolean = false): ComRaidScheduleResult`
 
 Starts a countdown timer that fires a Local notification when complete. Persists timer
 state so `pauseTimer` / `resumeTimer` / `timers` and reboot restore match iOS semantics.
@@ -483,12 +510,16 @@ state so `pauseTimer` / `resumeTimer` / `timers` and reboot restore match iOS se
 | `durationMillis` | `Long` | Must be positive. |
 | `precision` | `SchedulePrecision` | `INEXACT` (default) or `EXACT`. |
 | `fallbackPolicy` | `FallbackPolicy` | `FAIL` (default) or `USE_INEXACT` when exact is unavailable. |
+| `showCountdown` | `Boolean` | Default `false`. Shows a live countdown while the timer runs; the finished notification replaces it. Android 6 shows no ticking time. |
 
-**Returns:** `ComRaidScheduleResult`. Throws `InvalidSchedule` if duration ≤ 0.
+**Returns:** `ComRaidScheduleResult`. Throws `InvalidSchedule` if duration ≤ 0, if a
+countdown is over 24 hours, or if a pinned notification's `pinnedDurationMillis` is not
+between 1 ms and 24 hours.
 
 #### `pauseTimer(id: String): ComRaidTimer`
 
-Pauses a running timer, clears its pending system alarm, and stores remaining duration.
+Pauses a running timer, removes any showing countdown, clears its pending system alarm,
+and stores remaining duration.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -508,7 +539,7 @@ Resumes a paused timer from remaining duration (re-arms the alarm).
 
 #### `cancelTimer(id: String)`
 
-Cancels a timer and removes its pending schedule.
+Cancels a timer and removes its pending schedule and any showing countdown.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -525,7 +556,8 @@ Lists persisted timers (`RUNNING`, `PAUSED`, `CANCELLED`, `COMPLETED`).
 #### `cancel(id: String)`
 
 Cancel a pending local schedule by notification id and remove it from the durable store.
-If a matching timer exists, marks it `CANCELLED`.
+Also removes the Local notification or countdown if it is already showing. If a matching
+timer exists, marks it `CANCELLED`.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -585,6 +617,8 @@ Receive events expose the presentation fields below (mapped from those hints); t
 | `threadId` | `String?` | Notification tag when the SDK draws. |
 | `androidChannelId` | `String?` | Category channel for SDK-drawn items; unknown ids fall back to the default after one sync. |
 | `priority` | `String` (`"high"` \| `"normal"`) | Always present on received events (default `"high"`). Tray importance on Android 8+ still follows the channel. |
+| `countdownEndsAt` | `Long?` | End of a [Countdown Notification](/guides/countdown-and-pinned-notifications), Unix epoch milliseconds. A push arriving after it is acknowledged delivered but not shown. |
+| `pinnedUntil` | `Long?` | When a Pinned Notification stops being pinned, Unix epoch milliseconds. Best effort: Android 14+ usually lets the user swipe it away. |
 
 `data` stays sender keys only — reserved `cr_*` keys (including `cr_subtitle`) are stripped.
 `presentNotification(event)` uses these fields; see the method above.
@@ -634,9 +668,9 @@ once more and otherwise posts on the default channel, so the notification is nev
 |------|------|
 | `ComRaidConfiguration` | App ID, API base URL, default channel, small icon, accent colour. |
 | `RemoteMessageEvent` / `RemoteMessageAction` | Receive / open event (presentation fields in [Receive event fields](#receive-event-fields)); actions are `id`, `text`, optional `icon`. |
-| `ComRaidNotification` | Local schedule content (`id`, `title`, `body`, optional `channelId` / `data`). |
+| `ComRaidNotification` | Local schedule content (`id`, `title`, `body`, optional `channelId` / `data`, `pinned` (default `false`), `pinnedDurationMillis` (default 8 hours, at most 24)). |
 | `ComRaidScheduleRequest` / `ComRaidScheduleResult` | Local schedule input / outcome. |
-| `ComRaidTimer` / `TimerState` | Local countdown timer state (`RUNNING` / `PAUSED` / …). |
+| `ComRaidTimer` / `TimerState` | Local countdown timer state (`RUNNING` / `PAUSED` / …), including `showCountdown`. |
 | `SchedulePrecision` / `FallbackPolicy` | Exact vs inexact; fail vs fall back. |
 | `ComRaidCapabilities` | `notificationsEnabled`, `exactAlarmsAvailable`. |
 | `DeviceProperties` | Overrides for auto-collected Properties on register / token / session. |
@@ -649,7 +683,7 @@ once more and otherwise posts on the default channel, so the notification is nev
 |------|------|
 | `NotConfigured` | Public API called before `configure` (or schedule/timer store unavailable). |
 | `NotReady` | No Subscription credential, or Attributes without Login. |
-| `InvalidSchedule` | Bad trigger / duration. |
+| `InvalidSchedule` | Bad trigger, duration or pinned duration, or a countdown over 24 hours. |
 | `ExactAlarmUnavailable` | Exact precision requested with `FallbackPolicy.FAIL` and no exact-alarm access. |
 | `TimerNotFound` | Unknown timer id. |
 | `TimerNotPaused` | Pause/resume state mismatch. |

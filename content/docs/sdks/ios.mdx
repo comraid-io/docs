@@ -5,20 +5,20 @@ description: Add ComRaid push to a native iOS app with the ComRaid Swift package
 
 The iOS SDK (Swift package `ComRaid`) registers the iPhone for push, links it to your logged-in user, handles taps and buttons, and reports deliveries and opens. Source and README: [comraid-ios](https://github.com/comraid-io/comraid-ios/blob/main/README.md).
 
-Before you start, [set up push](/dashboard/push-setup) in the Dashboard (the **iOS** tab, for your APNs key) and copy your **Mobile App ID** (`cr_app_…`). Your app only ever uses this public ID. Secret API keys (`cr_sk_…`) stay on your server.
+Before you start, [set up push](/dashboard/push-setup) in the Dashboard (**Settings → Push → iOS**, for your APNs key) and copy your **Mobile App ID** (`cr_app_…`) from **Settings**. Your app only ever uses this public ID. Secret API keys (`cr_sk_…`) stay on your server.
 
 ## Install
 
-**Swift Package Manager:** add the `comraid-ios` package and import the `ComRaid` module.
+**Swift Package Manager:** in Xcode, choose **File → Add Package Dependencies**, enter `https://github.com/comraid-io/comraid-ios`, and select `0.1.0`. In a `Package.swift`:
+
+```swift
+.package(url: "https://github.com/comraid-io/comraid-ios", from: "0.1.0")
+```
+
+Then import the `ComRaid` module.
 
 ```swift
 import ComRaid
-```
-
-**CocoaPods:**
-
-```ruby
-pod 'ComRaid'
 ```
 
 In Xcode, enable the **Push Notifications** capability, and **Background Modes → Remote notifications**.
@@ -417,6 +417,30 @@ ObjC / RN-friendly open path equivalent to `handleNotificationResponse`.
 
 **Returns:** `Void`
 
+#### Countdown and Pinned Notifications
+
+These are Android features. **iOS shows an ordinary notification**: no ticking
+countdown, nothing removed at zero, and pinning is ignored. Receive events still
+expose `countdownEndsAt` and `pinnedUntil`, so your app can act on them, for
+example by calling `removeNotification(id:)`. See
+[Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications).
+
+#### `removeNotification(id:)`
+
+```swift
+func removeNotification(id: String) async
+```
+
+Removes a shown push from Notification Center, whether the system showed it or
+`presentNotification` posted it. A blank or unknown id does nothing. Your app has
+to be running to call it.
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `id` | `String` | The receive event's `deliveryId` (Test sends have none) |
+
+**Returns:** `Void`
+
 #### `presentNotification(_:)` / `presentNotification(data:)`
 
 ```swift
@@ -707,6 +731,10 @@ func schedule(_ request: ComRaidScheduleRequest) async throws
 Schedules a local notification at `triggerDate` and persists it. Trigger must be
 in the future; notification `id` must be non-empty.
 
+`ComRaidNotification` takes `pinned` (default `false`) and `pinnedDuration` in
+seconds (default 8 hours). When `pinned` is true the duration must be above 0 and
+at most 24 hours, otherwise `invalidDuration` is thrown. iOS ignores pinning.
+
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `request` | `ComRaidScheduleRequest` | `notification` + `triggerDate` |
@@ -734,8 +762,8 @@ ascending.
 func cancel(id: String) throws
 ```
 
-Cancels a pending local schedule (and marks a matching timer cancelled if
-present).
+Cancels a pending local schedule, removes the Local notification if it is already
+shown, and marks a matching timer cancelled if present.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -767,7 +795,7 @@ timer lifecycle APIs (parity with Android and React Native).
 #### `startTimer(id:duration:notification:)`
 
 ```swift
-func startTimer(id: String, duration: TimeInterval, notification: ComRaidNotification) async throws -> ComRaidTimer
+func startTimer(id: String, duration: TimeInterval, notification: ComRaidNotification, showCountdown: Bool = false) async throws -> ComRaidTimer
 ```
 
 Starts a countdown timer that fires a local notification when complete.
@@ -778,6 +806,7 @@ Starts a countdown timer that fires a local notification when complete.
 | `id` | `String` | Timer id (also forces `notification.id`) |
 | `duration` | `TimeInterval` | Seconds until fire |
 | `notification` | `ComRaidNotification` | Local notification content |
+| `showCountdown` | `Bool` | Default `false`. iOS draws no countdown, only the notification when time is up. When `true`, `duration` must be at most 24 hours, otherwise `invalidDuration` |
 
 **Returns:** `ComRaidTimer`
 
@@ -866,7 +895,7 @@ Setup for images and cold-device action buttons:
 | `RemoteMessageEvent` / `RemoteMessageAction` | Receive/open payload (presentation fields in [Receive event fields](#receive-event-fields)) |
 | `ComRaidListenerToken` | Opaque token for removing receive listeners |
 | `RemoteDisplayPolicy` | Foreground presentation options for data_only / alert |
-| `ComRaidNotification` | Local notification content |
+| `ComRaidNotification` | Local notification content, including `pinned` and `pinnedDuration` |
 | `ComRaidScheduleRequest` | Local schedule (`notification` + `triggerDate`) |
 | `ComRaidCapabilities` / `ComRaidAuthorizationStatus` | Permission snapshot from `capabilities()` |
 | `ComRaidTimer` | Timer state (`running` / `paused` / `cancelled` / `completed`) |
@@ -893,6 +922,8 @@ Receive events expose the presentation fields below (mapped from those hints and
 | `threadId` | `String?` | From the Push payload or `aps.thread-id`. Thread grouping. |
 | `androidChannelId` | `String?` | Present when sent (cross-platform parity); not drawn on iOS. |
 | `priority` | `String` (`"high"` \| `"normal"`) | Always present on received events (default `"high"`). |
+| `countdownEndsAt` | `Date?` | End of a [Countdown Notification](/guides/countdown-and-pinned-notifications). iOS shows an ordinary notification. |
+| `pinnedUntil` | `Date?` | When a Pinned Notification's pin ends. iOS ignores pinning. |
 
 `data` stays sender keys only — reserved `cr_*` keys (including `cr_subtitle`)
 are stripped. `presentNotification(event)` uses these fields; see the method
@@ -945,6 +976,7 @@ Public `ComRaidError` cases:
 | `timerNotPaused` | Pause/resume state mismatch |
 | `persistenceFailed` | Local store write failed after scheduling |
 | `apiError(String)` | Mobile API failure message |
+| `invalidDuration(String)` | `pinnedDuration` or a countdown timer outside the 24 hour limit |
 
 Mobile HTTP error codes (surfaced via `apiError` when the API returns them):
 
@@ -960,10 +992,15 @@ React Native / ObjC: configure (including `displayForegroundNotifications`),
 APNs token, `onPushTokenRefresh`, permission (default or explicit option
 strings), register, login/logout, opt-in/out, capabilities,
 schedule/cancel/pendingSchedules, `startTimer` / `pauseTimer` / `resumeTimer` /
-`cancelTimer` / `timers`, `setDeviceProperties`, Attributes, ACK helpers,
+`cancelTimer` / `timers`, `removeNotification`, `setDeviceProperties`, Attributes, ACK helpers,
 `getToken`, `getInitialNotification`, `presentNotification`,
 `enrichNotificationRequest` (Notification Service Extension), receive event
 emitter, and remote handle/presentation helpers.
+
+`schedule` and `startTimer` have overloads taking `pinned` and
+`pinnedDurationMillis` (0 means the 8 hour default); `startTimer` also takes
+`showCountdown`. Event dictionaries carry `countdownEndsAt` and `pinnedUntil` as
+epoch milliseconds, absent when not set.
 
 Direct `RemoteNotificationDisplay` builders stay Swift-only. Prefer the Swift
 `ComRaid` actor when possible.

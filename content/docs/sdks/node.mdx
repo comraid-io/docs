@@ -178,7 +178,7 @@ Generates a UUID suitable for the `Idempotency-Key` header on mutating requests.
 Offline helper that mints an RS256 Identity verification JWT for mobile
 `login(externalUserId, jwt)`. Also available as `ComRaid.identity.createToken` /
 `comraid.identity.createToken`. Does not call the API — upload the matching public
-key under Push settings. Identity verification stays optional per project; skip this
+key under Settings → Identity verification. Identity verification stays optional per project; skip this
 when the required toggle is off. See
 [Authentication](/get-started/authentication).
 
@@ -255,7 +255,7 @@ shapes: [API Reference](/reference/api).
 | Param | Type | Required | Description |
 |-------|------|----------|-------------|
 | `input.to` | `PushSendTo` | yes | `external_user_ids` (named Contacts). `endpoint_ids` is rejected. |
-| `input.content` | `PushContent` | yes | Push title/body and optional rich fields. |
+| `input.content` | `PushContent` | yes | Push title/body and optional rich fields, including [`countdown` / `pinned`](#countdown-and-pinned). |
 | `input.category` | `string` | no | Notification category. |
 | `input.type` | `string` | no | Message type label. |
 | `input.name` | `string` | no | Dashboard / reporting name. |
@@ -269,6 +269,32 @@ shapes: [API Reference](/reference/api).
 | `input.signal` | `AbortSignal` | no | Cancellation. |
 
 **Returns:** `Promise<MessageAccepted>` (`message_id`, `status`, …).
+
+#### Countdown and Pinned
+
+Optional `PushContent` fields, passed through to the API, which validates them.
+They work with Single send, Broadcast, Multi-send (per recipient), Drafts and
+Data-only Notifications.
+
+| Field | Shape | Android | iOS |
+|-------|-------|---------|-----|
+| `content.countdown` | `{ ends_at: string }` | Live countdown, removed at zero | Ordinary notification |
+| `content.pinned` | `{ until?: string }` | Best effort; Android 14+ usually lets the user swipe it away | Ignored |
+
+```js
+await comraid.push.send({
+  to: { external_user_ids: ["user_a"] },
+  content: {
+    title: "Sale ends soon",
+    body: "Last hour",
+    countdown: { ends_at: new Date(Date.now() + 60 * 60 * 1000).toISOString() },
+    pinned: {},
+  },
+});
+```
+
+Times are RFC3339. The time, `ttl` and `send_at_local` rules are in
+[Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications#send-from-your-server).
 
 #### `comraid.push.broadcast(input)` → OpenAPI `createMessage` (Broadcast)
 

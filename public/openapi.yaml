@@ -2803,6 +2803,10 @@ components:
                   description: Optional action buttons (max 3). Requires app display support.
                   items:
                     $ref: "#/components/schemas/PushAction"
+                countdown:
+                  $ref: "#/components/schemas/PushCountdown"
+                pinned:
+                  $ref: "#/components/schemas/PushPinned"
     MessageDraftUpdate:
       type: object
       required: [updated_at, content]
@@ -2868,6 +2872,10 @@ components:
                   maxItems: 3
                   items:
                     $ref: "#/components/schemas/PushAction"
+                countdown:
+                  $ref: "#/components/schemas/PushCountdown"
+                pinned:
+                  $ref: "#/components/schemas/PushPinned"
     MessageList:
       type: object
       properties:
@@ -2974,6 +2982,10 @@ components:
                         maxItems: 3
                         items:
                           $ref: "#/components/schemas/PushAction"
+                      countdown:
+                        $ref: "#/components/schemas/PushCountdown"
+                      pinned:
+                        $ref: "#/components/schemas/PushPinned"
     CampaignAccepted:
       type: object
       required: [campaign_id, channel, status, messages]
@@ -3471,6 +3483,32 @@ components:
         action_id:
           type: string
           description: Optional action button id on opened acknowledgements. Also marks the delivery opened.
+    PushCountdown:
+      type: object
+      required: [ends_at]
+      description: >
+        Countdown Notification. Android shows a live countdown to `ends_at` and removes the
+        notification at zero; iOS shows an ordinary notification. Send time is `send_at` when
+        scheduled, else now. Caps the effective `ttl` at `ends_at` minus send time (`ttl: 0`
+        stays 0). Not supported for `in_app` or with `send_at_local`. A Draft is checked
+        again when sent.
+      properties:
+        ends_at:
+          type: string
+          format: date-time
+          description: RFC3339. After the send time and at most 24 hours after it.
+    PushPinned:
+      type: object
+      description: >
+        Pinned Notification, best effort on Android (Android 14+ usually still lets the user
+        swipe it away); iOS ignores it. `{}` pins for 8 hours from send time. With a
+        `countdown`, the countdown end replaces the pinned limit. Not supported for `in_app`;
+        with `send_at_local` only `{}` is allowed. A Draft is checked again when sent.
+      properties:
+        until:
+          type: string
+          format: date-time
+          description: RFC3339. After the send time and at most 24 hours after it.
     PushAction:
       type: object
       required: [id, text]
