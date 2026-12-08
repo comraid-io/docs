@@ -5,6 +5,7 @@
     "contact-attributes",
     "endpoints",
     "notifications",
+    "countdown-and-pinned-notifications",
     "in-app-messages",
     "live-activities",
     "scheduling",

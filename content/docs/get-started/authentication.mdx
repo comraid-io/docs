@@ -17,7 +17,7 @@ Anyone can extract strings from a mobile app or website. If your app needs to do
 
 ## Secret API keys
 
-Create keys in the Dashboard under **API Keys**. See [API keys](/dashboard/keys). Send the key as a Bearer token on every request:
+Create keys in the Dashboard under **Settings → API keys**. See [API keys](/dashboard/keys). Send the key as a Bearer token on every request:
 
 ```http
 POST https://api.comraid.io/messages
@@ -58,7 +58,7 @@ See [API keys](/dashboard/keys) for the Dashboard steps. Revoking takes effect i
 
 ## App ID
 
-Each Project has one Mobile App ID. Copy it from **Push → Push settings → Android** in the Dashboard and pass it to the SDK:
+Each Project has one Mobile App ID. Copy it from **Settings** in the Dashboard (under **Project**) and pass it to the SDK:
 
 ```ts
 await ComRaid.initialize({ appId: 'cr_app_...' });
@@ -75,7 +75,7 @@ When your app calls `ComRaid.login(userId)`, ComRaid links that phone to that us
 With identity verification, your server signs a short-lived token for the user, and ComRaid only accepts the login if the signature is valid.
 
 <Callout type="info" title="Off by default on new Projects">
-New Projects start with verification **off**, so the first SDK `login` works before you upload a key. Turn **Require** on under **Push → Push settings → Identity verification** only after you have uploaded an active public key and your app sends tokens — required mode fails closed without a key.
+New Projects start with verification **off**, so the first SDK `login` works before you upload a key. Turn **Require** on under **Settings → Identity verification** only after you have uploaded an active public key and your app sends tokens — required mode fails closed without a key.
 </Callout>
 
 ### Set it up
@@ -87,7 +87,7 @@ openssl genrsa -out comraid-identity.pem 2048
 openssl rsa -in comraid-identity.pem -pubout -out comraid-identity.pub.pem
 ```
 
-**2. Add the public key** in the Dashboard under **Push → Push settings → Identity verification**. Choose a **Key ID** (`kid`), for example `acme-2026-03`, and paste `comraid-identity.pub.pem`.
+**2. Add the public key** in the Dashboard under **Settings → Identity verification**. Choose a **Key ID** (`kid`), for example `acme-2026-03`, and paste `comraid-identity.pub.pem`.
 
 **3. Mint a token on your server** when the user logs in to your app, and return it to the app. Use `identity.createToken` from [`@comraid/node`](/sdks/node) so the header `kid`, audience `comraid:identity`, and claims (`iss`, `sub`, `external_user_id`, `iat`, `exp`) match what the server checks:
 

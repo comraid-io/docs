@@ -5,7 +5,7 @@ description: Add ComRaid push to a React Native or Expo app with @comraid/react-
 
 `@comraid/react-native` brings the ComRaid Android and iOS SDKs to React Native. It registers the phone for push, links it to your logged-in user, receives and shows Notifications, and reports deliveries and opens. Its receive events use the same names as React Native Firebase, so [migrating](/get-started/migrate-from-rnfirebase) is mostly a find-and-replace. Source and README: [comraid-react-native](https://github.com/comraid-io/comraid-react-native/blob/main/README.md).
 
-Before you start, [set up push](/dashboard/push-setup) in the Dashboard and copy your **Mobile App ID** (`cr_app_…`). Your app only ever uses this public ID. Secret API keys (`cr_sk_…`) stay on your server.
+Before you start, [set up push](/dashboard/push-setup) in the Dashboard and copy your **Mobile App ID** (`cr_app_…`) from **Settings**. Your app only ever uses this public ID. Secret API keys (`cr_sk_…`) stay on your server.
 
 ## Install
 
@@ -49,13 +49,26 @@ Add the config plugin to `app.json`, then run `npx expo prebuild`. You still pas
 
 The plugin sets up everything native for you:
 
-- **Android:** adds Firebase Messaging from your `googleServicesFile`, registers `com.comraid.android.internal.ComraidMessagingService` (set `android.includeMessagingService: false` only if you subclass it), declares the `POST_NOTIFICATIONS` permission, and sets the default channel, icon, and colour.
+- **Android:** adds the [JitPack](https://jitpack.io/#comraid-io/comraid-android) repository the SDK is downloaded from, adds Firebase Messaging from your `googleServicesFile`, registers `com.comraid.android.internal.ComraidMessagingService` (set `android.includeMessagingService: false` only if you subclass it), declares the `POST_NOTIFICATIONS` permission, and sets the default channel, icon, and colour.
 - **iOS:** forwards the APNs token and notification events (no AppDelegate edits), adds the `remote-notification` background mode, and sets `aps-environment` when you give `ios.apnsEnvironment`.
 - **iOS, optional:** with `ios.storageSuiteName` and `ios.notificationServiceExtension: true`, adds the App Group and a Notification Service Extension for images, reliable action buttons, and delivery tracking. See [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
 
 ### Bare React Native
 
-Follow the native wiring on the [Android](/sdks/android#install) and [iOS](/sdks/ios#install) SDK pages. On iOS, forward the APNs token from your `AppDelegate` with `ComraidBridge.setAPNsDeviceToken`.
+The package downloads the native SDKs for you: Android from [JitPack](https://jitpack.io/#comraid-io/comraid-android), iOS through Swift Package Manager (Xcode 16 or later). Add the JitPack repository to your root `android/build.gradle`:
+
+```groovy
+allprojects {
+  repositories {
+    maven {
+      url 'https://jitpack.io'
+      content { includeGroup 'com.github.comraid-io' }
+    }
+  }
+}
+```
+
+If your app declares repositories in `settings.gradle` with `dependencyResolutionManagement`, add the same repository there. Then follow the native wiring on the [Android](/sdks/android#install) and [iOS](/sdks/ios#install) SDK pages. On iOS, forward the APNs token from your `AppDelegate` with `ComraidBridge.setAPNsDeviceToken`.
 
 ## Getting started
 
@@ -186,6 +199,8 @@ Receive events expose the presentation fields below (mapped from those hints); t
 | `threadId` | `string?` | Android notification tag / iOS thread grouping. |
 | `androidChannelId` | `string?` | Android channel for present; carried on iOS for parity, not drawn. |
 | `priority` | `'high' \| 'normal'` | Always present on received events (default `'high'`). |
+| `countdownEndsAt` | `number \| null` | End of a [Countdown Notification](/guides/countdown-and-pinned-notifications), Unix epoch milliseconds; `null` when not set. Android shows the countdown; iOS shows an ordinary notification. |
+| `pinnedUntil` | `number \| null` | When a Pinned Notification's pin ends, Unix epoch milliseconds; `null` when not pinned. Best effort on Android; iOS ignores it. |
 
 `message.data` stays sender keys only.
 
@@ -210,6 +225,20 @@ title. iOS images (and cold-device action buttons) for OS-drawn alerts:
 [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons) — Expo
 `ios.notificationServiceExtension: true`, or a bare/native extension that calls
 `RemoteNotificationDisplay.enrich`.
+
+### `removeNotification`
+
+`removeNotification(deliveryId: string): Promise<void>` removes a shown push.
+Pass the received message's `deliveryId`. It does nothing when that Delivery is
+not showing, and Test sends have no delivery id. On Android, a newer push with
+the same `threadId` replaces the older one, so removing the older id does nothing.
+For Local notifications use `cancel`. A blank id rejects with `TypeError`.
+
+```ts
+if (message.deliveryId) {
+  await ComRaid.removeNotification(message.deliveryId);
+}
+```
 
 ## Method reference
 
@@ -486,7 +515,7 @@ local notification at a future trigger time.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data` |
+| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned` and `pinnedDurationMs` (see below) |
 | `options.triggerAt` | `Date \| number` | yes | Future `Date` or Unix time in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` when exact is unavailable |
@@ -504,8 +533,14 @@ iOS).
 | `options.durationMs` | `number` | yes | Positive duration in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` |
+| `options.showCountdown` | `boolean` | no | Default `false`. Android shows a live countdown while the timer runs (at most 24 hours); iOS shows only the notification when time is up |
 
 **Returns:** `Promise<ScheduleResult>`
+
+A `NotificationContent` can be Pinned: `pinned?: boolean` (default `false`) and
+`pinnedDurationMs?: number` (default 8 hours, at most 24 hours). Pinned is best
+effort on Android 14 and later, and iOS ignores it. See
+[Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications).
 
 `pauseTimer(id: string): Promise<Timer>` — pauses a running timer and stores
 remaining duration.
@@ -520,7 +555,7 @@ pending schedule.
 `cancelled` / `completed`).
 
 `cancel(id: string): Promise<void>` — cancels a pending local schedule by
-notification id.
+notification id, and removes the Local notification if it is already showing.
 
 `pendingSchedules(): Promise<PendingSchedule[]>` — lists pending local
 schedules.
@@ -565,7 +600,7 @@ as:
 | Kind | When |
 |------|------|
 | `Error` | Native module not linked (e.g. Expo Go / missing rebuild) |
-| `TypeError` | Invalid JS arguments (`appId`, empty `externalUserId`, empty attributes, past `triggerAt`, non-positive `durationMs`, non-string `notification.data` values, etc.) |
+| `TypeError` | Invalid JS arguments (`appId`, empty `externalUserId`, empty attributes, past `triggerAt`, non-positive `durationMs` or `pinnedDurationMs`, blank `removeNotification` id, non-string `notification.data` values, etc.) |
 | Native promise rejection | Platform / network / native SDK failures forwarded from Android / iOS |
 
 Mobile HTTP error codes (forwarded from the native SDKs when the API returns them):
@@ -581,7 +616,6 @@ Mobile HTTP error codes (forwarded from the native SDKs when the API returns the
 |---------|--------|
 | Message / Campaign send (`/messages`, `/campaigns`) | Mobile SDKs own Subscriptions and delivery — use the public API or [`@comraid/node`](/sdks/node) |
 | Public JS `session` method | Native SDKs call [`/session`](/reference/api/mobile/mobileSubscriptionSession) automatically; no TurboModule method |
-| iOS-only timer pause / resume / list APIs | Not bridged on the TurboModule (`schedule` / `startTimer` / `cancel` / `pendingSchedules` only) |
 
 ## Deep links
 

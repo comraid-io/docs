@@ -52,6 +52,7 @@ Default limits per project + IP, per one-minute window:
 | POST | `/mobile/subscriptions/{id}/opt-in` | 30 / min |
 | PUT | `/mobile/subscriptions/{id}/attributes` | 30 / min |
 | GET | `/mobile/subscriptions/{id}/in-app-messages` | Per-IP guard only (300 / min) |
+| PUT | `/mobile/subscriptions/{id}/live-activity-start-token` | 60 / min |
 | PUT | `/mobile/subscriptions/{id}/activities/{activity_id}/token` | 60 / min |
 | POST | `/mobile/subscriptions/{id}/activities/{activity_id}/ended` | 60 / min |
 

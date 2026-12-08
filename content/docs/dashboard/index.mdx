@@ -31,12 +31,11 @@ The sidebar is organised by Project. Switch Project or organization from the men
 | Sidebar item | What it's for |
 |---|---|
 | **Overview** | Setup checklist, delivery health (sent, delivered, and failed in the last 24 hours), Contact growth, and recent Notifications. |
-| **Push** | Write, schedule, and track Notifications (delivery progress and results by platform): [Send a Notification](/dashboard/push). The **Push settings** button opens provider setup: [Set up push](/dashboard/push-setup). |
+| **Push** | Write, schedule, and track Notifications (delivery progress and results by platform): [Send a Notification](/dashboard/push). |
 | **Contacts** | Look up people and their devices, and import from OneSignal: [Contacts and devices](/dashboard/audience). |
 | **Test devices** | Your team's phones for Test sends: [Test devices](/dashboard/test-devices). |
 | **Segments** | Saved audiences for sends: [Segments](/dashboard/segments). |
-| **API Keys** | Secret keys for your server: [API keys](/dashboard/keys). |
-| **Settings** | The Project's name, ID, and environment. |
+| **Settings** | Project (name and IDs, the App ID, [API keys](/dashboard/keys)), Channels (**Push** for Android and iOS credentials, **Notification categories**), Security (**Identity verification**), and Organization. Provider setup: [Set up push](/dashboard/push-setup). |
 
 Organization-wide settings (Members, Invitations, Projects, timezone) are under **Manage organization** in the sidebar menu: [Workspace and Members](/dashboard/auth).
 
@@ -44,7 +43,7 @@ Organization-wide settings (Members, Invitations, Projects, timezone) are under 
 
 Each Member is an `admin` or an `operator` in an organization.
 
-- **Admins** can do everything, including push settings, API keys, Members, and Projects.
-- **Operators** send Notifications and work with Contacts, Test devices, and Segments. They can't see API keys or push credentials, only whether push is configured.
+- **Admins** can do everything, including push settings, identity verification, API keys, Members, and Projects.
+- **Operators** send Notifications and work with Contacts, Test devices, and Segments. They can't see API keys or push secrets. They can open the Android and iOS pages read-only, which show identifiers only.
 
 Full comparison: [Roles](/dashboard/auth#roles).

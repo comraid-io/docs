@@ -5,11 +5,11 @@ description: Android channels in ComRaid — define them once, send with a categ
 
 On Android 8 and later, notifications live in **channels**. Users can mute a channel or change its sound in system settings. In ComRaid those channels are **categories**.
 
-You define categories in the Dashboard. Each send can name a category. Contacts can turn a category off in their preferences without opting out of all push.
+You define categories in the Dashboard. They are Project-wide. Each send can name a category. Contacts can turn a category off in their preferences without opting out of all push.
 
 ## Set them up
 
-1. Open **Push → Push settings → Android Push Categories**.
+1. Open **Settings → Notification categories**.
 2. Every Project starts with an active default category, `general`.
 3. Click **Add category** when you need separate controls (for example **Orders** and **Promotions**).
 
@@ -17,7 +17,7 @@ You define categories in the Dashboard. Each send can name a category. Contacts 
 |---|---|
 | **Name** | Shown in Android settings. ComRaid derives the `category` slug from it. |
 | **Importance** | How interruptive the channel is (heads-up vs quiet). |
-| **Sound / lights / vibration** | Channel defaults on new installs. |
+| **Sound / lights / vibration** | Channel defaults on new installs. These apply to Android only. |
 | **Default category** | Used when a send omits `category`. Only one can be default. |
 | **Active** | Sends that use an inactive category are rejected. |
 

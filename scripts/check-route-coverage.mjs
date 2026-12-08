@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * Route coverage: every public OpenAPI path+method must exist in the Go chi router,
- * and every public (non-dashboard) Go route should appear in OpenAPI.
+ * and every public (non-dashboard, non-website) Go route should appear in OpenAPI.
+ * Dashboard session routes and the Website's own form routes are not part of the
+ * tenant API.
  */
 
 import {existsSync, readFileSync} from 'node:fs';
@@ -100,6 +102,7 @@ function parseGoPublicRoutes(src) {
 		const method = mount[1].toUpperCase();
 		const full = joinPath(currentPrefix(), mount[2]);
 		if (full.startsWith('/dashboard') || underDashboard()) continue;
+		if (full.startsWith('/website/')) continue;
 		ops.add(`${method} ${full}`);
 	}
 

@@ -13,11 +13,11 @@ Sign up at [app.comraid.io](https://app.comraid.io), verify your email, and name
 
 ## 2. Connect Firebase and Apple
 
-In the Dashboard, open **Push → Push settings**:
+In the Dashboard, open **Settings → Push**:
 
-- **Android** tab: paste your Firebase service account, then click **Save provider** and **Test credentials**.
-- **iOS** tab: paste your APNs key details, then save and test.
-- On the **Android** tab, copy the **Mobile App ID** (`cr_app_…`). You need it in the next step.
+- **Android** card: drop your Firebase service account JSON. It is saved and tested right away.
+- **iOS** card: enter the Bundle ID and Team ID, then drop your APNs `.p8` key. It is saved and tested right away.
+- On the main **Settings** page, copy the **Mobile App ID** (`cr_app_…`) under **Project**. You need it in the next step.
 
 Step-by-step instructions, including where to find each value in Firebase and Apple: [Set up push](/dashboard/push-setup).
 
@@ -59,7 +59,7 @@ The Notification should appear within a few seconds. If it doesn't, see [Trouble
 
 So far your phone is anonymous. To send to a specific person, the app must log them in with your own user ID. Without **identity verification**, anyone with your public App ID could claim to be another user. Your server should sign a short-lived token proving which user is logged in.
 
-1. Generate a key pair and add the **public** key under **Push → Push settings → Identity verification**. See [Authentication](/get-started/authentication#identity-verification).
+1. Generate a key pair and add the **public** key under **Settings → Identity verification**. See [Authentication](/get-started/authentication#identity-verification).
 2. On your server, create a token for the logged-in user:
 
    ```js
@@ -78,7 +78,7 @@ So far your phone is anonymous. To send to a specific person, the app must log t
    await ComRaid.login(user.id, jwt);
    ```
 
-4. When you're ready to enforce it, turn on **Require Identity verification JWT on login** in Push settings.
+4. When you're ready to enforce it, turn on **Require Identity verification JWT on login** under **Settings → Identity verification**.
 
 When the user logs out of your app, call `ComRaid.logout()`.
 
@@ -88,7 +88,7 @@ New Projects leave Require **off**, so `login` works without a token while you s
 
 ## 6. Send from your server
 
-Create a secret API key under **API Keys** in the Dashboard and store it on your server as `COMRAID_API_KEY`. See [API keys](/dashboard/keys). Then:
+Create a secret API key under **Settings → API keys** in the Dashboard and store it on your server as `COMRAID_API_KEY`. See [API keys](/dashboard/keys). Then:
 
 ```bash
 npm install @comraid/node
