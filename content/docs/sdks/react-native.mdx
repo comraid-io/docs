@@ -49,13 +49,26 @@ Add the config plugin to `app.json`, then run `npx expo prebuild`. You still pas
 
 The plugin sets up everything native for you:
 
-- **Android:** adds Firebase Messaging from your `googleServicesFile`, registers `com.comraid.android.internal.ComraidMessagingService` (set `android.includeMessagingService: false` only if you subclass it), declares the `POST_NOTIFICATIONS` permission, and sets the default channel, icon, and colour.
+- **Android:** adds the [JitPack](https://jitpack.io/#comraid-io/comraid-android) repository the SDK is downloaded from, adds Firebase Messaging from your `googleServicesFile`, registers `com.comraid.android.internal.ComraidMessagingService` (set `android.includeMessagingService: false` only if you subclass it), declares the `POST_NOTIFICATIONS` permission, and sets the default channel, icon, and colour.
 - **iOS:** forwards the APNs token and notification events (no AppDelegate edits), adds the `remote-notification` background mode, and sets `aps-environment` when you give `ios.apnsEnvironment`.
 - **iOS, optional:** with `ios.storageSuiteName` and `ios.notificationServiceExtension: true`, adds the App Group and a Notification Service Extension for images, reliable action buttons, and delivery tracking. See [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
 
 ### Bare React Native
 
-Follow the native wiring on the [Android](/sdks/android#install) and [iOS](/sdks/ios#install) SDK pages. On iOS, forward the APNs token from your `AppDelegate` with `ComraidBridge.setAPNsDeviceToken`.
+The package downloads the native SDKs for you: Android from [JitPack](https://jitpack.io/#comraid-io/comraid-android), iOS through Swift Package Manager (Xcode 16 or later). Add the JitPack repository to your root `android/build.gradle`:
+
+```groovy
+allprojects {
+  repositories {
+    maven {
+      url 'https://jitpack.io'
+      content { includeGroup 'com.github.comraid-io' }
+    }
+  }
+}
+```
+
+If your app declares repositories in `settings.gradle` with `dependencyResolutionManagement`, add the same repository there. Then follow the native wiring on the [Android](/sdks/android#install) and [iOS](/sdks/ios#install) SDK pages. On iOS, forward the APNs token from your `AppDelegate` with `ComraidBridge.setAPNsDeviceToken`.
 
 ## Getting started
 
