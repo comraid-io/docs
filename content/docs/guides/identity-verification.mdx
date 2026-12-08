@@ -33,7 +33,7 @@ openssl genrsa -out comraid-identity.pem 2048
 openssl rsa -in comraid-identity.pem -pubout -out comraid-identity.pub.pem
 ```
 
-Keep the private key on your server. In the Dashboard, open **Push → Push settings → Identity verification**, choose a **Key ID (`kid`)**, paste the public PEM, and add the key.
+Keep the private key on your server. In the Dashboard, open **Settings → Identity verification**, choose a **Key ID (`kid`)**, paste the public PEM, and add the key.
 
 ## 2. Mint a token on login
 

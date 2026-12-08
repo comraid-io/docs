@@ -79,6 +79,15 @@ On Android, Notifications with action buttons are drawn by your app, not the sys
 | **Badge** | The number on the iOS app icon. |
 | **Thread / tag** | Groups related Notifications: the iOS thread ID and the Android notification tag. |
 
+### Countdown and Pinned
+
+| Option | What it does |
+|---|---|
+| **Countdown** | Pick an end date and time, in your organization's timezone. Android counts down to it and removes the Notification at zero. iOS shows a ticking Live Activity when the app has the ComRaid widget. |
+| **Pinned (Android only)** | Asks Android to keep the Notification on screen. Best effort: Android 14 and later usually still lets the user swipe it away. |
+
+On iOS without the widget the Countdown is an ordinary notification, and Pinned is ignored. Time limits and scheduling rules are in [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications).
+
 ### Delivery
 
 | Option | What it does |

@@ -16,8 +16,8 @@ You connect each provider once per Project in the Dashboard. Step-by-step instru
 
 It depends on where your app gets its push token:
 
-- **Directly from Apple:** the ComRaid iOS SDK, the React Native SDK with its Expo plugin, and any app that reads the token from `didRegisterForRemoteNotificationsWithDeviceToken`. Register with `provider: "apns"` and set up the **iOS** tab.
-- **From Firebase Messaging:** apps that call Firebase's `Messaging.messaging().token`. Register with `provider: "fcm"` and `platform: "ios"`. Set up the **Android** (FCM) tab, and upload your APNs key to Firebase too, since Firebase needs it to reach Apple.
+- **Directly from Apple:** the ComRaid iOS SDK, the React Native SDK with its Expo plugin, and any app that reads the token from `didRegisterForRemoteNotificationsWithDeviceToken`. Register with `provider: "apns"` and set up **Settings → Push → iOS**.
+- **From Firebase Messaging:** apps that call Firebase's `Messaging.messaging().token`. Register with `provider: "fcm"` and `platform: "ios"`. Set up **Settings → Push → Android** (FCM), and upload your APNs key to Firebase too, since Firebase needs it to reach Apple.
 
 The SDKs choose the right provider for you. You only need to decide this if you register devices yourself through the [Endpoints](/guides/endpoints) API.
 

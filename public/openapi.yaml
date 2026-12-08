@@ -1788,6 +1788,49 @@ paths:
         "429":
           $ref: "#/components/responses/RateLimited"
 
+  /mobile/subscriptions/{id}/live-activity-start-token:
+    put:
+      tags: [Mobile]
+      summary: Store the push-to-start token of an iOS install
+      description: |
+        The iOS SDK calls this with Apple's push-to-start token (iOS 17.2 and later) and again
+        whenever Apple rotates it. A push with `content.push.countdown` then starts a countdown
+        Live Activity on that install, with the notification's title and body as its alert, instead
+        of an ordinary alert. If Apple refuses the start, ComRaid clears the token and sends the
+        ordinary alert, so the device never loses the notification. An empty `start_token` clears
+        it.
+
+        Requires App ID auth and a valid subscription credential. The Contact does not need to be
+        logged in: the token belongs to the install. Only iOS installs have one. Limited to 60
+        requests per project and IP per minute.
+      operationId: mobileSubscriptionLiveActivityStartToken
+      security:
+        - appId: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MobileLiveActivityStartTokenRequest"
+      responses:
+        "204":
+          description: Stored
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
   /mobile/subscriptions/{id}/activities/{activity_id}/token:
     put:
       tags: [Mobile]
@@ -2058,6 +2101,16 @@ components:
           type: string
           maxLength: 512
           description: Apple's per-activity push token.
+    MobileLiveActivityStartTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [subscription_credential, start_token]
+      properties:
+        subscription_credential: { type: string }
+        start_token:
+          type: string
+          maxLength: 512
+          description: Apple's push-to-start token, hex encoded. Empty clears it.
     MobileActivityEndedRequest:
       type: object
       additionalProperties: false
@@ -2803,6 +2856,10 @@ components:
                   description: Optional action buttons (max 3). Requires app display support.
                   items:
                     $ref: "#/components/schemas/PushAction"
+                countdown:
+                  $ref: "#/components/schemas/PushCountdown"
+                pinned:
+                  $ref: "#/components/schemas/PushPinned"
     MessageDraftUpdate:
       type: object
       required: [updated_at, content]
@@ -2868,6 +2925,10 @@ components:
                   maxItems: 3
                   items:
                     $ref: "#/components/schemas/PushAction"
+                countdown:
+                  $ref: "#/components/schemas/PushCountdown"
+                pinned:
+                  $ref: "#/components/schemas/PushPinned"
     MessageList:
       type: object
       properties:
@@ -2974,6 +3035,10 @@ components:
                         maxItems: 3
                         items:
                           $ref: "#/components/schemas/PushAction"
+                      countdown:
+                        $ref: "#/components/schemas/PushCountdown"
+                      pinned:
+                        $ref: "#/components/schemas/PushPinned"
     CampaignAccepted:
       type: object
       required: [campaign_id, channel, status, messages]
@@ -3471,6 +3536,34 @@ components:
         action_id:
           type: string
           description: Optional action button id on opened acknowledgements. Also marks the delivery opened.
+    PushCountdown:
+      type: object
+      required: [ends_at]
+      description: >
+        Countdown Notification. Android shows a live countdown to `ends_at` and removes the
+        notification at zero; iOS (17.2 and later, when the app has the ComRaid widget and the install
+        registered a push-to-start token) starts a ticking Live Activity, else shows an ordinary
+        notification. Send time is `send_at` when
+        scheduled, else now. Caps the effective `ttl` at `ends_at` minus send time (`ttl: 0`
+        stays 0). Not supported for `in_app` or with `send_at_local`. A Draft is checked
+        again when sent.
+      properties:
+        ends_at:
+          type: string
+          format: date-time
+          description: RFC3339. After the send time and at most 24 hours after it.
+    PushPinned:
+      type: object
+      description: >
+        Pinned Notification, best effort on Android (Android 14+ usually still lets the user
+        swipe it away); iOS ignores it. `{}` pins for 8 hours from send time. With a
+        `countdown`, the countdown end replaces the pinned limit. Not supported for `in_app`;
+        with `send_at_local` only `{}` is allowed. A Draft is checked again when sent.
+      properties:
+        until:
+          type: string
+          format: date-time
+          description: RFC3339. After the send time and at most 24 hours after it.
     PushAction:
       type: object
       required: [id, text]

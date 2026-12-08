@@ -29,6 +29,8 @@ This is the single reference for every Reserved key in a Push payload. Presence 
 | `cr_thread_id` | Presentation hint | Thread / grouping id. On APNs alert, thread is written to aps.thread-id instead. | text | when thread | never | when thread |
 | `cr_android_channel_id` | Presentation hint | Android Category channel id for SDK-drawn trays. FCM-only; never present on APNs. | Category channel id | when channel set | never | never |
 | `cr_priority` | Presentation hint | Android delivery priority hint. Present only when priority is normal; absent means high. FCM-only; never present on APNs. | "normal" only; absent means high | when priority is normal | never | never |
+| `cr_countdown_ends_at` | Presentation hint | End moment of a Countdown Notification. Android shows a countdown; iOS only exposes it. | Unix epoch milliseconds, decimal string | when set | when set | when set |
+| `cr_pinned_until` | Presentation hint | Presence marks a Pinned Notification; the value is when the pin ends. iOS only exposes it. | Unix epoch milliseconds, decimal string | when set | when set | when set |
 | `cr_message_id` | Attribution key | Message id for Delivery attribution. | UUID | when Delivery | when Delivery | when Delivery |
 | `cr_delivery_id` | Attribution key | Delivery id for acks and open tracking. | UUID | when Delivery | when Delivery | when Delivery |
 | `cr_message_recipient_id` | Attribution key | Message recipient id when the Delivery has one. | UUID | when Delivery with a message recipient | when Delivery with a message recipient | when Delivery with a message recipient |

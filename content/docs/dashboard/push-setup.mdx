@@ -3,10 +3,10 @@ title: Set up push
 description: Connect Firebase and Apple to your Project, copy the App ID, and configure categories and identity verification.
 ---
 
-Before ComRaid can deliver a Notification, your Project needs credentials for each push provider your app uses: **FCM** (Firebase Cloud Messaging) for Android, and **APNs** (Apple Push Notification service) for iOS. You set these up once per Project under **Push → Push settings**.
+Before ComRaid can deliver a Notification, your Project needs credentials for each push provider your app uses: **FCM** (Firebase Cloud Messaging) for Android, and **APNs** (Apple Push Notification service) for iOS. You set these up once per Project under **Settings → Push**, which has one card for each platform, **Android** and **iOS**. A green tick in a circle on a card means credentials are saved for that platform.
 
 <Callout title="Admins only">
-Push settings are only available to organization **Admins**. Operators see an "only available to organization admins" message instead, and can only see whether a provider is configured.
+Only organization **Admins** can change push settings, identity verification, categories, or rotate the App ID. Operators can open the **Android** and **iOS** pages read-only, which show identifiers only and never secrets.
 </Callout>
 
 ## Before you start
@@ -17,7 +17,7 @@ You need:
 - Access to the **Apple Developer account** that owns the iOS app, plus the app's **Bundle ID** (for example `com.acme.app`).
 - The **Admin** role in your ComRaid organization.
 
-{/* screenshot: Push settings page with the Android, iOS, Identity verification, and Android Push Categories tabs */}
+{/* screenshot: Settings → Push page with the Android and iOS platform cards */}
 
 ## Connect Android (FCM)
 
@@ -29,27 +29,31 @@ You need:
 
 Keep this file secret. Anyone who has it can send push to your app.
 
-### 2. Save it in ComRaid
+### 2. Upload it to ComRaid
 
-1. In the Dashboard, open **Push → Push settings → Android**.
-2. Copy these values from the JSON file into the **Service account** form:
+1. In the Dashboard, open **Settings → Push → Android**.
+2. In the **Service account** card, drop the `.json` file onto the drop area, or click the area to choose it. ComRaid reads the project ID, client email and private key from the file, saves them and tests them against Google straight away. There is no separate save button.
+3. The card shows five parts: the drop area, **Project ID**, **Client email**, **Private key** and **Updated**. The drop area shows the file name and "Drop or click to replace".
 
-   | Dashboard field | JSON field | Example |
-   |---|---|---|
-   | Firebase project ID | `project_id` | `acme-prod` |
-   | Client email | `client_email` | `firebase-adminsdk-…@acme-prod.iam.gserviceaccount.com` |
-   | Private key | `private_key` | the full block, from `-----BEGIN PRIVATE KEY-----` to `-----END PRIVATE KEY-----` |
+{/* screenshot: Android page, Service account section after uploading the JSON file */}
 
-3. Click **Save provider**.
+### 3. Check the test result
 
-{/* screenshot: Android tab, Service account form filled in */}
+The result appears under the buttons at the bottom of the card. A green **Credentials verified** message means Google accepted your service account. You can run the test again at any time with **Test credentials**.
 
-### 3. Test the credentials
-
-Click **Test credentials**. A green **Credentials authenticated** message means Google accepted your service account.
-
-- The test uses the **saved** credentials. If you have unsaved edits, save first.
+- Dropping a file saves first, then tests. If the test fails, your credentials are still saved. It means Google rejected them (see [Troubleshooting](#troubleshooting-android-credentials)), so fix them and drop a corrected file.
+- If the file can't be saved (for example the private key isn't valid), the card keeps showing the credentials that were already saved and explains what was wrong.
+- **Test credentials** always checks the **saved** credentials.
 - The test only checks sign-in with Google. It does **not** send anything to a device. To check a real device, see [Next: send a test push](#next-send-a-test-push).
+
+### Troubleshooting Android credentials
+
+| What you see | What it means |
+|---|---|
+| **Could not use that file** | The file isn't a Firebase service account JSON. The message says why: not valid JSON, `type` isn't `service_account`, or `project_id`, `client_email` or `private_key` is missing. Download a fresh key from **Project settings → Service accounts → Generate new private key** and upload that file. |
+| **Could not save provider** | ComRaid couldn't save the credentials. Try again, or upload a freshly downloaded service account JSON. |
+| **FCM provider error** after dropping a file | The credentials are saved, but Google rejected them. Check that the key hasn't been deleted or disabled in Firebase and that the file belongs to the right Firebase project. |
+| The drop area or **Test credentials** is disabled | Only Admins can upload or test, and nothing can be changed while a save or test is running. |
 
 ## Connect iOS (APNs)
 
@@ -63,22 +67,21 @@ Click **Test credentials**. A green **Credentials authenticated** message means 
 
 ### 2. Save it in ComRaid
 
-1. Open **Push → Push settings → iOS**.
-2. Fill in the **Apple credentials** form:
+1. Open **Settings → Push → iOS**.
+2. Fill in the **Bundle ID** and **Team ID**, then drop the `.p8` file onto the drop area. ComRaid reads the **Key ID** from the file name (Apple names the download `AuthKey_<KeyID>.p8`), so you don't enter it:
 
    | Field | Where to find it | Example |
    |---|---|---|
    | Bundle ID | Your iOS app's bundle identifier | `com.acme.app` |
-   | Key ID | The APNs key's page in Apple Developer | `ABC123DEFG` |
    | Team ID | Membership details in Apple Developer | `TEAMID1234` |
-   | Private key (.p8) | Open the `.p8` file in a text editor and paste all of it | `-----BEGIN PRIVATE KEY-----` … |
+   | Private key (.p8) | The file you downloaded from Apple. Upload it; don't rename it, because the Key ID comes from the file name | `AuthKey_ABC123DEFG.p8` |
 
-3. Click **Save provider**, then **Test credentials**.
+3. Once the Bundle ID, Key ID and Team ID are all present, dropping the key saves and tests it right away. If a field was empty when you dropped the key, fill it in and click **Save provider**, then **Test credentials**. Replacing saved credentials asks for confirmation first.
 
-{/* screenshot: iOS tab, Apple credentials form filled in */}
+{/* screenshot: iOS page, Apple credentials form filled in */}
 
 <Callout title="What Test credentials checks">
-**Test credentials** on the iOS tab contacts Apple with a probe push using a dummy device token. `BadDeviceToken` means the Key ID, Team ID, Bundle ID, and `.p8` authenticated. It does not deliver a Notification to a real device — send a test push to an iPhone for that.
+**Test credentials** on the iOS page contacts Apple with a probe push using a dummy device token. `BadDeviceToken` means the Key ID, Team ID, Bundle ID, and `.p8` authenticated. It does not deliver a Notification to a real device — send a test push to an iPhone for that.
 </Callout>
 
 You don't choose between Apple's **sandbox** and **production** servers here. The ComRaid iOS and React Native SDKs detect it from how the app was built and report it for each device when it registers: development builds and the Simulator use sandbox; App Store and TestFlight builds use production.
@@ -89,7 +92,7 @@ If your iOS app gets its push token from **Firebase Messaging** instead of direc
 
 ## Copy the App ID
 
-Your app identifies its Project to ComRaid with the **App ID**, a value starting with `cr_app_`. It's on **Push → Push settings → Android**, below the FCM form.
+Your app identifies its Project to ComRaid with the **App ID**, a value starting with `cr_app_`. It's on the main **Settings** page, under **Project**, next to your Project name and IDs.
 
 1. Click the copy button next to **App ID**.
 2. Add it to your app's ComRaid SDK configuration. See the [Android](/sdks/android), [iOS](/sdks/ios), or [React Native](/sdks/react-native) SDK guide.
@@ -106,17 +109,15 @@ The old App ID stops working the moment you confirm. There is no grace period. I
 
 ## Change saved credentials
 
-Once saved, the credentials form is read-only, and private keys are never shown again.
+The drop area is always available, so there is nothing to unlock. The **Service account** card shows the project ID and client email, and the private key is never shown again.
 
-1. Click **Edit credentials**.
-2. Change the fields you need. Leave **Private key** empty to keep the current key, or paste a new one to replace it.
-3. Click **Save provider**, then **Test credentials** again.
-
-Click **Cancel edit** to discard your changes.
+1. Drop a new service account JSON file onto the drop area (or click it).
+2. Confirm **Replace and test** in the dialog. Replacing working credentials always asks first. A first-time upload skips the dialog.
+3. The new values replace the saved ones, including the private key, and are tested right away.
 
 ## Set up Android notification categories
 
-Android groups notifications into **channels**. Users can turn each channel on or off, or change its sound, in the phone's settings. In ComRaid these are called **categories**. You define them on **Push → Push settings → Android Push Categories**, and the SDK creates matching channels on each device.
+Android groups notifications into **channels**. Users can turn each channel on or off, or change its sound, in the phone's settings. In ComRaid these are called **categories**. You define them on **Settings → Notification categories** (also linked from the **Android** card under **Settings → Push**). They are Project-wide, and the SDK creates matching channels on each device.
 
 Every new Project starts with one active default category, `general`. You only need more if you want users to be able to control kinds of Notifications separately, for example "Orders" and "Promotions".
 
@@ -126,10 +127,10 @@ To add one, click **Add category** and fill in:
 |---|---|
 | **Name** | Shown to users in Android settings. ComRaid derives the `category` slug you use in sends from this name. |
 | **Description** | Optional. Shown under the name in Android settings. |
-| **Importance** | How intrusive the notification is: `none`, `min`, `low`, `default`, `high`, or `max`. Use `high` for heads-up banners. |
-| **Sound** | Optional. The name of a sound file bundled in your Android app under `res/raw` (for example `chime`). ComRaid stores the name only and doesn't host audio. Leave empty for the system sound. |
-| **Enable lights** | Ask for the LED light, on devices that have one. |
-| **Vibration** | **Default**, **Off**, or **Custom pattern**: comma-separated off/on durations in milliseconds, for example `0, 250, 100, 250`. |
+| **Importance** | Android only. How intrusive the notification is: `none`, `min`, `low`, `default`, `high`, or `max`. Use `high` for heads-up banners. |
+| **Sound** | Android only. Optional. The name of a sound file bundled in your Android app under `res/raw` (for example `chime`). ComRaid stores the name only and doesn't host audio. Leave empty for the system sound. |
+| **Enable lights** | Android only. Ask for the LED light, on devices that have one. |
+| **Vibration** | Android only. **Default**, **Off**, or **Custom pattern**: comma-separated off/on durations in milliseconds, for example `0, 250, 100, 250`. |
 | **Default category** | Used when a send doesn't specify a category. Only one category can be the default. |
 | **Active** | Sends that use an inactive category are rejected. |
 
@@ -160,8 +161,8 @@ openssl genrsa -out comraid-identity.pem 2048
 openssl rsa -in comraid-identity.pem -pubout -out comraid-identity.pub.pem
 ```
 
-2. **Add the public key.** Open **Push → Push settings → Identity verification**. Enter a **Key ID (kid)** (any label, for example `acme-2026-03`), paste the **Public key PEM**, and click **Add public key**.
-3. **Sign tokens on your server.** Use `identity.createToken` from [`@comraid/node`](/sdks/node) so the header `kid`, audience `comraid:identity`, and claims (`iss`, `sub`, `external_user_id`, `iat`, `exp`) match server verification. The exact issuer for your Project is shown on the tab:
+2. **Add the public key.** Open **Settings → Identity verification** (under **Security** on the Settings page). Enter a **Key ID (kid)** (any label, for example `acme-2026-03`), paste the **Public key PEM**, and click **Add public key**.
+3. **Sign tokens on your server.** Use `identity.createToken` from [`@comraid/node`](/sdks/node) so the header `kid`, audience `comraid:identity`, and claims (`iss`, `sub`, `external_user_id`, `iat`, `exp`) match server verification. The exact issuer for your Project is shown on that page:
 
 ```js
 import { identity } from "@comraid/node";
@@ -180,7 +181,7 @@ See [Authentication](/get-started/authentication#identity-verification) for the 
 4. **Ship the app update** that passes the token at login: `ComRaid.login(userId, token)`.
 5. **Turn on "Require Identity verification JWT on login"** once your updated app is live.
 
-{/* screenshot: Identity verification tab with one active key */}
+{/* screenshot: Identity verification page with one active key */}
 
 ### Turning Require off and on
 

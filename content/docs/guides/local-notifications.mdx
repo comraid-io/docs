@@ -33,7 +33,7 @@ Same idea via `schedule` / `cancel` / `pendingSchedules` on the native SDKs. See
 
 ## Countdown timers
 
-`startTimer` fires a local notification after `durationMs`. On Android and iOS you can pause, resume, and list timers; React Native exposes `startTimer` / `cancelTimer` (pause/resume/list are native-only — not bridged).
+`startTimer` fires a local notification after `durationMs`. All three SDKs can also pause, resume, cancel and list timers.
 
 ```ts
 await ComRaid.startTimer({
@@ -45,6 +45,43 @@ await ComRaid.startTimer({
   durationMs: 60_000,
 });
 ```
+
+## Countdown and Pinned
+
+A running timer can show a live countdown, and a Local notification can be Pinned. Both behave as described in [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications): iOS draws the timer countdown as a Live Activity (it needs the ComRaid widget in your app), and Pinned is best effort on Android 14 and later and ignored on iOS.
+
+```ts
+await ComRaid.startTimer({
+  notification: { id: 'tea', title: 'Tea', body: 'Ready' },
+  durationMs: 5 * 60_000,
+  showCountdown: true,
+});
+
+await ComRaid.schedule({
+  notification: {
+    id: 'ride',
+    title: 'Driver waiting',
+    body: 'Gate 3',
+    pinned: true,
+    pinnedDurationMs: 60 * 60 * 1000, // default 8 hours, at most 24 hours
+  },
+  triggerAt: Date.now() + 1_000,
+});
+
+await ComRaid.cancel('ride'); // pending or already shown
+```
+
+| Option | Android | React Native | iOS |
+|---|---|---|---|
+| Pin | `pinned`, `pinnedDurationMillis` | `pinned`, `pinnedDurationMs` | `pinned`, `pinnedDuration` (seconds); ignored |
+| Timer countdown | `showCountdown` | `showCountdown` | `showCountdown`; drawn as a Live Activity (iOS 16.2+, needs the widget) |
+
+- `pinned` and `showCountdown` default to `false`. The pin limit counts from when the notification is shown.
+- On Android, the countdown shows while the timer runs, and the "time's up" notification replaces it. Pause and cancel remove it; resume shows it again.
+- On iOS the countdown is a Live Activity: it reads "Time's up" at zero and is removed the next time the app is in the foreground. Without the widget, or with Live Activities off, only the "time's up" notification appears.
+- A countdown timer can run for at most 24 hours.
+- `cancel` also removes a Local notification that is already showing.
+- On Android, countdowns and Pinned notifications survive a reboot.
 
 ## Precision
 
