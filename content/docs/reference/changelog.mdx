@@ -7,7 +7,9 @@ This page tracks documentation and public API docs changes that developers shoul
 
 ## 2026-12
 
-- **Countdown and Pinned Notifications:** new `content.push.countdown` and `content.push.pinned`. Android shows a live countdown and, best effort, keeps a Pinned Notification on screen; iOS shows an ordinary notification. The mobile SDKs get `removeNotification`, `pinned` Local notifications and `showCountdown` timers. The push payload contract is now version 3 with `cr_countdown_ends_at` and `cr_pinned_until`. See [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications).
+- **iOS countdown as a Live Activity:** a Countdown Notification now ticks on iOS. A timer with `showCountdown` starts a Live Activity (iOS 16.2+), and a push with `content.push.countdown` starts it through Apple's push-to-start (iOS 17.2+). The app adds the `ComRaidWidgets` widget; without it the notification stays ordinary. New `PUT /mobile/subscriptions/{id}/live-activity-start-token`. See [Countdown on iOS](/guides/countdown-and-pinned-notifications#countdown-on-ios).
+
+- **Countdown and Pinned Notifications:** new `content.push.countdown` and `content.push.pinned`. Android shows a live countdown and, best effort, keeps a Pinned Notification on screen; iOS showed an ordinary notification (see the iOS countdown entry above). The mobile SDKs get `removeNotification`, `pinned` Local notifications and `showCountdown` timers. The push payload contract is now version 3 with `cr_countdown_ends_at` and `cr_pinned_until`. See [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications).
 
 ## 2026-11
 

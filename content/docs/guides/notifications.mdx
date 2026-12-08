@@ -166,7 +166,7 @@ Content goes under `content.push`. `title` and `body` are required unless the No
 | `badge` | The iOS app icon badge number. |
 | `thread_id` | Groups related Notifications (iOS thread, Android tag). |
 | `platforms` | `["android"]`, `["ios"]`, or both. Defaults to both. |
-| `countdown` | `{ "ends_at": "…" }`. Live countdown on Android, removed at zero. iOS shows an ordinary notification. See [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications). |
+| `countdown` | `{ "ends_at": "…" }`. Live countdown on Android, removed at zero. iOS shows a ticking Live Activity when the app has the ComRaid widget, else an ordinary notification. See [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications). |
 | `pinned` | `{}` or `{ "until": "…" }`. Asks Android to keep it on screen (best effort). iOS ignores it. |
 
 Options next to `content`, at the top level:

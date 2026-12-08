@@ -419,11 +419,13 @@ ObjC / RN-friendly open path equivalent to `handleNotificationResponse`.
 
 #### Countdown and Pinned Notifications
 
-These are Android features. **iOS shows an ordinary notification**: no ticking
-countdown, nothing removed at zero, and pinning is ignored. Receive events still
-expose `countdownEndsAt` and `pinnedUntil`, so your app can act on them, for
-example by calling `removeNotification(id:)`. See
-[Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications).
+On iOS the countdown runs as a **Live Activity** (a notification cannot tick) and
+pinning is ignored. Add the `ComRaidWidgets` product to a Widget Extension, include
+`ComRaidCountdownLiveActivity()` in its bundle, and set `NSSupportsLiveActivities`
+to `YES`. Without them, or with Live Activities off, the notification is ordinary.
+Receive events expose `countdownEndsAt` and `pinnedUntil`, so your app can act on
+them, for example by calling `removeNotification(id:)`. See
+[Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications#countdown-on-ios).
 
 #### `removeNotification(id:)`
 
@@ -806,7 +808,7 @@ Starts a countdown timer that fires a local notification when complete.
 | `id` | `String` | Timer id (also forces `notification.id`) |
 | `duration` | `TimeInterval` | Seconds until fire |
 | `notification` | `ComRaidNotification` | Local notification content |
-| `showCountdown` | `Bool` | Default `false`. iOS draws no countdown, only the notification when time is up. When `true`, `duration` must be at most 24 hours, otherwise `invalidDuration` |
+| `showCountdown` | `Bool` | Default `false`. Shows a ticking Live Activity while the timer runs (iOS 16.2 and later, with the `ComRaidWidgets` widget); the notification still fires when time is up. When `true`, `duration` must be at most 24 hours, otherwise `invalidDuration` |
 
 **Returns:** `ComRaidTimer`
 
@@ -922,7 +924,7 @@ Receive events expose the presentation fields below (mapped from those hints and
 | `threadId` | `String?` | From the Push payload or `aps.thread-id`. Thread grouping. |
 | `androidChannelId` | `String?` | Present when sent (cross-platform parity); not drawn on iOS. |
 | `priority` | `String` (`"high"` \| `"normal"`) | Always present on received events (default `"high"`). |
-| `countdownEndsAt` | `Date?` | End of a [Countdown Notification](/guides/countdown-and-pinned-notifications). iOS shows an ordinary notification. |
+| `countdownEndsAt` | `Date?` | End of a [Countdown Notification](/guides/countdown-and-pinned-notifications). iOS starts a Live Activity for it when it can. |
 | `pinnedUntil` | `Date?` | When a Pinned Notification's pin ends. iOS ignores pinning. |
 
 `data` stays sender keys only — reserved `cr_*` keys (including `cr_subtitle`)

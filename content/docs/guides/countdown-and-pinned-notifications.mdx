@@ -14,11 +14,13 @@ Both are shown once and can't be updated or recalled from your server. For somet
 | **Android 14 and later** | Live countdown, removed at zero | Best effort: the user can still swipe it away in most cases |
 | **Android 7 to 13** | Live countdown, removed at zero | Ongoing, so a swipe does not normally remove it |
 | **Android 6** | No ticking time; still removed at zero | Ongoing |
-| **iOS** | Ordinary notification | Ordinary notification |
+| **iOS 17.2 and later** | Live Activity with a ticking countdown, when your app has the ComRaid widget | Ordinary notification |
+| **iOS 16.2 to 17.1** | Local timers only: Live Activity. A push is an ordinary notification | Ordinary notification |
+| **iOS without the widget** | Ordinary notification | Ordinary notification |
 | **Older ComRaid SDKs** | Ordinary notification | Ordinary notification |
 
 - **Pinned is not a guarantee.** ComRaid does not post a dismissed Notification again. Don't rely on Pinned for anything the person must not miss.
-- **iOS** shows no countdown, removes nothing at zero and ignores pinning. The iOS SDK still gives your app both values.
+- **iOS** draws the countdown as a Live Activity, because a notification there cannot tick. It needs the ComRaid widget in your app (see [Countdown on iOS](#countdown-on-ios)). Without it, with Live Activities turned off, or on an older iOS, the person gets an ordinary notification. Pinning is ignored. The iOS SDK still gives your app both values.
 - There is no version check: a send with these options also reaches devices that ignore them. Write a title and body that make sense without the countdown.
 
 A Pinned Notification goes away when the person taps it (the body or an action button), when its time limit passes, or when your app removes it. The limit is **8 hours** by default and at most **24 hours**. When you combine both options, the countdown end replaces the pinned limit.
@@ -74,6 +76,37 @@ The **send time** is `send_at` when you schedule, otherwise now. A request that 
 - **Drafts:** the times are checked again when you send the Draft. A Draft whose times are no longer valid is rejected.
 
 If a Notification reaches an Android device after its countdown has ended, the SDK acknowledges it as delivered but does not show it.
+
+## Countdown on iOS
+
+A notification on iOS cannot tick, so the countdown runs as a **Live Activity** on the lock screen and in the Dynamic Island. It reads "Time's up" at zero. An activity cannot end itself while your app is not running, so it is removed the next time your app is in the foreground, or after at most 8 hours.
+
+Your app needs three things:
+
+1. A **Widget Extension** that includes the ready-made view from the `ComRaidWidgets` product of the iOS SDK:
+
+   ```swift
+   import ComRaidWidgets
+   import SwiftUI
+   import WidgetKit
+
+   @main
+   struct MyWidgets: WidgetBundle {
+     var body: some Widget {
+       ComRaidCountdownLiveActivity()
+     }
+   }
+   ```
+
+2. `NSSupportsLiveActivities` set to `YES` in your app's `Info.plist`.
+3. The person's Live Activities setting on for your app.
+
+What starts it:
+
+- **Local timers:** `startTimer(..., showCountdown: true)` on iOS 16.2 and later.
+- **Pushes:** a push with `countdown` on iOS 17.2 and later. The SDK sends Apple's push-to-start token to ComRaid for you. When a device has one, ComRaid starts the Live Activity with your title and body as its alert; otherwise it sends the ordinary alert. A device gets one notification, never both. If Apple refuses the start, ComRaid sends the ordinary alert, so the notification is never lost.
+
+Push-to-start tokens come from Apple and are sometimes slow to appear, so write a title and body that make sense as an ordinary notification too.
 
 ## In your app
 

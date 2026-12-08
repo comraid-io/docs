@@ -2723,6 +2723,62 @@
 				}
 			}
 		},
+		"/mobile/subscriptions/{id}/live-activity-start-token": {
+			"put": {
+				"tags": [
+					"Mobile"
+				],
+				"summary": "Store the push-to-start token of an iOS install",
+				"description": "The iOS SDK calls this with Apple's push-to-start token (iOS 17.2 and later) and again\nwhenever Apple rotates it. A push with `content.push.countdown` then starts a countdown\nLive Activity on that install, with the notification's title and body as its alert, instead\nof an ordinary alert. If Apple refuses the start, ComRaid clears the token and sends the\nordinary alert, so the device never loses the notification. An empty `start_token` clears\nit.\n\nRequires App ID auth and a valid subscription credential. The Contact does not need to be\nlogged in: the token belongs to the install. Only iOS installs have one. Limited to 60\nrequests per project and IP per minute.\n",
+				"operationId": "mobileSubscriptionLiveActivityStartToken",
+				"security": [
+					{
+						"appId": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"format": "uuid"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/MobileLiveActivityStartTokenRequest"
+							}
+						}
+					}
+				},
+				"responses": {
+					"204": {
+						"description": "Stored"
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"403": {
+						"$ref": "#/components/responses/Error"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimited"
+					}
+				}
+			}
+		},
 		"/mobile/subscriptions/{id}/activities/{activity_id}/token": {
 			"put": {
 				"tags": [
@@ -3124,6 +3180,24 @@
 						"type": "string",
 						"maxLength": 512,
 						"description": "Apple's per-activity push token."
+					}
+				}
+			},
+			"MobileLiveActivityStartTokenRequest": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"subscription_credential",
+					"start_token"
+				],
+				"properties": {
+					"subscription_credential": {
+						"type": "string"
+					},
+					"start_token": {
+						"type": "string",
+						"maxLength": 512,
+						"description": "Apple's push-to-start token, hex encoded. Empty clears it."
 					}
 				}
 			},
@@ -5945,7 +6019,7 @@
 				"required": [
 					"ends_at"
 				],
-				"description": "Countdown Notification. Android shows a live countdown to `ends_at` and removes the notification at zero; iOS shows an ordinary notification. Send time is `send_at` when scheduled, else now. Caps the effective `ttl` at `ends_at` minus send time (`ttl: 0` stays 0). Not supported for `in_app` or with `send_at_local`. A Draft is checked again when sent.\n",
+				"description": "Countdown Notification. Android shows a live countdown to `ends_at` and removes the notification at zero; iOS (17.2 and later, when the app has the ComRaid widget and the install registered a push-to-start token) starts a ticking Live Activity, else shows an ordinary notification. Send time is `send_at` when scheduled, else now. Caps the effective `ttl` at `ends_at` minus send time (`ttl: 0` stays 0). Not supported for `in_app` or with `send_at_local`. A Draft is checked again when sent.\n",
 				"properties": {
 					"ends_at": {
 						"type": "string",

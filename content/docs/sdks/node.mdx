@@ -278,7 +278,7 @@ Data-only Notifications.
 
 | Field | Shape | Android | iOS |
 |-------|-------|---------|-----|
-| `content.countdown` | `{ ends_at: string }` | Live countdown, removed at zero | Ordinary notification |
+| `content.countdown` | `{ ends_at: string }` | Live countdown, removed at zero | Live Activity on iOS 17.2+ when the app has the ComRaid widget, else ordinary notification |
 | `content.pinned` | `{ until?: string }` | Best effort; Android 14+ usually lets the user swipe it away | Ignored |
 
 ```js
