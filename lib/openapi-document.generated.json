@@ -2094,6 +2094,119 @@
 				}
 			}
 		},
+		"/mobile/diagnostics": {
+			"post": {
+				"tags": [
+					"Mobile"
+				],
+				"summary": "Report aggregated SDK diagnostics (counters and failure groups)",
+				"description": "SDKs report how often SDK operations succeed or fail, in hourly aggregates. Only the\nApp ID header authenticates the call (no Subscription credential), so it works from a\ncold push process. The App ID comes from the header, never from the body.\nThe body is at most 64 KiB, with at most 200 counters and 200 failures; strings are at\nmost 64 characters and counts at most 1,000,000. Unknown fields (including unknown\ndims keys) are rejected, as is anything that looks like a token, credential, device\nor user id. Message content, exception text and host app package names never belong\nhere. Re-sending a batch_id returns 202 without counting it again. The server folds\nmodel/app_version (and other dimension) values past a per-App cap into \"other\".\nA 400 means the SDK must drop the batch; 429 means back off (see Retry-After); 5xx\nmeans retry later.\n",
+				"operationId": "mobileReportDiagnostics",
+				"security": [
+					{
+						"appId": []
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"$ref": "#/components/schemas/MobileDiagnosticsBatch"
+							},
+							"example": {
+								"schema_version": 1,
+								"batch_id": "6f1c1c6e-1d3b-4f6e-9a77-0c2f6f1a2b3c",
+								"sent_at": "2026-05-10T12:00:00Z",
+								"sdk": {
+									"platform": "android",
+									"version": "0.3.0"
+								},
+								"counters": [
+									{
+										"operation": "register",
+										"window_start": "2026-05-10T11:00:00Z",
+										"attempts": 120,
+										"successes": 118,
+										"failures": 2,
+										"dims": {
+											"sdk_version": "0.3.0",
+											"android_version": "14",
+											"manufacturer": "samsung",
+											"model": "SM-S918B",
+											"app_version": "2.4.1"
+										}
+									}
+								],
+								"failures": [
+									{
+										"operation": "register",
+										"error_class": "http_server",
+										"http_status": 503,
+										"first_seen": "2026-05-10T11:10:00Z",
+										"last_seen": "2026-05-10T11:50:00Z",
+										"count": 2,
+										"dims": {
+											"sdk_version": "0.3.0",
+											"android_version": "14",
+											"manufacturer": "samsung",
+											"model": "SM-S918B",
+											"app_version": "2.4.1"
+										}
+									}
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"202": {
+						"description": "Accepted (also returned for a duplicate batch_id)",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"required": [
+										"accepted"
+									],
+									"properties": {
+										"accepted": {
+											"type": "integer",
+											"description": "Number of counter and failure records in the batch"
+										}
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/Unauthorized"
+					},
+					"413": {
+						"description": "Body larger than 64 KiB",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/ErrorBody"
+								}
+							}
+						}
+					},
+					"429": {
+						"$ref": "#/components/responses/RateLimited"
+					},
+					"500": {
+						"$ref": "#/components/responses/Error"
+					},
+					"503": {
+						"$ref": "#/components/responses/ServiceUnavailable"
+					}
+				}
+			}
+		},
 		"/mobile/subscriptions": {
 			"post": {
 				"tags": [
@@ -3585,6 +3698,178 @@
 							"request_id": {
 								"type": "string",
 								"description": "Request correlation id; matches the X-Request-Id response header. Quote it when contacting support.\n"
+							}
+						}
+					}
+				}
+			},
+			"MobileDiagnosticsDims": {
+				"type": "object",
+				"additionalProperties": false,
+				"description": "Fixed dimension key set; every value is optional, at most 64 characters.",
+				"properties": {
+					"sdk_version": {
+						"type": "string",
+						"maxLength": 64,
+						"example": "0.3.0"
+					},
+					"android_version": {
+						"type": "string",
+						"maxLength": 64,
+						"example": "14"
+					},
+					"manufacturer": {
+						"type": "string",
+						"maxLength": 64,
+						"example": "samsung"
+					},
+					"model": {
+						"type": "string",
+						"maxLength": 64,
+						"example": "SM-S918B"
+					},
+					"app_version": {
+						"type": "string",
+						"maxLength": 64,
+						"example": "2.4.1"
+					}
+				}
+			},
+			"MobileDiagnosticsBatch": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"schema_version",
+					"batch_id",
+					"sent_at",
+					"sdk"
+				],
+				"properties": {
+					"schema_version": {
+						"type": "integer",
+						"enum": [
+							1
+						]
+					},
+					"batch_id": {
+						"type": "string",
+						"format": "uuid",
+						"description": "UUID v4 idempotency key"
+					},
+					"sent_at": {
+						"type": "string",
+						"format": "date-time"
+					},
+					"sdk": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": [
+							"platform",
+							"version"
+						],
+						"properties": {
+							"platform": {
+								"type": "string",
+								"enum": [
+									"android",
+									"ios"
+								]
+							},
+							"version": {
+								"type": "string",
+								"example": "0.3.0"
+							}
+						}
+					},
+					"counters": {
+						"type": "array",
+						"maxItems": 200,
+						"items": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": [
+								"operation",
+								"window_start",
+								"attempts",
+								"successes",
+								"failures"
+							],
+							"properties": {
+								"operation": {
+									"type": "string",
+									"pattern": "^[a-z][a-z0-9_]{1,31}$",
+									"description": "register, session, token_refresh, push_receive, push_display, ack_send, in_app_fetch, local_restore, storage_recovery (extensible)"
+								},
+								"window_start": {
+									"type": "string",
+									"format": "date-time",
+									"description": "Hour-aligned UTC"
+								},
+								"attempts": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 1000000
+								},
+								"successes": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 1000000
+								},
+								"failures": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 1000000
+								},
+								"dims": {
+									"$ref": "#/components/schemas/MobileDiagnosticsDims"
+								}
+							}
+						}
+					},
+					"failures": {
+						"type": "array",
+						"maxItems": 200,
+						"items": {
+							"type": "object",
+							"additionalProperties": false,
+							"required": [
+								"operation",
+								"error_class",
+								"first_seen",
+								"last_seen",
+								"count"
+							],
+							"properties": {
+								"operation": {
+									"type": "string",
+									"pattern": "^[a-z][a-z0-9_]{1,31}$"
+								},
+								"error_class": {
+									"type": "string",
+									"pattern": "^[a-z][a-z0-9_]{1,31}$",
+									"description": "network, timeout, http_client, http_server, rate_limited, auth, parse, storage, platform, invalid_state, unknown (extensible)"
+								},
+								"http_status": {
+									"type": "integer",
+									"minimum": 100,
+									"maximum": 599
+								},
+								"first_seen": {
+									"type": "string",
+									"format": "date-time"
+								},
+								"last_seen": {
+									"type": "string",
+									"format": "date-time"
+								},
+								"count": {
+									"type": "integer",
+									"minimum": 1,
+									"maximum": 1000000
+								},
+								"dims": {
+									"$ref": "#/components/schemas/MobileDiagnosticsDims"
+								}
 							}
 						}
 					}

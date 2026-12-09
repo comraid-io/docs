@@ -82,6 +82,77 @@ The SDK sends app version, SDK version, OS, model, locale, language, timezone, a
 
 To send Notifications, use your server: [Notifications](/guides/notifications) or [`@comraid/node`](/sdks/node).
 
+## Diagnostics
+
+The SDK records how often its own operations succeed or fail and can send those aggregated counts to ComRaid, so SDK problems are found early. It has no crash handler, uses no third-party library and never reads your app's code. The exact data is listed in [SDK diagnostics data](/reference/sdk-diagnostics). For the Play Data safety form see [SDK diagnostics and privacy](/guides/sdk-diagnostics-privacy).
+
+The SDK guarantees:
+
+- No global crash handler is installed and no uncaught exceptions are intercepted.
+- No third-party monitoring library is added to your app.
+- Diagnostics never throw into your app, and never block the main thread.
+- Tokens, credentials, JWTs, user IDs, message content, exception messages and stack traces are never recorded.
+
+### Consent states
+
+```kotlin
+ComRaidDiagnostics.setConsent(context, ComRaidConsent.PENDING)
+```
+
+| State | Collected | Sent to ComRaid |
+|-------|-----------|-----------------|
+| `GRANTED` (default) | Yes | Yes |
+| `PENDING` | Yes, kept on the phone | No. Sent after you move to `GRANTED`. |
+| `NOT_GRANTED` | No | No. Anything stored is deleted. |
+
+The default is `GRANTED`. The state is stored on the phone, so it survives restarts and applies when the SDK runs in a push-started process before your app code does. Set it early in `Application.onCreate`, right after `configure`.
+
+### Master switch
+
+`ComRaidDiagnostics.setReportingEnabled(context, false)` stops all off-device reporting regardless of consent. Counting for your own [failure listener](#forward-failures-to-your-own-monitoring) and logs continues. The default is `true`.
+
+### Log level
+
+```kotlin
+ComRaidDiagnostics.setLogLevel(ComRaidLogLevel.DEBUG) // NONE, ERROR, WARN (default), INFO, DEBUG
+```
+
+Logs go to Logcat only. Retries appear at `DEBUG`. The SDK never prints tokens, credentials, JWTs, user IDs or message content at any level.
+
+### Forward failures to your own monitoring
+
+The failure listener receives every final failure of an SDK operation, even when consent is `NOT_GRANTED` or reporting is off, because it stays on the phone. It runs off your caller's critical path, and an exception thrown inside it is swallowed. The event carries `operation`, `errorClass`, `httpStatus` (when relevant), `timestampMs` and `sdkVersion`. It has no message or stack trace.
+
+```kotlin
+val token = ComRaidDiagnostics.addFailureListener { event ->
+  // Your own code, using your own libraries.
+  Sentry.captureMessage("ComRaid ${event.operation} failed: ${event.errorClass}") { scope ->
+    scope.setTag("comraid.operation", event.operation)
+    scope.setTag("comraid.error_class", event.errorClass)
+    scope.setTag("comraid.sdk_version", event.sdkVersion)
+  }
+}
+
+// Crashlytics
+ComRaidDiagnostics.addFailureListener { event ->
+  FirebaseCrashlytics.getInstance().log(
+    "comraid ${event.operation} ${event.errorClass} http=${event.httpStatus}",
+  )
+}
+
+ComRaidDiagnostics.removeFailureListener(token)
+```
+
+Sentry and Crashlytics here are your own dependencies. ComRaid does not add them.
+
+### Cold-process behaviour
+
+When a push wakes your app's process, the SDK can record and flush diagnostics without `ComRaid.configure` having run in that process, as long as it has run once on the phone. Uploads use only the public App ID, so no Subscription credential is needed.
+
+### Per-device cap
+
+By default the SDK keeps at most 200 failure records and uploads at most 50 batches a day on one phone. Anything over the cap is dropped, and your failure listener still receives it.
+
 ## Method reference
 
 Hand-written Depth B reference for the public `ComRaid` surface. Grouped by lifecycle.
@@ -387,6 +458,64 @@ Flush any durable ACK backlog on the SDK's background thread (safe to call from
 ComRaid.acknowledgeDelivered(deliveryId, attributionToken)
 ComRaid.acknowledgeOpened(deliveryId, attributionToken, actionId = "accept")
 ComRaid.flushAcks()
+```
+
+### Diagnostics
+
+Methods on `ComRaidDiagnostics`. None throw into your app. See [Diagnostics](#diagnostics).
+
+#### `ComRaidDiagnostics.setConsent(context: Context, state: ComRaidConsent)`
+
+Sets the diagnostics consent state and stores it on the phone. `NOT_GRANTED` also deletes stored diagnostics.
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `context` | `Context` | Any context. |
+| `state` | `ComRaidConsent` | `GRANTED` (default), `PENDING` or `NOT_GRANTED`. |
+
+**Returns:** `Unit`.
+
+#### `ComRaidDiagnostics.getConsent(context: Context): ComRaidConsent`
+
+**Returns:** The current consent state.
+
+#### `ComRaidDiagnostics.setReportingEnabled(context: Context, enabled: Boolean)`
+
+Master switch for off-device reporting. `false` sends nothing regardless of consent.
+
+**Returns:** `Unit`. Default `true`.
+
+#### `ComRaidDiagnostics.isReportingEnabled(context: Context): Boolean`
+
+**Returns:** Whether off-device reporting is enabled.
+
+#### `ComRaidDiagnostics.setLogLevel(level: ComRaidLogLevel)`
+
+Sets the Logcat verbosity: `NONE`, `ERROR`, `WARN`, `INFO`, `DEBUG`. Default `WARN`. Sensitive values are never printed.
+
+**Returns:** `Unit`.
+
+#### `ComRaidDiagnostics.addFailureListener(listener: ComRaidFailureListener)`
+
+Registers a listener called with a `ComRaidFailureEvent` for every final failure. Runs off the caller's critical path; exceptions it throws are swallowed.
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `listener` | `ComRaidFailureListener` | `fun interface` with `onFailure(event: ComRaidFailureEvent)`. |
+
+**Returns:** A token to pass to `removeFailureListener`.
+
+#### `ComRaidDiagnostics.removeFailureListener(token)`
+
+Removes a listener added with `addFailureListener`.
+
+**Returns:** `Unit`.
+
+```kotlin
+ComRaidDiagnostics.setConsent(applicationContext, ComRaidConsent.PENDING)
+ComRaidDiagnostics.setLogLevel(ComRaidLogLevel.WARN)
+val token = ComRaidDiagnostics.addFailureListener { event -> /* event.operation, event.errorClass */ }
+ComRaidDiagnostics.removeFailureListener(token)
 ```
 
 ### In-app messages
@@ -704,6 +833,7 @@ Mobile HTTP error codes (inside `ApiError` when the API returns them):
 - After Logout the SDK clears that store and registers a fresh Subscription; do not reuse
   the old id/credential.
 - Package namespace is `com.comraid.android`; never `com.comraide`.
+- Diagnostics: [SDK diagnostics data](/reference/sdk-diagnostics), [privacy and Play Data safety](/guides/sdk-diagnostics-privacy).
 - Guides: [Acknowledgements](/guides/acknowledgements),
   [Notifications](/guides/notifications),
   [API Reference](/reference/api).

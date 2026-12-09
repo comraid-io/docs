@@ -103,6 +103,8 @@ function parseGoPublicRoutes(src) {
 		const full = joinPath(currentPrefix(), mount[2]);
 		if (full.startsWith('/dashboard') || underDashboard()) continue;
 		if (full.startsWith('/website/')) continue;
+		// Operator-only Prometheus scrape endpoint (bearer token, 404 when unset); not tenant API.
+		if (full === '/metrics') continue;
 		ops.add(`${method} ${full}`);
 	}
 

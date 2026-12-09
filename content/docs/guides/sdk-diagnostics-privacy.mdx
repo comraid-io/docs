@@ -1,0 +1,54 @@
+---
+title: SDK diagnostics and privacy
+description: How to answer the Google Play Data safety form for the ComRaid SDK diagnostics, and how to turn them off or ask for consent.
+---
+
+The ComRaid SDK can send small, aggregated diagnostics about its own failures. They are **Android first**; the iOS SDK follows. This page helps you describe them in your store listing and privacy policy. The full field list is in [SDK diagnostics data](/reference/sdk-diagnostics). To control them in code, see [Android diagnostics](/sdks/android#diagnostics).
+
+<Callout title="Not legal advice">
+You, as the app developer, are responsible for your Data safety form and privacy policy. This page describes what the SDK does so you can answer accurately.
+</Callout>
+
+## What to know first
+
+- Diagnostics contain no user identifiers, no push tokens, no credentials and no message content. See [what is never collected](/reference/sdk-diagnostics#what-is-never-collected).
+- They do contain technical facts: the failing operation, an error class, SDK version, Android version, device manufacturer and model, your app version, your public ComRaid App ID, and a timestamp.
+- By default they are sent (`granted`). You can switch to `pending` (collect and keep, send nothing until you grant) or `not_granted` (collect nothing and delete what is stored), or turn off-device reporting off entirely.
+
+## Google Play Data safety
+
+Google's form asks per data type whether it is collected, shared, processed ephemerally, required, and why. Guidance for the diagnostics, assuming you keep the default behaviour:
+
+| Form question | Suggested answer for SDK diagnostics |
+|---------------|--------------------------------------|
+| Data type | **App info and performance → Diagnostics**. Declare it as collected. Crash logs are not collected: the SDK has no crash handler and sends no stack traces. |
+| Device or other IDs | Diagnostics do not add any. They contain no device or install identifier. (ComRaid push registration is separate and already covered by your push declarations.) |
+| Collected or shared | **Collected**. ComRaid processes it for you as a service provider, which Google treats as not shared. Check Google's current definition against your own contract. |
+| Is it required or optional | Optional if you give users a consent choice or switch reporting off. Otherwise treat it as collected without a choice. |
+| Purpose | **App functionality** and **Analytics** (monitoring failures of the SDK). |
+| Encrypted in transit | Yes. The SDK uses HTTPS. |
+| Users can request deletion | Diagnostics are not linked to a person, so there is nothing per-user to delete. Describe this honestly in your policy. |
+
+If you set diagnostics to `not_granted` or turn off-device reporting off for every user, nothing leaves the phone and you do not need to declare it for this feature.
+
+## What to put in your privacy policy
+
+A plain statement is enough, for example: the app uses ComRaid for push notifications; the ComRaid SDK sends anonymous, aggregated technical diagnostics about its own failures (operation, error category, SDK, Android and app versions, device manufacturer and model); these contain no personal data.
+
+## Asking for consent
+
+If your app asks for consent before analytics, start in `pending` and move to `granted` once the user agrees:
+
+```kotlin
+ComRaidDiagnostics.setConsent(context, ComRaidConsent.PENDING)
+// later, after the user agrees:
+ComRaidDiagnostics.setConsent(context, ComRaidConsent.GRANTED)
+```
+
+Failures the SDK recorded while `pending` are sent after you grant consent. See [Consent states](/sdks/android#consent-states).
+
+## Related
+
+- [SDK diagnostics data](/reference/sdk-diagnostics)
+- [Android SDK](/sdks/android)
+- [Authentication](/get-started/authentication)

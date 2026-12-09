@@ -4,6 +4,7 @@
     "api",
     "errors",
     "rate-limits",
+    "sdk-diagnostics",
     "notification-attribution",
     "changelog"
   ]
