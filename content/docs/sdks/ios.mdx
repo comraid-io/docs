@@ -1010,3 +1010,7 @@ Direct `RemoteNotificationDisplay` builders stay Swift-only. Prefer the Swift
 ## Sessions
 
 The SDK records an app session automatically ([`mobileSubscriptionSession`](/reference/api/mobile/mobileSubscriptionSession), `POST /mobile/subscriptions/{id}/session`) each time the app comes to the foreground after at least ~30 minutes in the background. Sessions update the device's session count and last-seen time, which power Segments such as **Engaged** and **Dormant**. There's no method to call. Android and React Native behave the same way.
+
+## Diagnostics
+
+SDK diagnostics are Android first. The iOS SDK follows with the same data and controls. See [SDK diagnostics data](/reference/sdk-diagnostics) and [SDK diagnostics and privacy](/guides/sdk-diagnostics-privacy).
