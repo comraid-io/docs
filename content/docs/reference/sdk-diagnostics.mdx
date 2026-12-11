@@ -1,0 +1,129 @@
+---
+title: SDK diagnostics data
+description: Exactly what the ComRaid SDK diagnostics collect, what they never collect, and how long ComRaid keeps it.
+---
+
+SDK diagnostics tell ComRaid how often SDK operations fail, where, and why, so problems in the SDK can be found and fixed. They are **Android first**; the iOS SDK follows. For setup and controls, see [Android diagnostics](/sdks/android#diagnostics). For the Google Play Data safety form, see [SDK diagnostics and privacy](/guides/sdk-diagnostics-privacy).
+
+The SDK sends **aggregated counts and failure records only**. It has no crash handler and no third-party monitoring library, and it never reads anything from your app's own code.
+
+## What is collected
+
+### Failure records
+
+One record is kept for each final failure of an operation, after the SDK has used up its retries. Repeats of the same failure are merged into one record with a count.
+
+| Field | Meaning |
+|-------|---------|
+| `operation` | Which SDK operation failed. See [Operations](#operations). |
+| `error_class` | A coarse category for the failure. See [Error classes](#error-classes). |
+| `http_status` | The HTTP status code, only when the failure was an HTTP response. Omitted otherwise. |
+| SDK version | The `sdk_version` of the ComRaid library. |
+| Android version | The operating system version, such as `14`. |
+| Device manufacturer and model | `Build.MANUFACTURER` and `Build.MODEL`, such as `samsung` and `SM-S918B`. |
+| Host app version | Your app's `versionName`. |
+| ComRaid App ID | Your public Mobile App ID (`cr_app_…`), taken from the `X-ComRaid-App-Id` header. It is not part of the body. |
+| Timestamp | `first_seen` and `last_seen` of the merged record. |
+| Merged repeat count | `count`: how many times the same failure repeated. |
+
+### Counters
+
+For every operation the SDK also keeps hourly counters, with the same version, Android version, manufacturer, model and app version fields:
+
+| Field | Meaning |
+|-------|---------|
+| `attempts` | Final outcomes of the operation in the hour. |
+| `successes` | Outcomes that succeeded. |
+| `failures` | Outcomes that failed. |
+| `window_start` | The start of the hour, in UTC. |
+
+An outcome is the final result of one operation. Individual retries are not counted; they appear only in local debug logs.
+
+### Operations
+
+| `operation` | What it covers |
+|-------------|----------------|
+| `register` | Registering or refreshing a Subscription. |
+| `session` | Recording an app session. |
+| `token_refresh` | Sending a rotated FCM token. |
+| `push_receive` | Receiving and parsing a push. |
+| `push_display` | Showing a Notification. |
+| `ack_send` | Sending a delivered or opened [acknowledgement](/guides/acknowledgements). |
+| `in_app_fetch` | Fetching in-app messages. |
+| `local_restore` | Restoring scheduled local notifications and timers. |
+| `storage_recovery` | Recovering the SDK's local storage after it was unreadable. |
+
+### Error classes
+
+| `error_class` | Meaning |
+|---------------|---------|
+| `network` | No connection, DNS or TLS failure. |
+| `timeout` | The request timed out. |
+| `http_client` | The API answered 4xx. |
+| `http_server` | The API answered 5xx. |
+| `rate_limited` | The API answered 429. |
+| `auth` | The API answered 401 or 403. |
+| `parse` | A response or payload could not be parsed. |
+| `storage` | Local storage failed. |
+| `platform` | The operating system, a permission or a system service refused. |
+| `invalid_state` | The SDK was called in a state it cannot act in. |
+| `unknown` | Anything else. |
+
+The lists of operations and error classes may grow. Names are lowercase letters, digits and underscores.
+
+## What is never collected
+
+None of the following is collected, stored or sent. The SDK removes them before anything is written, and the server rejects a batch that contains an unknown field.
+
+- Push tokens and any other tokens.
+- Credentials, including the Subscription credential and attribution tokens.
+- Identity verification JWTs.
+- User identifiers, including `external_user_id`.
+- Message content: titles, bodies, images, data payloads.
+- Raw exception messages and stack traces.
+- Anything from your app's code, including its package name.
+- Device or install identifiers.
+
+## Sample batch
+
+The SDK uploads batches to `POST /mobile/diagnostics`. The only credential is the public App ID in `X-ComRaid-App-Id`.
+
+```json
+{
+  "schema_version": 1,
+  "batch_id": "uuid-v4 (idempotency key; server dedupes)",
+  "sent_at": "RFC3339 UTC",
+  "sdk": {"platform": "android", "version": "0.3.0"},
+  "counters": [
+    {"operation": "register", "window_start": "RFC3339 UTC, hour-aligned",
+     "attempts": 120, "successes": 118, "failures": 2,
+     "dims": {"sdk_version":"0.3.0","android_version":"14","manufacturer":"samsung","model":"SM-S918B","app_version":"2.4.1"}}
+  ],
+  "failures": [
+    {"operation": "register", "error_class": "http_server", "http_status": 503,
+     "first_seen": "RFC3339 UTC", "last_seen": "RFC3339 UTC", "count": 2,
+     "dims": {"sdk_version":"0.3.0","android_version":"14","manufacturer":"samsung","model":"SM-S918B","app_version":"2.4.1"}}
+  ]
+}
+```
+
+The placeholder strings above stand for real values: a UUID for `batch_id` and RFC 3339 UTC timestamps. `dims` has a fixed set of keys. A batch holds at most 200 counters and 200 failure records, with strings up to 64 characters.
+
+| Response | Meaning |
+|----------|---------|
+| `202` with `{"accepted": n}` | Accepted. Sending the same `batch_id` again returns `202` without double counting. |
+| `400` | Invalid. The SDK drops the batch and does not retry. |
+| `413` | Body over 64 KiB. |
+| `429` with `Retry-After` | Rate limited per App ID and per IP. The SDK backs off. |
+| `5xx` | The SDK retries later. |
+
+## Limits and retention
+
+- **Per-device cap.** By default one phone records at most 200 failure records a day and uploads at most 50 batches a day. Beyond that, the SDK drops further records until the next day.
+- **Aggregation.** ComRaid stores counts in hourly buckets per operation, error class and the fields above. It does not keep individual events.
+- **Retention.** Only the aggregated hourly counts and merged failure groups are stored, so there is no per-event history to keep. Aggregates are kept for 90 days. Batch ids, used only to ignore a repeated upload, are kept for 7 days. Nothing in them identifies a Contact, a Subscription or a phone.
+- **Use.** The data is used to monitor the SDK and fix its problems. ComRaid may forward a failure group (operation, error class and SDK version) to its own error tracking.
+
+## Headers on every SDK request
+
+Every SDK request to ComRaid carries `User-Agent: ComRaid-Android/<sdkVersion>` and `X-ComRaid-SDK: android/<sdkVersion>`, next to the existing `X-ComRaid-App-Id`.
