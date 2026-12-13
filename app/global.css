@@ -26,3 +26,25 @@ html > body[data-scroll-locked] {
 	margin-right: 0px !important;
 	--removed-body-scroll-bar-size: 0px !important;
 }
+
+/* Light/dark toggle: circular reveal from the button (see components/mode-toggle.tsx). */
+:root.theme-reveal::view-transition-old(root),
+:root.theme-reveal::view-transition-new(root) {
+	mix-blend-mode: normal;
+	animation: none;
+}
+:root.theme-reveal::view-transition-old(root) {
+	z-index: 1;
+}
+:root.theme-reveal::view-transition-new(root) {
+	z-index: 2;
+	animation: comraid-theme-reveal 0.7s cubic-bezier(0.5, 0, 0.1, 1) both;
+}
+@keyframes comraid-theme-reveal {
+	from {
+		clip-path: circle(0 at var(--theme-x) var(--theme-y));
+	}
+	to {
+		clip-path: circle(var(--theme-r) at var(--theme-x) var(--theme-y));
+	}
+}
