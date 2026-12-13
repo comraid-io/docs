@@ -9,11 +9,12 @@ import {
 import {createRelativeLink} from 'fumadocs-ui/mdx';
 import type {Metadata} from 'next';
 import {notFound} from 'next/navigation';
+import {ModeToggle} from '@/components/mode-toggle';
 import {getMDXComponents} from '@/components/mdx';
 import {OpenAPIPage} from '@/components/api-page';
 
 const githubContentBase =
-	'https://github.com/comraid-io/docs/blob/draft/content/docs';
+	'https://github.com/comraid-io/docs/blob/main/content/docs';
 
 function editHref(page: NonNullable<ReturnType<typeof source.getPage>>) {
 	const path =
@@ -32,14 +33,16 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
 
 	const edit = (
 		// Space before "On this page", which Fumadocs places directly below.
-		<EditOnGitHub className="mb-5 justify-center" href={editHref(page)}>
-			Edit on GitHub
-		</EditOnGitHub>
+		<div className="mb-5 flex items-center justify-start gap-2">
+			<ModeToggle />
+			<EditOnGitHub href={editHref(page)}>Edit on GitHub</EditOnGitHub>
+		</div>
 	);
 
 	if (page.type === 'openapi') {
 		return (
 			<DocsPage
+				className="pb-16"
 				full
 				toc={page.data.toc}
 				tableOfContent={{header: edit}}
@@ -59,6 +62,7 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
 
 	return (
 		<DocsPage
+			className="pb-16"
 			toc={page.data.toc}
 			full={page.data.full}
 			tableOfContent={{header: edit}}
