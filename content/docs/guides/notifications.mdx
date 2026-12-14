@@ -166,8 +166,9 @@ Content goes under `content.push`. `title` and `body` are required unless the No
 | `badge` | The iOS app icon badge number. |
 | `thread_id` | Groups related Notifications (iOS thread, Android tag). |
 | `platforms` | `["android"]`, `["ios"]`, or both. Defaults to both. |
-| `countdown` | `{ "ends_at": "…" }`. Live countdown on Android, removed at zero. iOS shows a ticking Live Activity when the app has the ComRaid widget, else an ordinary notification. See [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications). |
+| `countdown` | `{ "ends_at": "…" }`, plus an optional `style` (`top` or `right_side`). Live countdown on Android, removed at zero unless the style is `right_side`. iOS shows a ticking Live Activity when the app has the ComRaid widget, else an ordinary notification. See [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications). |
 | `pinned` | `{}` or `{ "until": "…" }`. Asks Android to keep it on screen (best effort). iOS ignores it. |
+| `android_display` | `"sdk"` (default) or `"system"`. With `system`, Google shows the Android notification even when the app is not running. See [Let Google show it](#let-google-show-it-android). |
 
 Options next to `content`, at the top level:
 
@@ -179,6 +180,23 @@ Options next to `content`, at the top level:
 | `ttl` | Seconds the provider keeps trying an offline phone. Default `86400` (24 hours). Past that, the Delivery is **skipped** as `ttl_expired`. `0` means try once, right now, with no retry. With a `countdown`, it is capped at the countdown end. |
 | `collapse_key` | A newer Notification with the same key replaces the older one on the phone. |
 | `send_at` / `send_at_local` | Schedule it. See [Scheduling](#scheduling) and the [Scheduling guide](/guides/scheduling). |
+
+## Let Google show it (Android)
+
+By default the ComRaid SDK draws every Android notification. That gives you action buttons, countdowns, pinned notifications and a delivered report the moment it arrives, but it needs your app to be startable. If the person force-stops the app, Android delivers nothing to it.
+
+Set `android_display: "system"` to send a ready-made title and body that Google shows itself, without waiting for your app:
+
+```json
+{ "channel": "push", "title": "Lean inbound", "body": "New lead", "content": { "push": { "android_display": "system" } } }
+```
+
+- **A tap is still reported.** It counts as opened and as delivered.
+- **No delivered report before a tap.** Such a notification shows as unconfirmed until the person taps it, or until the app is open when it arrives.
+- **Not available with** `actions`, `countdown`, `pinned` or `data_only`. A request that combines them gets a 422.
+- **Not a guarantee for a force-stopped app.** Google's documentation does not say whether it shows these. Try it on your own devices first.
+- **iOS** is not affected: Apple always shows the alert.
+- **Dashboard:** turn on **Show with Google (Android)** in the composer.
 
 ## Data-only Notifications
 
