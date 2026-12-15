@@ -3310,6 +3310,12 @@ components:
           description: >
             Deliveries with a delivered or opened timestamp on this platform.
             Nested under sent.
+        unconfirmed:
+          type: integer
+          description: >
+            Deliveries the Provider accepted that no device has confirmed yet
+            (`sent` minus `delivered`) on this platform. Not a failure: the phone may be off,
+            the app force-stopped, or the person may not have opened it yet.
         opened:
           type: integer
           description: >
@@ -3358,6 +3364,12 @@ components:
             Deliveries with a delivered timestamp or an opened timestamp
             (opened-without-delivered still counts, so CTR cannot exceed 100%).
             Nested under sent.
+        unconfirmed:
+          type: integer
+          description: >
+            Deliveries the Provider accepted that no device has confirmed yet
+            (`sent` minus `delivered`). Not a failure: the phone may be off, the app
+            force-stopped, or the person may not have opened it yet.
         opened:
           type: integer
           description: >
@@ -3719,9 +3731,11 @@ components:
         Who shows the notification on Android. `sdk` (default) means the ComRaid SDK draws it, which
         gives action buttons, the countdown, pinned and a delivered report as soon as it arrives.
         `system` sends a ready-made title and body, so Google shows it even when the app is not
-        running. The SDK cannot report it delivered until it is tapped, and `system` cannot be
-        combined with `actions`, `countdown`, `pinned` or `data_only` (422). iOS is not affected:
-        Apple always shows the alert.
+        running. The SDK cannot report it delivered until it is tapped. `system` cannot be
+        combined with `actions`, `pinned` or `data_only` (422). Google cannot tick a timer, so with
+        a `countdown` the body starts with when it ends, in the person's own time zone
+        (for example "Ends at 7:00 PM · Everything is 30% off"). iOS is not affected: Apple always
+        shows the alert.
     PushPinned:
       type: object
       description: >
