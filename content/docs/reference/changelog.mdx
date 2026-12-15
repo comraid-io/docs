@@ -7,6 +7,7 @@ This page tracks documentation and public API docs changes that developers shoul
 
 ## 2026-12
 
+- **Emulators and simulators guide:** new [Testing on emulators and simulators](/guides/emulators-and-simulators). Android SDK releases after 0.2.0 and iOS SDK releases after 0.2.1 mark emulator and Simulator installs with `device.is_emulator`.
 - **Show with Google is API-only:** the **Show with Google (Android)** switch is removed from the Dashboard composer. `android_display: "system"` stays as an advanced API option. On a real Android 16 phone it draws a plain card while the app is in the background and shows nothing for a force-stopped app. See [Let Google show it](/guides/notifications#let-google-show-it-android).
 - **Unconfirmed deliveries and device confirmation times:** a Notification's summary now includes `unconfirmed` (accepted by Google or Apple, no device confirmation yet), also per platform, and the Dashboard shows it. A device row shows its last confirmed delivery and last opened time. On Android, delivered is now reported after the notification is drawn, and not for a push the SDK could not draw. The Android SDK also records when Google drops messages waiting for a phone.
 - **Google-shown countdowns:** `android_display: "system"` can now be combined with a `countdown`. The notification body starts with when it ends, for example "Ends at 7:00 PM", in the person's own time zone. Only `actions`, `pinned` and `data_only` still conflict with it.
