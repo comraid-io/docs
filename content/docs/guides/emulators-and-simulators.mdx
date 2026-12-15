@@ -1,0 +1,38 @@
+---
+title: Testing on emulators and simulators
+description: What works on the Android emulator and the iOS Simulator, and what to test on a real phone.
+---
+
+Use a real phone for push when you can. Emulators and simulators work for most of the rest, with the limits below. See also [Troubleshooting](/guides/troubleshooting).
+
+## Android emulator
+
+- **Use a Google image.** Push needs Google Play services. Create the emulator from an image labelled **Google APIs** or **Google Play**. A plain AOSP image has no Google services, so it gets no push token and registration cannot complete.
+- **Network.** Google's push service (FCM) needs outbound ports 5228-5230 and working DNS. On some hosts the emulator needs a public DNS server before a token can be fetched, for example start it with `-dns-server 8.8.8.8`.
+- **Snapshots.** After you restore a snapshot, expect a delay of several minutes before pushes arrive (reported by third parties, not measured by ComRaid). The emulator clock can also be wrong, and countdowns and timers follow the device clock. A cold boot fixes both.
+- **Exact alarms.** The host app must declare `SCHEDULE_EXACT_ALARM` or `USE_EXACT_ALARM`. Without it, timers fall back to inexact. See [Android SDK](/sdks/android).
+
+### Desktop emulators
+
+ComRaid does not test BlueStacks, Nox, LDPlayer or similar emulators. Push may work only if the emulator ships Google Play services. This is untested.
+
+### Phones without Google Play services
+
+Phones without Google Play services, such as Huawei and Amazon Fire, are not supported for push today.
+
+## iOS Simulator
+
+- **Prefer a real iPhone for push.** The Simulator can receive pushes on iOS 16+ with Xcode 14+ on Apple silicon or T2 Macs. Receiving a device token is unreliable, and was reported broken on iOS 26.0.
+- **Send a test payload without a token.** Run:
+
+  ```bash
+  xcrun simctl push booted <bundle-id> payload.apns
+  ```
+
+  The payload needs an `aps` key. This does not go through ComRaid, so it only checks how your app shows a notification.
+- **Live Activities.** Live Activity push tokens are often not delivered on the Simulator. Test [Live activities](/guides/live-activities) on a device.
+- **Registration fails.** Forward the error from `didFailToRegisterForRemoteNotificationsWithError` to the SDK, and check the **Push Notifications** capability and the `aps-environment` entitlement. Releases after 0.2.1 add `didFailToRegisterForRemoteNotifications(_:)` to the iOS SDK for this.
+
+## Telling emulators apart
+
+In Android SDK releases after 0.2.0 and iOS SDK releases after 0.2.1, installs on an Android emulator or the iOS Simulator are marked `device.is_emulator` in the device properties. You can use it to tell them apart from real phones.
