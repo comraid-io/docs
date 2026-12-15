@@ -193,10 +193,11 @@ Set `android_display: "system"` to send a ready-made title and body that Google 
 
 - **A tap is still reported.** It counts as opened and as delivered.
 - **No delivered report before a tap.** Such a notification shows as unconfirmed until the person taps it, or until the app is open when it arrives.
-- **Not available with** `actions`, `countdown`, `pinned` or `data_only`. A request that combines them gets a 422.
+- **Not available with** `actions`, `pinned` or `data_only`. A request that combines them gets a 422.
+- **A countdown becomes text.** Google cannot tick a timer, so with a `countdown` the body starts with when it ends, in the person's own time zone: "Ends at 7:00 PM · Everything is 30% off". It does not disappear at that time, and a phone that comes online after it still shows it, so set a `ttl` that fits.
 - **Not a guarantee for a force-stopped app.** Google's documentation does not say whether it shows these. Try it on your own devices first.
 - **iOS** is not affected: Apple always shows the alert.
-- **Dashboard:** turn on **Show with Google (Android)** in the composer.
+- **Dashboard:** turn on **Show with Google (Android)** in the composer. The notification preview shows the "Ends at …" text.
 
 ## Data-only Notifications
 
@@ -272,8 +273,9 @@ For a Broadcast, the response to create only has the `message_id` and status `pr
 |---|---|
 | `queued`, `processing` | Not sent yet. |
 | `sent` | Google or Apple accepted it. |
-| `delivered` | Your app confirmed it arrived. See [Acknowledgements](/guides/acknowledgements). |
+| `delivered` | The SDK confirmed it. On Android that means it was drawn on screen, or deliberately not drawn (a Data-only push, a countdown that had already ended). A push the SDK could not draw, because notifications are off for the app or its channel is switched off, is not reported delivered. A tap also counts. See [Acknowledgements](/guides/acknowledgements). |
 | `opened` | The user tapped it. |
+| **Unconfirmed** | Not a status: the number of `sent` Deliveries that no device has confirmed yet (`sent` minus `delivered`, shown as `unconfirmed` in the Notification summary and in the Dashboard). It is not a failure. The phone may be off, the app force-stopped, or the person may not have opened the app yet. |
 | `failed` | It was tried and couldn't be completed. |
 | `skipped` | Never sent, for example because the Contact opted out, turned off the category, had an Inactive device, or the Notification was cancelled or expired. |
 
