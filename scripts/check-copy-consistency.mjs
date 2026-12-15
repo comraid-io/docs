@@ -853,10 +853,23 @@ const dashboardPageSpecs = [
 	{
 		file: 'dashboard/import-contacts.mdx',
 		allowExternalId: true,
-		headings: ['Required headers', 'Supported optional columns', 'Attributes and tags', 'Opt-out behavior'],
+		headings: [
+			'Import modes',
+			'Required headers',
+			'Column selection',
+			'Supported optional columns',
+			'Attributes and tags',
+			'Opt-out behavior',
+		],
 		needles: [
+			'Import from OneSignal',
+			'Import from another ComRaid project',
+			'Custom CSV',
 			'push_token',
+			'identifier',
+			'token',
 			'platform',
+			'device_type',
 			'channel',
 			'external_user_id',
 			'external_id',
@@ -867,8 +880,8 @@ const dashboardPageSpecs = [
 		],
 		patterns: [
 			[/preview/i, 'must document the preview step before confirmation'],
+			[/checked by default|uncheck/i, 'must document preview column selection'],
 			[/queued|processing|background job/i, 'must document the background job flow'],
-			[/^((?!OneSignal).)*$/is, 'must not name OneSignal in generic import docs'],
 		],
 	},
 	{

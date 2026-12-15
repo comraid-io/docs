@@ -3,7 +3,7 @@ title: Import contacts
 description: Upload a CSV to import Contacts, push Endpoints, Attributes, and opt-outs into your Project.
 ---
 
-Use **Import contacts** in the Dashboard to bring an existing push audience into ComRaid from a CSV file. You do not need to select a source—ComRaid detects the CSV format from its headers, validates the file, and shows a preview before writing any data.
+Use **Import contacts** in the Dashboard to bring an existing push audience into ComRaid from a CSV file. Choose one of three import modes—**Import from OneSignal**, **Import from another ComRaid project**, or **Custom CSV**—upload your file, review the preview and column selection, and confirm before writing any data.
 
 ## Before you start
 
@@ -12,15 +12,16 @@ Use **Import contacts** in the Dashboard to bring an existing push audience into
 ## How the import flow works
 
 1. In the Dashboard, open **Contacts → Import contacts**.
-2. Upload your CSV file (up to 32 MB and 50,000 rows).
-3. Choose a **Default APNs environment** (usually **production**) for iOS rows that omit `apns_environment`.
-4. **Review the preview.** ComRaid validates the file and stages it without writing any Contacts, Endpoints, Attributes, or opt-outs. The preview summarizes:
+2. Choose an import mode: **Import from OneSignal**, **Import from another ComRaid project**, or **Custom CSV**.
+3. Upload your CSV file (up to 32 MB and 50,000 rows).
+4. Choose a **Default APNs environment** (usually **production**) for iOS rows that omit `apns_environment`.
+5. **Review the preview and select columns.** ComRaid validates the file and stages it without writing any Contacts, Endpoints, Attributes, or opt-outs. The preview summarizes:
    - Projected Contact and Endpoint counts (imported, created, and updated)
    - Platform breakdown (Android and iOS)
    - Invalid rows and row-level errors (excluded from projected counts while valid rows remain eligible)
    - Push opt-outs that will be applied
-   - Field mappings and each recognized optional field and Attribute with its inferred value type and sample values
-5. **Confirm the import.** Click **Import** to start the staged import as a background job without re-uploading the file.
+   - Discovered optional Properties, opt-outs, and Contact Attributes with their inferred value types and sample values, where you can uncheck any column before importing
+6. **Confirm the import.** Click **Import** to start the staged import as a background job without re-uploading the file.
 
 You can track the job's status (`queued`, `processing`, `completed`, or `failed`) and final results—imported and skipped row counts, Contact and Endpoint outcomes, Attributes, opt-outs, and row errors—on the same page, even if you navigate away or reload. Only one import job can be active per Project at a time.
 
@@ -30,66 +31,114 @@ It is safe to re-run an import. Rows are matched by active push token, so existi
 ComRaid stores imported tokens without asking Google or Apple whether they are still valid. Tokens from uninstalled apps are marked **Inactive** the first time you send to them.
 </Callout>
 
+## Import modes
+
+### Import from OneSignal
+
+Use **Import from OneSignal** when uploading a CSV exported from OneSignal.
+
+- **Required headers:** a push token column (`identifier`, `push_token`, or `token`) and a device/channel column (`device_type` or `channel`). Non-push channels are skipped as `unsupported_channel`.
+- **Automatic OneSignal column mapping:**
+  - `external_id` → Contact `external_user_id`
+  - `timezone_id` → Contact `timezone`
+  - `language_code` → Contact `language`
+  - `country` → Contact `country`
+  - `first_session` → Contact and Endpoint `first_seen_at`
+  - `last_active` → Contact `last_active_at` and Endpoint `last_seen_at`
+  - `game_version` → Endpoint `first_app_version` and `current_app_version`
+  - `device` → Endpoint `model`, `os`, and `os_version`
+  - `device_os` → Endpoint `os_version`
+  - `sdk` → Endpoint `sdk_version`
+  - `sessions` → Endpoint `session_count`
+  - `tags` → Parsed into typed Contact Attributes
+
+```csv
+identifier,device_type,external_id,timezone_id,language_code,game_version,device,device_os,sdk,sessions,tags
+ios-device-token,0,user_42,America/New_York,en,2.4.1,iPhone15,2,17.4,050100,12,"{""plan"":""pro""}"
+android-device-token,1,user_99,Europe/London,en,2.4.1,Pixel 8,14,050100,4,"{""plan"":""free""}"
+```
+
+### Import from another ComRaid project
+
+Use **Import from another ComRaid project** when moving Contacts and Endpoints between ComRaid Projects.
+
+- **Required headers:** `push_token` and `platform` (`android` or `ios`).
+- **Exact ComRaid column names:** uses ComRaid Contact and Endpoint table column names directly, including `external_user_id`, `name`, `locale`, `timezone`, `language`, `country`, `first_seen_at`, `last_active_at`, `app_version`, `model`, `os`, `os_version`, `sdk_version`, and `session_count`.
+
+```csv
+push_token,platform,external_user_id,name,locale,timezone,language,country,app_version,model,os,os_version,sdk_version,session_count
+ios-device-token,ios,user_42,Ada Lovelace,en-US,America/New_York,en,US,2.4.1,iPhone15,2,iOS,17.4,0.2.2,12
+android-device-token,android,user_99,Grace Hopper,en-GB,Europe/London,en,GB,2.4.1,Pixel 8,Android,14,0.2.2,4
+```
+
+### Custom CSV
+
+Use **Custom CSV** for your own spreadsheet or export from another system.
+
+- **Required headers:** `push_token` and `platform` (`android` or `ios`).
+- **Property and Attribute matching:** columns matching `contacts` or `endpoints` table property names (such as `external_user_id`, `name`, `locale`, `timezone`, `language`, `country`, `first_seen_at`, `last_active_at`, `app_version`, `model`, `os`, `os_version`, `sdk_version`, `session_count`, `provider`, and `apns_environment`) are mapped to Properties. All other extra columns are imported as typed Contact Attributes.
+
+```csv
+push_token,platform,external_user_id,timezone,plan,tags
+ios-device-token,ios,user_42,America/New_York,pro,"{""beta"":true}"
+android-device-token,android,user_99,Europe/London,free,"{""beta"":false}"
+anon-token,android,,,,
+```
+
 ## Required headers
 
-CSV headers must match one of the two documented header sets **exactly** (`push_token` plus either `platform` or `channel`). Missing or misspelled required headers—or unrecognized aliases such as `token`, `identifier`, or `device_type`—fail file-level validation before a preview is created.
+CSV headers must satisfy the required headers for the selected import mode. Missing or misspelled required headers fail file-level validation before a preview is created.
 
-Every importable row must provide a valid `push_token` and a recognized Android or iOS platform so each imported Contact has a reachable push Endpoint. Invalid rows are skipped and reported while valid rows remain eligible.
+Every importable row must provide a valid push token and a recognized Android or iOS platform/channel so each imported Contact has a reachable push Endpoint. Invalid rows are skipped and reported while valid rows remain eligible.
 
-| Field | ComRaid format | Exported format |
-|---|---|---|
-| Push token (required) | `push_token` | `push_token` |
-| Platform (required) | `platform` (`android` or `ios`) | `channel` (push channel values normalized to `android` or `ios`; non-push channels are skipped as `unsupported_channel`) |
-| User ID (optional) | `external_user_id` | `external_id` (mapped to `external_user_id`) |
+| Field | Import from OneSignal | Import from another ComRaid project | Custom CSV |
+|---|---|---|---|
+| Push token (required) | `identifier`, `push_token`, or `token` | `push_token` | `push_token` |
+| Platform (required) | `device_type` or `channel` | `platform` (`android` or `ios`) | `platform` (`android` or `ios`) |
+| User ID (optional) | `external_id` (mapped to `external_user_id`) | `external_user_id` | `external_user_id` |
 
-Rows with an `external_user_id` (or `external_id`) are associated with that Contact. Rows without one become anonymous Contacts.
+Rows with an `external_user_id` (or `external_id` in OneSignal imports) are associated with that Contact. Rows without one become anonymous Contacts.
 
-### ComRaid format example
+## Column selection
 
-```csv
-push_token,platform,external_user_id,tags
-ios-device-token,ios,user_42,"{""plan"":""pro""}"
-android-device-token,android,user_99,"{""plan"":""free""}"
-anon-token,android,,
-```
+In the preview step, ComRaid lists every discovered optional Property, opt-out column, and Contact Attribute along with its destination, inferred value type, and sample values:
 
-### Exported format example
-
-```csv
-push_token,channel,external_id,subscribed,tags
-ios-device-token,iOS Push,user_42,yes,"{""plan"":""pro""}"
-android-device-token,Android Push,user_99,no,"{""plan"":""free""}"
-```
+- All discovered optional Properties, opt-outs, and Attributes are shown and **checked by default**.
+- Uncheck any column you do not want to write before clicking **Import**.
 
 ## Supported optional columns
 
-| Column | Type | Example | ComRaid destination |
-|---|---|---|---|
-| `provider` | string (`fcm`, `apns`) | `apns` | Endpoint provider (inferred from platform if omitted) |
-| `apns_environment` | string (`production`, `sandbox`) | `production` | iOS Endpoint APNs environment (uses selected default if omitted) |
-| `timezone_id` or `timezone` | string (IANA timezone) | `America/New_York` | Contact `timezone` |
-| `language_code` or `language` | string (language code) | `en` | Contact `language` |
-| `country` | string (country code) | `US` | Contact `country` |
-| `first_session` | datetime (ISO 8601 or `YYYY-MM-DD HH:MM:SS`) | `2025-01-15T10:30:00Z` | Contact and Endpoint `first_seen_at` |
-| `last_active` | datetime (ISO 8601 or `YYYY-MM-DD HH:MM:SS`) | `2026-03-01T14:20:00Z` | Contact `last_active_at` and Endpoint `last_seen_at` |
-| `app_version` | string | `2.4.1` | Endpoint `first_app_version` and `current_app_version` |
-| `device` | string | `iPhone15,2 (iOS 17.4)` | Endpoint `model`, `os`, and `os_version` |
-| `sdk_version` | string | `0.2.2` | Endpoint `sdk_version` |
-| `sessions` or `session_count` | integer | `12` | Endpoint `session_count` |
-| `tags` | JSON object string | `{"plan":"pro","beta":true}` | Parsed into typed Contact Attributes |
-| `subscribed` | string or boolean | `false`, `no`, `0` | One-way push opt-out when `no`, `false`, or `0` |
-| `unsubscribed_at` | datetime | `2026-02-10T09:00:00Z` | One-way push opt-out when non-empty |
+| ComRaid column | OneSignal column | Type | Example | ComRaid destination |
+|---|---|---|---|---|
+| `provider` | `provider` | string (`fcm`, `apns`) | `apns` | Endpoint provider (inferred from platform if omitted) |
+| `apns_environment` | `apns_environment` | string (`production`, `sandbox`) | `production` | iOS Endpoint APNs environment (uses selected default if omitted) |
+| `name` | — | string | `Ada Lovelace` | Contact `name` |
+| `locale` | — | string | `en-US` | Contact `locale` |
+| `timezone` | `timezone_id` | string (IANA timezone) | `America/New_York` | Contact `timezone` |
+| `language` | `language_code` | string (language code) | `en` | Contact `language` |
+| `country` | `country` | string (country code) | `US` | Contact `country` |
+| `first_seen_at` | `first_session` | datetime (ISO 8601 or `YYYY-MM-DD HH:MM:SS`) | `2025-01-15T10:30:00Z` | Contact and Endpoint `first_seen_at` |
+| `last_active_at` | `last_active` | datetime (ISO 8601 or `YYYY-MM-DD HH:MM:SS`) | `2026-03-01T14:20:00Z` | Contact `last_active_at` and Endpoint `last_seen_at` |
+| `app_version` | `game_version` | string | `2.4.1` | Endpoint `first_app_version` and `current_app_version` |
+| `model` | `device` | string | `iPhone15,2` | Endpoint `model` (`device` also extracts `os` and `os_version` in OneSignal imports) |
+| `os` | `device` | string | `iOS` | Endpoint `os` |
+| `os_version` | `device_os` | string | `17.4` | Endpoint `os_version` |
+| `sdk_version` | `sdk` | string | `0.2.2` | Endpoint `sdk_version` |
+| `session_count` | `sessions` | integer | `12` | Endpoint `session_count` |
+| `tags` | `tags` | JSON object string | `{"plan":"pro","beta":true}` | Parsed into typed Contact Attributes |
+| `subscribed` | `subscribed` | string or boolean | `false`, `no`, `0` | One-way push opt-out when `no`, `false`, or `0` |
+| `unsubscribed_at` | `unsubscribed_at` | datetime | `2026-02-10T09:00:00Z` | One-way push opt-out when non-empty |
 
 ## Attributes and tags
 
 - **`tags` JSON:** If present, each key-value pair in the `tags` JSON object becomes a typed Contact Attribute.
-- **Extra columns:** Any column outside the documented required and optional headers above (for example, `plan`, `tier`, or `signup_date`) is automatically imported as a typed Contact Attribute (boolean, number, JSON, or string) that you can target in [Segments](/dashboard/segments).
+- **Extra columns:** Any column outside the documented required and optional headers above (for example, `plan`, `tier`, or `signup_date`) is automatically imported as a typed Contact Attribute (boolean, number, JSON, or string) that you can target in [Segments](/dashboard/segments), unless you uncheck it during preview column selection.
 
 ## Opt-out behavior
 
 Push opt-outs from CSV imports are **one-way**:
 
-- If `subscribed` is `no`, `false`, or `0`, or if `unsubscribed_at` is non-empty, ComRaid sets a push opt-out on the Contact.
+- If `subscribed` is `no`, `false`, or `0`, or if `unsubscribed_at` is non-empty (and the column remains checked in preview column selection), ComRaid sets a push opt-out on the Contact.
 - A later import with a subscribed row does **not** clear an existing push opt-out, so an import cannot silently re-enable push for an opted-out Contact.
 
 ## Next steps
