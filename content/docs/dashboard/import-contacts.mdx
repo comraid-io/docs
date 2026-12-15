@@ -1,0 +1,100 @@
+---
+title: Import contacts
+description: Upload a CSV to import Contacts, push Endpoints, Attributes, and opt-outs into your Project.
+---
+
+Use **Import contacts** in the Dashboard to bring an existing push audience into ComRaid from a CSV file. You do not need to select a source—ComRaid detects the CSV format from its headers, validates the file, and shows a preview before writing any data.
+
+## Before you start
+
+- Create a ComRaid Project and [set up push](/dashboard/push-setup) with the **same Firebase project and APNs key** that issued your existing push tokens. Tokens from other projects will not work.
+
+## How the import flow works
+
+1. In the Dashboard, open **Contacts → Import contacts**.
+2. Upload your CSV file (up to 32 MB and 50,000 rows).
+3. Choose a **Default APNs environment** (usually **production**) for iOS rows that omit `apns_environment`.
+4. **Review the preview.** ComRaid validates the file and stages it without writing any Contacts, Endpoints, Attributes, or opt-outs. The preview summarizes:
+   - Projected Contact and Endpoint counts (imported, created, and updated)
+   - Platform breakdown (Android and iOS)
+   - Invalid rows and row-level errors (excluded from projected counts while valid rows remain eligible)
+   - Push opt-outs that will be applied
+   - Field mappings and each recognized optional field and Attribute with its inferred value type and sample values
+5. **Confirm the import.** Click **Import** to start the staged import as a background job without re-uploading the file.
+
+You can track the job's status (`queued`, `processing`, `completed`, or `failed`) and final results—imported and skipped row counts, Contact and Endpoint outcomes, Attributes, opt-outs, and row errors—on the same page, even if you navigate away or reload. Only one import job can be active per Project at a time.
+
+It is safe to re-run an import. Rows are matched by active push token, so existing Endpoints are updated instead of duplicated.
+
+<Callout title="The import doesn't check tokens">
+ComRaid stores imported tokens without asking Google or Apple whether they are still valid. Tokens from uninstalled apps are marked **Inactive** the first time you send to them.
+</Callout>
+
+## Required headers
+
+CSV headers must match one of the two documented header sets **exactly** (`push_token` plus either `platform` or `channel`). Missing or misspelled required headers—or unrecognized aliases such as `token`, `identifier`, or `device_type`—fail file-level validation before a preview is created.
+
+Every importable row must provide a valid `push_token` and a recognized Android or iOS platform so each imported Contact has a reachable push Endpoint. Invalid rows are skipped and reported while valid rows remain eligible.
+
+| Field | ComRaid format | Exported format |
+|---|---|---|
+| Push token (required) | `push_token` | `push_token` |
+| Platform (required) | `platform` (`android` or `ios`) | `channel` (push channel values normalized to `android` or `ios`; non-push channels are skipped as `unsupported_channel`) |
+| User ID (optional) | `external_user_id` | `external_id` (mapped to `external_user_id`) |
+
+Rows with an `external_user_id` (or `external_id`) are associated with that Contact. Rows without one become anonymous Contacts.
+
+### ComRaid format example
+
+```csv
+push_token,platform,external_user_id,tags
+ios-device-token,ios,user_42,"{""plan"":""pro""}"
+android-device-token,android,user_99,"{""plan"":""free""}"
+anon-token,android,,
+```
+
+### Exported format example
+
+```csv
+push_token,channel,external_id,subscribed,tags
+ios-device-token,iOS Push,user_42,yes,"{""plan"":""pro""}"
+android-device-token,Android Push,user_99,no,"{""plan"":""free""}"
+```
+
+## Supported optional columns
+
+| Column | Type | Example | ComRaid destination |
+|---|---|---|---|
+| `provider` | string (`fcm`, `apns`) | `apns` | Endpoint provider (inferred from platform if omitted) |
+| `apns_environment` | string (`production`, `sandbox`) | `production` | iOS Endpoint APNs environment (uses selected default if omitted) |
+| `timezone_id` or `timezone` | string (IANA timezone) | `America/New_York` | Contact `timezone` |
+| `language_code` or `language` | string (language code) | `en` | Contact `language` |
+| `country` | string (country code) | `US` | Contact `country` |
+| `first_session` | datetime (ISO 8601 or `YYYY-MM-DD HH:MM:SS`) | `2025-01-15T10:30:00Z` | Contact and Endpoint `first_seen_at` |
+| `last_active` | datetime (ISO 8601 or `YYYY-MM-DD HH:MM:SS`) | `2026-03-01T14:20:00Z` | Contact `last_active_at` and Endpoint `last_seen_at` |
+| `app_version` or `game_version` | string | `2.4.1` | Endpoint `first_app_version` and `current_app_version` |
+| `device` | string | `iPhone15,2 (iOS 17.4)` | Endpoint `model`, `os`, and `os_version` |
+| `sdk_version` or `sdk` | string | `0.2.2` | Endpoint `sdk_version` |
+| `sessions` or `session_count` | integer | `12` | Endpoint `session_count` |
+| `tags` | JSON object string | `{"plan":"pro","beta":true}` | Parsed into typed Contact Attributes |
+| `subscribed` | string or boolean | `false`, `no`, `0` | One-way push opt-out when `no`, `false`, or `0` |
+| `unsubscribed_at` | datetime | `2026-02-10T09:00:00Z` | One-way push opt-out when non-empty |
+
+## Attributes and tags
+
+- **`tags` JSON:** If present, each key-value pair in the `tags` JSON object becomes a typed Contact Attribute.
+- **Non-reserved extra columns:** Any column not listed in the reserved headers above (for example, `plan`, `tier`, or `signup_date`) is automatically imported as a typed Contact Attribute (boolean, number, JSON, or string) that you can target in [Segments](/dashboard/segments).
+- **Non-push columns:** Reserved non-push columns such as `email` and `phone_number` are ignored.
+
+## Opt-out behavior
+
+Push opt-outs from CSV imports are **one-way**:
+
+- If `subscribed` is `no`, `false`, or `0`, or if `unsubscribed_at` is non-empty, ComRaid sets a push opt-out on the Contact.
+- A later import with a subscribed row does **not** clear an existing push opt-out, so an import cannot silently re-enable push for an opted-out Contact.
+
+## Next steps
+
+- Inspect imported people and devices on [Contacts and devices](/dashboard/audience).
+- Add a device from your import to [Test devices](/dashboard/test-devices) and run a **Test send**.
+- Target imported Attributes with [Segments](/dashboard/segments), or keep Contacts in sync from your server with the [Contacts guide](/guides/contacts) and [Contact attributes](/guides/contact-attributes).
