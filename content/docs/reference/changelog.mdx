@@ -7,6 +7,9 @@ This page tracks documentation and public API docs changes that developers shoul
 
 ## 2026-12
 
+- **Unconfirmed deliveries and device confirmation times:** a Notification's summary now includes `unconfirmed` (accepted by Google or Apple, no device confirmation yet), also per platform, and the Dashboard shows it. A device row shows its last confirmed delivery and last opened time. On Android, delivered is now reported after the notification is drawn, and not for a push the SDK could not draw. The Android SDK also records when Google drops messages waiting for a phone.
+- **Google-shown countdowns:** `android_display: "system"` can now be combined with a `countdown`. The notification body starts with when it ends, for example "Ends at 7:00 PM", in the person's own time zone. Only `actions`, `pinned` and `data_only` still conflict with it.
+
 - **Show with Google (Android):** new `content.push.android_display`, `sdk` (default) or `system`. With `system`, Google shows the notification even when the app is not running. It cannot be combined with `actions`, `countdown`, `pinned` or `data_only`, and it is reported delivered only when tapped. Choose it in the Dashboard composer. See [Let Google show it](/guides/notifications#let-google-show-it-android).
 
 - **Countdown style:** `content.push.countdown.style` is `top` (default) or `right_side`. With `right_side` the timer sits to the right of the title and body and stays at `00:00` after the countdown ends, on Android and in the iOS Live Activity. Choose it in the Dashboard composer or send it from the API. The push payload contract is now version 4 with `cr_countdown_style`. See [Countdown style](/guides/countdown-and-pinned-notifications#countdown-style).
