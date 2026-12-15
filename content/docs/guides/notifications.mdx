@@ -168,7 +168,7 @@ Content goes under `content.push`. `title` and `body` are required unless the No
 | `platforms` | `["android"]`, `["ios"]`, or both. Defaults to both. |
 | `countdown` | `{ "ends_at": "…" }`, plus an optional `style` (`top` or `right_side`). Live countdown on Android, removed at zero unless the style is `right_side`. iOS shows a ticking Live Activity when the app has the ComRaid widget, else an ordinary notification. See [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications). |
 | `pinned` | `{}` or `{ "until": "…" }`. Asks Android to keep it on screen (best effort). iOS ignores it. |
-| `android_display` | `"sdk"` (default) or `"system"`. With `system`, Google shows the Android notification even when the app is not running. See [Let Google show it](#let-google-show-it-android). |
+| `android_display` | `"sdk"` (default) or `"system"`. With `system`, Google draws a plain Android card while the app is in the background. API only; it does not reach a force-stopped app. See [Let Google show it](#let-google-show-it-android). |
 
 Options next to `content`, at the top level:
 
@@ -183,21 +183,30 @@ Options next to `content`, at the top level:
 
 ## Let Google show it (Android)
 
-By default the ComRaid SDK draws every Android notification. That gives you action buttons, countdowns, pinned notifications and a delivered report the moment it arrives, but it needs your app to be startable. If the person force-stops the app, Android delivers nothing to it.
-
-Set `android_display: "system"` to send a ready-made title and body that Google shows itself, without waiting for your app:
+This is an advanced option, available in the API only. By default the ComRaid SDK draws every Android notification, which gives you action buttons, countdowns, pinned notifications and a delivered report the moment it arrives. Use `android_display: "system"` only if you have a reason to let Google draw the notification itself:
 
 ```json
 { "channel": "push", "title": "Lean inbound", "body": "New lead", "content": { "push": { "android_display": "system" } } }
 ```
 
-- **A tap is still reported.** It counts as opened and as delivered.
-- **No delivered report before a tap.** Such a notification shows as unconfirmed until the person taps it, or until the app is open when it arrives.
+Tested on a real Android 16 phone:
+
+- **App in the background, phone locked:** Google draws a plain card with the title and body. There is no ticking timer.
+- **Android counts the app as active:** the message is handed to the SDK, which draws it normally, timer included.
+- **App force-stopped:** nothing is shown at all, even with the phone locked. `system` does not deliver to a force-stopped app, and it gives a merely closed app nothing the SDK path lacks.
+
+Limits:
+
 - **Not available with** `actions`, `pinned` or `data_only`. A request that combines them gets a 422.
-- **A countdown becomes text.** Google cannot tick a timer, so with a `countdown` the body starts with when it ends, in the person's own time zone: "Ends at 7:00 PM · Everything is 30% off". It does not disappear at that time, and a phone that comes online after it still shows it, so set a `ttl` that fits.
-- **Not a guarantee for a force-stopped app.** Google's documentation does not say whether it shows these. Try it on your own devices first.
+- **No delivered report until a tap.** Such a notification shows as unconfirmed until the person taps it, or until the app is open when it arrives. A tap counts as opened and as delivered.
+- **A countdown becomes text.** With a `countdown` the body starts with when it ends, in the person's own time zone: "Ends at 7:00 PM · Everything is 30% off". It does not disappear at that time, and a phone that comes online after it still shows it, so set a `ttl` that fits.
 - **iOS** is not affected: Apple always shows the alert.
-- **Dashboard:** turn on **Show with Google (Android)** in the composer. The notification preview shows the "Ends at …" text.
+
+For a critical alert, do not rely on the push alone:
+
+- Send an in-app message alongside the push, so the person sees it the next time they open the app.
+- Add a second channel such as SMS or WhatsApp.
+- Ask your users to allow background activity for your app and not to force-stop it.
 
 ## Data-only Notifications
 
