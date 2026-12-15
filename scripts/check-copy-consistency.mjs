@@ -156,10 +156,14 @@ const legacyPatterns = [
 	{re: /cr_test_/, label: 'cr_test_ (use cr_sk_; no sandbox/test key prefix)'},
 	{re: /contact_endpoints/, label: 'contact_endpoints'},
 	{
-		// OneSignal dashboard CSV header; allow only on Migrate from OneSignal (with external_user_id alias).
+		// Exported CSV header; allow only on Import contacts (with external_user_id mapping).
 		re: /\bexternal_id\b/,
 		label: 'external_id (use external_user_id)',
-		allowPath: /migrate-from-onesignal\.mdx$/,
+		allowPath: /dashboard\/import-contacts\.mdx$/,
+	},
+	{
+		re: /\/get-started\/migrate-from-onesignal/,
+		label: 'removed /get-started/migrate-from-onesignal link (use /dashboard/import-contacts)',
 	},
 	{re: /provider_accepted/, label: 'provider_accepted (customer term is sent)'},
 	{re: /partial_(?:failed|complete)\b/, label: 'partial Message status (use completed with failure counts)'},
@@ -629,10 +633,10 @@ for (const file of scanned) {
 			fail('sdks/ios.mdx Install must link /get-started/push-providers (APNs / push provider setup)');
 		}
 		if (
-			!hasDocsLink(installChunk, '/get-started/migrate-from-onesignal') &&
-			!installChunk.includes('/get-started/migrate-from-onesignal')
+			!hasDocsLink(installChunk, '/dashboard/import-contacts') &&
+			!installChunk.includes('/dashboard/import-contacts')
 		) {
-			fail('sdks/ios.mdx Install must link /get-started/migrate-from-onesignal');
+			fail('sdks/ios.mdx Install must link /dashboard/import-contacts');
 		}
 	}
 }
@@ -836,14 +840,35 @@ const dashboardPageSpecs = [
 	},
 	{
 		file: 'dashboard/audience.mdx',
-		headings: ['Find a Contact', 'Devices', 'Add a Contact', 'Import from OneSignal', 'From the API'],
+		headings: ['Find a Contact', 'Devices', 'Add a Contact', 'Import contacts', 'From the API'],
 		needles: [
 			'external_user_id',
 			'/guides/contacts',
 			'/guides/endpoints',
 			'/dashboard/test-devices',
 			'/dashboard/segments',
-			'/get-started/migrate-from-onesignal',
+			'/dashboard/import-contacts',
+		],
+	},
+	{
+		file: 'dashboard/import-contacts.mdx',
+		allowExternalId: true,
+		headings: ['Required headers', 'Supported optional columns', 'Attributes and tags', 'Opt-out behavior'],
+		needles: [
+			'push_token',
+			'platform',
+			'channel',
+			'external_user_id',
+			'external_id',
+			'tags',
+			'subscribed',
+			'unsubscribed_at',
+			'Import',
+		],
+		patterns: [
+			[/preview/i, 'must document the preview step before confirmation'],
+			[/queued|processing|background job/i, 'must document the background job flow'],
+			[/^((?!OneSignal).)*$/is, 'must not name OneSignal in generic import docs'],
 		],
 	},
 	{
@@ -903,7 +928,7 @@ for (const spec of dashboardPageSpecs) {
 			fail(`${spec.file} ${message}`);
 		}
 	}
-	if (/\bexternal_id\b/.test(t)) {
+	if (!spec.allowExternalId && /\bexternal_id\b/.test(t)) {
 		fail(`${spec.file} must not use legacy external_id`);
 	}
 	if (/\*\*Send test\*\*/.test(t)) {
