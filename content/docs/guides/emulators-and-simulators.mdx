@@ -31,8 +31,8 @@ Phones without Google Play services, such as Huawei and Amazon Fire, are not sup
 
   The payload needs an `aps` key. This does not go through ComRaid, so it only checks how your app shows a notification.
 - **Live Activities.** Live Activity push tokens are often not delivered on the Simulator. Test [Live activities](/guides/live-activities) on a device.
-- **Registration fails.** Forward the error from `didFailToRegisterForRemoteNotificationsWithError` to the SDK, and check the **Push Notifications** capability and the `aps-environment` entitlement. Releases after 0.2.1 add `didFailToRegisterForRemoteNotifications(_:)` to the iOS SDK for this.
+- **Registration fails.** Forward the error from `didFailToRegisterForRemoteNotificationsWithError` to the SDK, and check the **Push Notifications** capability and the `aps-environment` entitlement. iOS SDK 0.2.2 adds `didFailToRegisterForRemoteNotifications(_:)` for this.
 
 ## Telling emulators apart
 
-In Android SDK releases after 0.2.0 and iOS SDK releases after 0.2.1, installs on an Android emulator or the iOS Simulator are marked `device.is_emulator` in the device properties. You can use it to tell them apart from real phones.
+From SDK version 0.2.2 on Android and iOS, installs on an Android emulator or the iOS Simulator are marked `device.is_emulator` in the device properties. You can use it to tell them apart from real phones.
