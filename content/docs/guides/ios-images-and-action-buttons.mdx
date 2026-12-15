@@ -60,7 +60,7 @@ Then run `npx expo prebuild` (or your usual EAS Build prebuild). The plugin:
 
 - Adds a `ComRaidNotificationService` Notification Service Extension target (bundle id `<app bundle id>.ComRaidNotificationService`) that calls `RemoteNotificationDisplay.enrich` with your `storageSuiteName`
 - Adds the App Group entitlement on the main app and the extension (and registers it with EAS Build)
-- Links that target to the `ComRaid` CocoaPod
+- Links that target to `ComRaid` as a pod taken straight from the GitHub repo (`:git` + `:tag`). The app itself gets ComRaid through Swift Package Manager; the extension is a separate binary that cannot share that package reference, and ComRaid is not on CocoaPods trunk
 - Registers the extension with EAS Build under `extra.eas.build.experimental.ios.appExtensions` so signing can provision it
 - Signs with `ios.appleTeamId` from the plugin option or Expo `ios.appleTeamId`, otherwise the app target's team
 
@@ -70,17 +70,17 @@ Pass the same `storageSuiteName` to `ComRaid.initialize` at runtime.
 
 The extension is a separate App ID. On the first EAS Build after enabling the option, confirm Apple Developer / EAS has a provisioning profile for `<app bundle id>.ComRaidNotificationService` with the App Group capability. The plugin registers the extension with EAS; if signing fails, create or refresh that profile (or let EAS credentials sync) and rebuild. Do not expect the main app profile alone to cover the extension.
 
-### Podfile `:path` / `:git` for ComRaid
+### Which ComRaid the extension links
 
-If your Podfile pins `ComRaid` to a local `:path` or remote `:git` source (instead of the default CocoaPods trunk / SPM path the plugin expects), give the `ComRaidNotificationService` target the **same** source:
+The plugin adds this target to your Podfile:
 
 ```ruby
 target 'ComRaidNotificationService' do
-  pod 'ComRaid', :path => '../comraid-ios' # or :git => '…', :tag => '…'
+  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.1.1'
 end
 ```
 
-Mismatched sources leave the extension on a different ComRaid revision than the app.
+If you set `ios.comraidPath` to a local checkout, the plugin uses `:path` with that checkout instead. If you edit the Podfile yourself, keep the extension on the same ComRaid release as the app: mismatched sources leave the extension on a different ComRaid revision than the app.
 
 App ID is still passed at runtime via `ComRaid.initialize` — the plugin only wires native targets. Full plugin options: [React Native SDK](/sdks/react-native#install).
 
@@ -111,11 +111,11 @@ final class NotificationService: UNNotificationServiceExtension {
 }
 ```
 
-4. Link `ComRaid` to the extension in your `Podfile`, **outside** the main app target (same source as the app if you pin `:path` / `:git`):
+4. Link `ComRaid` to the extension in your `Podfile`, **outside** the main app target. ComRaid is not on CocoaPods trunk, so take the pod from the GitHub repo, on the same release as the Swift package `@comraid/react-native` uses for the app:
 
 ```ruby
 target 'NotificationService' do
-  pod 'ComRaid'
+  pod 'ComRaid', :git => 'https://github.com/comraid-io/comraid-ios.git', :tag => '0.1.1'
 end
 ```
 
