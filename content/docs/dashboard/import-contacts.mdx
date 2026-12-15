@@ -72,9 +72,9 @@ android-device-token,Android Push,user_99,no,"{""plan"":""free""}"
 | `country` | string (country code) | `US` | Contact `country` |
 | `first_session` | datetime (ISO 8601 or `YYYY-MM-DD HH:MM:SS`) | `2025-01-15T10:30:00Z` | Contact and Endpoint `first_seen_at` |
 | `last_active` | datetime (ISO 8601 or `YYYY-MM-DD HH:MM:SS`) | `2026-03-01T14:20:00Z` | Contact `last_active_at` and Endpoint `last_seen_at` |
-| `app_version` or `game_version` | string | `2.4.1` | Endpoint `first_app_version` and `current_app_version` |
+| `app_version` | string | `2.4.1` | Endpoint `first_app_version` and `current_app_version` |
 | `device` | string | `iPhone15,2 (iOS 17.4)` | Endpoint `model`, `os`, and `os_version` |
-| `sdk_version` or `sdk` | string | `0.2.2` | Endpoint `sdk_version` |
+| `sdk_version` | string | `0.2.2` | Endpoint `sdk_version` |
 | `sessions` or `session_count` | integer | `12` | Endpoint `session_count` |
 | `tags` | JSON object string | `{"plan":"pro","beta":true}` | Parsed into typed Contact Attributes |
 | `subscribed` | string or boolean | `false`, `no`, `0` | One-way push opt-out when `no`, `false`, or `0` |
@@ -83,8 +83,7 @@ android-device-token,Android Push,user_99,no,"{""plan"":""free""}"
 ## Attributes and tags
 
 - **`tags` JSON:** If present, each key-value pair in the `tags` JSON object becomes a typed Contact Attribute.
-- **Non-reserved extra columns:** Any column not listed in the reserved headers above (for example, `plan`, `tier`, or `signup_date`) is automatically imported as a typed Contact Attribute (boolean, number, JSON, or string) that you can target in [Segments](/dashboard/segments).
-- **Non-push columns:** Reserved non-push columns such as `email` and `phone_number` are ignored.
+- **Extra columns:** Any column outside the documented required and optional headers above (for example, `plan`, `tier`, or `signup_date`) is automatically imported as a typed Contact Attribute (boolean, number, JSON, or string) that you can target in [Segments](/dashboard/segments).
 
 ## Opt-out behavior
 
@@ -95,6 +94,6 @@ Push opt-outs from CSV imports are **one-way**:
 
 ## Next steps
 
-- Inspect imported people and devices on [Contacts and devices](/dashboard/audience).
+- Inspect imported Contacts and Endpoints on [Contacts and devices](/dashboard/audience).
 - Add a device from your import to [Test devices](/dashboard/test-devices) and run a **Test send**.
 - Target imported Attributes with [Segments](/dashboard/segments), or keep Contacts in sync from your server with the [Contacts guide](/guides/contacts) and [Contact attributes](/guides/contact-attributes).
