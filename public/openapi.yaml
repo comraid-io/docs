@@ -801,6 +801,9 @@ paths:
         Cursor-paged Deliveries for one Message. Order is `created_at ASC, id ASC`.
         Pass `next_cursor` from a previous response as `cursor` to continue.
         Filter by Delivery `status` and Endpoint `platform` when set.
+        Deliveries are kept 90 days from creation, then purged, so older ones are
+        not listed. The Message's `status_summary` outcome totals are stored
+        counters and stay after the purge.
       operationId: listMessageDeliveries
       parameters:
         - name: id
@@ -1182,6 +1185,8 @@ paths:
         Acks are accepted for 30 days after `sent_at` (or Delivery creation when
         unsent). Repeat acks return 200 with the stored status. SDKs drop 4xx
         responses from the ack queue.
+        Deliveries are kept 90 days from creation, then purged; an ack for a purged
+        Delivery returns 404.
       operationId: markDeliveryDelivered
       security: []
       parameters:
@@ -1230,6 +1235,8 @@ paths:
         of the message to the install, or from the impression once one is recorded.
         Click and dismiss are not exclusive: a clicked message can also be dismissed.
         SDKs drop 4xx responses from the ack queue.
+        Deliveries are kept 90 days from creation, then purged; an ack for a purged
+        Delivery returns 404.
       operationId: markDeliveryDismissed
       security: []
       parameters:
@@ -1270,6 +1277,8 @@ paths:
         Unknown `action_id` values return 400. For an `in_app` Delivery the `action_id`
         is one of the message's button ids (a click), and the delivered ack is the
         impression. SDKs drop 4xx responses from the ack queue.
+        Deliveries are kept 90 days from creation, then purged; an ack for a purged
+        Delivery returns 404.
       operationId: markDeliveryOpened
       security: []
       parameters:
@@ -3102,8 +3111,33 @@ components:
           description: Single send only. Absent for Broadcasts, which are built after the response.
         recipients:
           type: array
-          description: Single send only. Absent for Broadcasts.
-          items: { type: object, additionalProperties: true }
+          description: >
+            Single send only. Absent for Broadcasts. One entry per addressed Contact
+            that exists. Contacts that could not be reached are recorded as send
+            issues (kept 90 days); there is no per-Contact recipient record or id.
+          items:
+            $ref: "#/components/schemas/MessageAcceptedRecipient"
+    MessageAcceptedRecipient:
+      type: object
+      required: [contact_id, delivery_count, status]
+      properties:
+        external_user_id:
+          type: string
+          description: External user ID of the Contact (empty for an Anonymous contact).
+        contact_id: { type: string, format: uuid }
+        message_id:
+          type: string
+          format: uuid
+          description: Present when the send addressed one Contact directly.
+        delivery_count:
+          type: integer
+          description: Deliveries created for this Contact (one per offerable Endpoint).
+        status:
+          type: string
+          enum: [queued, skipped_no_endpoints]
+          description: >
+            `queued` when at least one Delivery was created; `skipped_no_endpoints`
+            when the Contact had no offerable Endpoint (a send issue is recorded).
     CampaignCreate:
       type: object
       required: [channel, recipients]

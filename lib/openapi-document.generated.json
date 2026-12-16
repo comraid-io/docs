@@ -1251,7 +1251,7 @@
 					"Messages"
 				],
 				"summary": "List Deliveries for a Message",
-				"description": "Cursor-paged Deliveries for one Message. Order is `created_at ASC, id ASC`.\nPass `next_cursor` from a previous response as `cursor` to continue.\nFilter by Delivery `status` and Endpoint `platform` when set.\n",
+				"description": "Cursor-paged Deliveries for one Message. Order is `created_at ASC, id ASC`.\nPass `next_cursor` from a previous response as `cursor` to continue.\nFilter by Delivery `status` and Endpoint `platform` when set.\nDeliveries are kept 90 days from creation, then purged, so older ones are\nnot listed. The Message's `status_summary` outcome totals are stored\ncounters and stay after the purge.\n",
 				"operationId": "listMessageDeliveries",
 				"parameters": [
 					{
@@ -1822,7 +1822,7 @@
 					"Deliveries"
 				],
 				"summary": "Mark delivery delivered (device acknowledgement)",
-				"description": "Records that the device acknowledged receipt. Provider acceptance alone is status `sent`; this route advances the Delivery to `delivered`. Acks are accepted for 30 days after `sent_at` (or Delivery creation when unsent). Repeat acks return 200 with the stored status. SDKs drop 4xx responses from the ack queue.\n",
+				"description": "Records that the device acknowledged receipt. Provider acceptance alone is status `sent`; this route advances the Delivery to `delivered`. Acks are accepted for 30 days after `sent_at` (or Delivery creation when unsent). Repeat acks return 200 with the stored status. SDKs drop 4xx responses from the ack queue. Deliveries are kept 90 days from creation, then purged; an ack for a purged Delivery returns 404.\n",
 				"operationId": "markDeliveryDelivered",
 				"security": [],
 				"parameters": [
@@ -1882,7 +1882,7 @@
 					"Deliveries"
 				],
 				"summary": "Mark an In-app message dismissed",
-				"description": "Records that the user dismissed an In-app message. Only valid for `in_app` Deliveries (409 otherwise). A dismissal implies the message was shown, so it also sets the delivered timestamp, and it never overwrites a click. Repeat acks return 200 and keep the first dismissal time. The ack window is 30 days from the latest offer of the message to the install, or from the impression once one is recorded. Click and dismiss are not exclusive: a clicked message can also be dismissed. SDKs drop 4xx responses from the ack queue.\n",
+				"description": "Records that the user dismissed an In-app message. Only valid for `in_app` Deliveries (409 otherwise). A dismissal implies the message was shown, so it also sets the delivered timestamp, and it never overwrites a click. Repeat acks return 200 and keep the first dismissal time. The ack window is 30 days from the latest offer of the message to the install, or from the impression once one is recorded. Click and dismiss are not exclusive: a clicked message can also be dismissed. SDKs drop 4xx responses from the ack queue. Deliveries are kept 90 days from creation, then purged; an ack for a purged Delivery returns 404.\n",
 				"operationId": "markDeliveryDismissed",
 				"security": [],
 				"parameters": [
@@ -1939,7 +1939,7 @@
 					"Deliveries"
 				],
 				"summary": "Mark delivery opened",
-				"description": "Records that the device opened the Notification (optionally with an action button). Acks are accepted for 30 days after `sent_at` (or Delivery creation when unsent). Repeat acks return 200 with the stored status. Unknown `action_id` values return 400. For an `in_app` Delivery the `action_id` is one of the message's button ids (a click), and the delivered ack is the impression. SDKs drop 4xx responses from the ack queue.\n",
+				"description": "Records that the device opened the Notification (optionally with an action button). Acks are accepted for 30 days after `sent_at` (or Delivery creation when unsent). Repeat acks return 200 with the stored status. Unknown `action_id` values return 400. For an `in_app` Delivery the `action_id` is one of the message's button ids (a click), and the delivered ack is the impression. SDKs drop 4xx responses from the ack queue. Deliveries are kept 90 days from creation, then purged; an ack for a purged Delivery returns 404.\n",
 				"operationId": "markDeliveryOpened",
 				"security": [],
 				"parameters": [
@@ -5228,11 +5228,45 @@
 					},
 					"recipients": {
 						"type": "array",
-						"description": "Single send only. Absent for Broadcasts.",
+						"description": "Single send only. Absent for Broadcasts. One entry per addressed Contact that exists. Contacts that could not be reached are recorded as send issues (kept 90 days); there is no per-Contact recipient record or id.\n",
 						"items": {
-							"type": "object",
-							"additionalProperties": true
+							"$ref": "#/components/schemas/MessageAcceptedRecipient"
 						}
+					}
+				}
+			},
+			"MessageAcceptedRecipient": {
+				"type": "object",
+				"required": [
+					"contact_id",
+					"delivery_count",
+					"status"
+				],
+				"properties": {
+					"external_user_id": {
+						"type": "string",
+						"description": "External user ID of the Contact (empty for an Anonymous contact)."
+					},
+					"contact_id": {
+						"type": "string",
+						"format": "uuid"
+					},
+					"message_id": {
+						"type": "string",
+						"format": "uuid",
+						"description": "Present when the send addressed one Contact directly."
+					},
+					"delivery_count": {
+						"type": "integer",
+						"description": "Deliveries created for this Contact (one per offerable Endpoint)."
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"queued",
+							"skipped_no_endpoints"
+						],
+						"description": "`queued` when at least one Delivery was created; `skipped_no_endpoints` when the Contact had no offerable Endpoint (a send issue is recorded).\n"
 					}
 				}
 			},
