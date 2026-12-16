@@ -111,21 +111,91 @@ When a person dismisses an activity on one device, only that device stops gettin
 
 ## iPhone
 
-On iPhone **your app owns the Live Activity**: it defines the `ActivityAttributes` and a Widget Extension that draws it, and starts it with Apple's API. ComRaid keeps the update token in sync so your server can update it.
+On iPhone **your app owns the Live Activity**: it defines the `ActivityAttributes` and a Widget Extension that draws it, and starts it with Apple's API. ComRaid keeps the update token in sync so your server can update it. Four steps, then styling.
 
-1. Set `NSSupportsLiveActivities` to `YES` in your app's `Info.plist`, and add a Widget Extension that draws the activity.
-2. Start the activity asking for push updates (`pushType: .token`), then pass it to ComRaid:
+### 1. Add a Widget Extension
+
+In Xcode, choose **File → New → Target → Widget Extension** and tick **Include Live Activity**. Then:
+
+- Set `NSSupportsLiveActivities` to `YES` in your **app's** `Info.plist` (not the extension's).
+- Make the file that holds your `ActivityAttributes` a member of **both** the app target and the extension target. The app starts the activity and the extension draws it, and both need the type.
+- Needs iOS 16.2 or later. The SDK still supports iOS 15, and apps that do not use Live activities are unaffected.
+
+### 2. Define the attributes and the state
+
+`ActivityAttributes` holds what never changes (an order id). Its `ContentState` holds what your server updates. The `content_state` you send in `POST /activities/{activity_id}/updates` is passed to the activity as it is, so its keys must match your `ContentState` (use `CodingKeys` for snake_case):
+
+```swift
+import ActivityKit
+
+struct DeliveryAttributes: ActivityAttributes {
+  struct ContentState: Codable, Hashable {
+    var status: String
+    var etaMinutes: Int
+
+    enum CodingKeys: String, CodingKey {
+      case status
+      case etaMinutes = "eta_minutes"   // matches { "content_state": { "eta_minutes": 7 } }
+    }
+  }
+
+  var orderId: String
+}
+```
+
+### 3. Draw it
+
+The extension draws one Lock Screen view and the Dynamic Island regions:
+
+```swift
+import ActivityKit
+import SwiftUI
+import WidgetKit
+
+struct DeliveryLiveActivity: Widget {
+  var body: some WidgetConfiguration {
+    ActivityConfiguration(for: DeliveryAttributes.self) { context in
+      // Lock Screen and notification banner
+      VStack(alignment: .leading, spacing: 4) {
+        Text(context.state.status).font(.headline)
+        Text("\(context.state.etaMinutes) min away").font(.subheadline)
+      }
+      .padding()
+      .activityBackgroundTint(.black.opacity(0.8))
+      .activitySystemActionForegroundColor(.white)
+    } dynamicIsland: { context in
+      DynamicIsland {
+        DynamicIslandExpandedRegion(.leading) { Text(context.state.status) }
+        DynamicIslandExpandedRegion(.trailing) { Text("\(context.state.etaMinutes) min") }
+      } compactLeading: {
+        Image(systemName: "bag")
+      } compactTrailing: {
+        Text("\(context.state.etaMinutes)m")
+      } minimal: {
+        Image(systemName: "bag")
+      }
+      .keylineTint(.green)
+    }
+  }
+}
+```
+
+Add `DeliveryLiveActivity()` to the extension's `WidgetBundle`.
+
+### 4. Start it and tell ComRaid
+
+Start the activity asking for push updates (`pushType: .token`), then pass it to ComRaid:
 
 ```swift
 let activity = try Activity.request(
   attributes: DeliveryAttributes(orderId: "order_8392_k2x9"),
-  content: .init(state: .init(status: "preparing"), staleDate: nil),
+  content: .init(state: .init(status: "preparing", etaMinutes: 25), staleDate: nil),
   pushType: .token
 )
 await ComRaid.shared.trackActivity(activity, id: "order_8392_k2x9", type: "delivery")
 ```
 
-3. At app launch, re-attach to activities that are still running:
+At app launch, re-attach to activities that are still running:
 
 ```swift
 await ComRaid.shared.trackRunningActivities(of: DeliveryAttributes.self, type: "delivery") {
@@ -133,7 +203,37 @@ await ComRaid.shared.trackRunningActivities(of: DeliveryAttributes.self, type: "
 }
 ```
 
-This needs iOS 16.2 or later. The SDK still supports iOS 15, and apps that do not use Live activities are unaffected. The Contact must be logged in: ComRaid refuses activity tokens from anonymous Subscriptions, so the SDK waits and sends the token once they are. See the [iOS SDK](/sdks/ios#live-activities).
+The Contact must be logged in: ComRaid refuses activity tokens from anonymous Subscriptions, so the SDK waits and sends the token once they are. From then on your server updates and ends the activity with the API calls above. See the [iOS SDK](/sdks/ios#live-activities).
+
+<Callout title="A pushed start needs a start token">
+ComRaid starts a Live activity from a push only for the countdown that ships in the SDK. An activity you define yourself is started by your app, as above. Your server then updates and ends it.
+</Callout>
+
+### Style and background
+
+You control how it looks in SwiftUI. These are Apple's modifiers:
+
+| Want | Use | Notes |
+|---|---|---|
+| A solid Lock Screen background | `.activityBackgroundTint(color)` on the Lock Screen view | The default is white in Light Mode and black in Dark Mode. A custom tint is also stretched edge to edge in StandBy |
+| A gradient | Draw it inside the view with `.background { LinearGradient(...) }` | Keep the text readable on the Always-On display, where brightness drops |
+| The text color of the system's end button | `.activitySystemActionForegroundColor(color)` | Set it whenever you set a custom background, so the button stays readable |
+| A tint on the Dynamic Island border | `.keylineTint(color)` on the `DynamicIsland` | It colors the border in Dark Mode. **The Dynamic Island background itself cannot be changed** |
+
+Choose colors that read well in both Light and Dark Mode, and test both. Developers have reported that the tint can keep the wrong appearance after the system switches modes, so check that on your iOS version. Apple does not document a background **image** for the Lock Screen presentation, so do not plan around one.
+
+### React Native and Expo
+
+JavaScript cannot define or start an iPhone Live Activity: its attributes and widget are Swift. In an Expo app that is regenerated by prebuild, you add the Widget Extension and a small native module:
+
+1. **Add the extension** with a config plugin that creates Apple targets, such as [`@bacons/apple-targets`](https://github.com/EvanBacon/expo-apple-targets). It generates a widget target outside `ios/`, so `expo prebuild --clean` keeps it. Put the Swift from steps 2 and 3 in that target, and set `NSSupportsLiveActivities` in your app's `Info.plist`.
+2. **Add a small native module** (a local Expo module, or any native module) that does step 4: `Activity.request(... pushType: .token)` followed by `ComRaid.shared.trackActivity`. Call it from JavaScript when the activity should begin, and call a second function that runs `trackRunningActivities` once at app start.
+3. **Log the Contact in** with `ComRaid.login(...)` as usual, so the token is accepted.
+4. **From JavaScript** you can list and end activities with `ComRaid.listActivities()` and `ComRaid.endActivity(id)`. See the [React Native SDK](/sdks/react-native#live-activities).
+
+<Callout type="warn" title="expo-widgets and ComRaid">
+Expo's own `expo-widgets` package can draw Live Activities from JavaScript, but it keeps its own activity and uses its own push payload (a `content-state` of `name` and `props`). ComRaid cannot be handed an `expo-widgets` activity's token, so updates sent through the ComRaid API do not reach it. Use a Swift Live Activity with `trackActivity` when your server drives the updates through ComRaid.
+</Callout>
 
 ## Android
 
