@@ -663,6 +663,24 @@ let activity = try Activity.request(
 await ComRaid.shared.trackActivity(activity, id: "order_8392", type: "delivery")
 ```
 
+#### Generic activity: `startActivity` / `updateActivity`
+
+When you do not want to define your own `ActivityAttributes` (React Native and Expo apps, or one layout for several kinds of activity), start the SDK's generic activity, `ComRaidActivityAttributes`. Its fixed part and its changing part are free-form JSON, and you write only the layout.
+
+```swift
+try await ComRaid.shared.startActivity(
+  id: "order_8392", type: "delivery",
+  attributes: ["orderNumber": .string("8392")],
+  content: ["status": .string("preparing"), "progress": .number(10)]
+)
+```
+
+- **Layout:** add `ComRaidGenericLiveActivity()` from the `ComRaidWidgets` product to your Widget Extension for a ready layout, or draw `ActivityConfiguration(for: ComRaidActivityAttributes.self)` yourself. Read values with `context.state.data.string("status")`, `.int("eta_minutes")`, `.double`, `.bool`, `.object` and `.array`. A missing key, or one of another type, is `nil`.
+- **The ready layout reads** `title`, `body`, `status`, `progress` (0 to 100), `icon` (an SF Symbol), `color` (`#RRGGBB`) and `background` (`#RRGGBB` or `#RRGGBBAA`), from the content state first and then the attributes, so your server can restyle an activity without an app release.
+- **Server updates:** the `content_state` you send in `POST /activities/{activity_id}/updates` is the content state as it is.
+- **No launch call:** generic activities that outlived the app are tracked again when the SDK is configured.
+- `updateActivity(id:content:staleDate:)` changes a running one from the app. Starting an id that is already running returns it. Errors are `ComRaidActivityError`: `unsupported`, `disabled`, `invalidActivityId`, `invalidActivityType`, `tooLarge`, `notRunning` and `startFailed`. `capabilities()` has `liveActivitiesEnabled`.
+
 #### `trackActivity(_:id:type:)`
 
 ```swift
