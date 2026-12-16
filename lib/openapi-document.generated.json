@@ -5523,7 +5523,8 @@
 									"type": "string"
 								},
 								"delivery_count": {
-									"type": "integer"
+									"type": "integer",
+									"description": "Every Delivery of this child Message, counted like status_summary `total` (stored outcome counters plus in-flight Deliveries).\n"
 								}
 							}
 						}
@@ -5532,7 +5533,7 @@
 			},
 			"CampaignDeliveryTotals": {
 				"type": "object",
-				"description": "Nested Delivery rollups summed over every child Message of the Campaign. Same nesting as Message `status_summary`: delivered ⊆ sent, opened ⊆ delivered; `ctr` is opened ÷ delivered (0 when delivered is 0).\n",
+				"description": "Nested Delivery rollups summed over every child Message of the Campaign. Same nesting and the same stored-counter versus retained-Delivery split as Message `status_summary`: delivered ⊆ sent, opened ⊆ delivered; `ctr` is opened ÷ delivered (0 when delivered is 0). The outcome totals, `total` and `ctr` survive the 90-day Delivery purge; `queued`, `processing` and `remaining` count retained Deliveries.\n",
 				"required": [
 					"sent",
 					"delivered",
@@ -5567,9 +5568,9 @@
 					"opened": {
 						"type": "integer"
 					},
-					"dismissed": {
+					"clicked": {
 						"type": "integer",
-						"description": "In-app messages only: Deliveries the user dismissed. Always 0 for push."
+						"description": "Deliveries with an action or In-app button click, summed from the child Message counters."
 					},
 					"total": {
 						"type": "integer"
@@ -5644,7 +5645,7 @@
 			},
 			"MessagePlatformStatusSummary": {
 				"type": "object",
-				"description": "Nested Delivery rollups for one Endpoint platform (`android` or `ios`). Same nesting and CTR rules as the Message totals; android and ios counts sum to the top-level totals when every Delivery Endpoint is android or ios.\n",
+				"description": "Nested Delivery rollups for one Endpoint platform (`android` or `ios`), counted from the Deliveries still retained (Deliveries are kept 90 days, then purged). Same nesting and CTR rules as the Message totals. While every Delivery of the Message is retained and every Endpoint is android or ios, android and ios sum to the top-level totals; after the purge they shrink (to zero once every Delivery is gone) while the top-level outcome totals stay.\n",
 				"properties": {
 					"queued": {
 						"type": "integer"
@@ -5679,7 +5680,7 @@
 					},
 					"total": {
 						"type": "integer",
-						"description": "Delivery row count for this platform."
+						"description": "Retained Delivery row count for this platform."
 					},
 					"ctr": {
 						"type": "number",
@@ -5690,7 +5691,7 @@
 			},
 			"MessageStatusSummary": {
 				"type": "object",
-				"description": "Per-Message Delivery rollups. Counts nest: `sent` is every Delivery the Provider accepted (`sent_at` set, or status sent/delivered/opened), including ones later delivered or opened; `delivered` is part of `sent` and `opened` is part of `delivered`. `failed` and `skipped` are separate end states; `queued` and `processing` are in-flight. `total` is the Delivery row count. `delivered` uses `received_at` (API `delivered_at`) or `opened_at`, so an open without a prior delivered ACK still counts as reached. `ctr` is opened ÷ delivered (0 when delivered is 0) and never exceeds 100%. `android` and `ios` repeat the same nested counts split by the Delivery's Endpoint platform (one grouped query). `failure_reasons` counts failed Deliveries by `error_code` (unknown when missing). Time-series charts and per-attempt history are out of V1 for this summary.\n",
+				"description": "Per-Message Delivery rollups. Counts nest: `sent` is every Delivery the Provider accepted (`sent_at` set, or status sent/delivered/opened), including ones later delivered or opened; `delivered` is part of `sent` and `opened` is part of `delivered`. `failed` and `skipped` are separate end states; `queued` and `processing` are in-flight. `delivered` uses `received_at` (API `delivered_at`) or `opened_at`, so an open without a prior delivered ACK still counts as reached. `ctr` is opened ÷ delivered (0 when delivered is 0) and never exceeds 100%. Deliveries are kept 90 days, then purged. The outcome totals `sent`, `delivered`, `unconfirmed`, `opened`, `clicked`, `failed` and `skipped`, and `total` and `ctr` built from them, are counters stored on the Message and stay after the purge. `queued`, `processing`, `remaining`, `dismissed`, `android`, `ios`, `action_clicks` and `failure_reasons` are counted from the Deliveries still retained, so after the purge they shrink, down to zero or empty. Counters start at zero for Messages sent before they existed (no backfill). Time-series charts and per-attempt history are out of V1 for this summary.\n",
 				"properties": {
 					"status": {
 						"type": "string"
@@ -5720,6 +5721,10 @@
 						"type": "integer",
 						"description": "Deliveries with open/action acknowledgement. Nested under delivered.\n"
 					},
+					"clicked": {
+						"type": "integer",
+						"description": "Deliveries with an action or In-app button click, any action. Stored counter. Per-action counts are in `action_clicks`.\n"
+					},
 					"failed": {
 						"type": "integer"
 					},
@@ -5729,9 +5734,13 @@
 					"remaining": {
 						"type": "integer"
 					},
+					"dismissed": {
+						"type": "integer",
+						"description": "In-app Messages only: retained Deliveries the user dismissed. Always 0 for push.\n"
+					},
 					"total": {
 						"type": "integer",
-						"description": "Delivery row count for the Message. With nesting, queued + processing + failed + skipped + sent equals total.\n"
+						"description": "Every Delivery of the Message: queued + processing + failed + skipped + sent (settled outcomes from the stored counters plus in-flight Deliveries). Never less than the number of Deliveries still retained.\n"
 					},
 					"ctr": {
 						"type": "number",
@@ -5749,13 +5758,14 @@
 						"additionalProperties": {
 							"type": "integer"
 						},
-						"description": "Counts of failed Deliveries keyed by error_code (unknown when blank)"
+						"description": "Counts of retained failed Deliveries keyed by error_code (unknown when blank). Empty once the failed Deliveries are purged.\n"
 					},
 					"action_clicks": {
 						"type": "object",
 						"additionalProperties": {
 							"type": "integer"
-						}
+						},
+						"description": "Retained Deliveries per declared action id (push actions or In-app buttons). Zero once the Deliveries are purged; `clicked` keeps the total.\n"
 					}
 				}
 			},

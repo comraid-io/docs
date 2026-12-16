@@ -260,7 +260,7 @@ GET https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7
 Authorization: Bearer cr_sk_...
 ```
 
-The response includes the status, `status_summary` (counts of `sent`, `delivered`, `opened`, `failed`, and `skipped`, plus `action_clicks` per button), and timing. List individual Deliveries, with paging, using [`GET /messages/{id}/deliveries`](/reference/api/messages/listMessageDeliveries).
+The response includes the status, `status_summary` (counts of `sent`, `delivered`, `opened`, `clicked`, `failed`, and `skipped`, plus `action_clicks` per button), and timing. Those totals are stored on the Notification and stay after its Deliveries are removed at 90 days; the per-button, per-platform and failure-reason breakdowns count only the Deliveries still kept. List individual Deliveries, with paging, using [`GET /messages/{id}/deliveries`](/reference/api/messages/listMessageDeliveries).
 
 For a Broadcast, the response to create only has the `message_id` and status `preparing`. Counts appear once ComRaid has built the audience.
 
