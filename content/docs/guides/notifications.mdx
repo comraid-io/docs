@@ -270,7 +270,7 @@ For a Broadcast, the response to create only has the `message_id` and status `pr
 - **Deliveries are kept 90 days** from when they were created, then deleted. After that, a Delivery no longer appears in [`GET /messages/{id}/deliveries`](/reference/api/messages/listMessageDeliveries) or on the Contact, the per-button, per-platform and failure-reason breakdowns no longer count it, and acknowledging it returns `404`.
 - **Send issues are kept 90 days.** When a Contact can't be reached at send time (opted out, category turned off, no active device, a device on a platform the Notification doesn't target, Identity verification not met, or an External user ID that matches no Contact), ComRaid gets no Delivery for them and records a send issue with the reason instead. Send issues are for debugging who wasn't reached; they are not listed in the API yet.
 
-There is no separate per-Contact recipient record: a Delivery belongs to a device, and the device belongs to the Contact.
+There is no separate per-Contact recipient record: a Delivery belongs to an Endpoint (one app install), and the Endpoint belongs to the Contact.
 
 ### Notification statuses
 
