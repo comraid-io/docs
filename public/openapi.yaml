@@ -371,7 +371,11 @@ paths:
             chunks, and `GET /messages/{id}` reports counts once it leaves `preparing`.
             A Broadcast whose Segment matches nobody ends as `failed` instead of
             returning 422 `no_active_endpoints`. A Draft (`draft: true`) returns
-            status `draft` without delivery counts.
+            status `draft` without delivery counts. A Single send to several
+            `to.external_user_ids` succeeds for the known Contacts and lists the rest
+            in `unknown_external_user_ids`; it returns 422 `no_active_endpoints`
+            when none of them can be reached. A Single send to one unknown External
+            user ID returns 404 `contact_not_found`.
           content:
             application/json:
               schema:
@@ -384,6 +388,15 @@ paths:
                     status: processing
                     delivery_count: 1
                     recipients: []
+                    unknown_external_user_ids: []
+                singleSendWithUnknownIds:
+                  value:
+                    message_id: 3d4e5f60-7182-9abc-def0-123456789abc
+                    channel: push
+                    status: processing
+                    delivery_count: 2
+                    recipients: []
+                    unknown_external_user_ids: [user_typo]
                 broadcast:
                   value:
                     message_id: 1b2c3d4e-5f60-789a-bcde-f0123456789a
@@ -876,7 +889,10 @@ paths:
       description: >
         Multi-send creates one Campaign and one child Message per recipient,
         each with its own Content. Recipients are addressed by External user ID.
-        There is no RPC-style `/send` path.
+        Recipients whose External user ID has no Contact are skipped and listed in
+        `unknown_external_user_ids`; the rest still send. Returns 422
+        `no_active_endpoints` when no recipient can be reached. There is no
+        RPC-style `/send` path.
       operationId: createCampaign
       parameters:
         - name: Idempotency-Key
@@ -919,12 +935,23 @@ paths:
                         external_user_id: user_b
                         status: processing
                         delivery_count: 1
+                    unknown_external_user_ids: []
+                withUnknownIds:
+                  value:
+                    campaign_id: 1b2c3d4e-5f60-789a-bcde-f0123456789a
+                    channel: push
+                    status: queued
+                    message_count: 1
+                    messages:
+                      - message_id: 33333333-3333-4333-8333-333333333333
+                        external_user_id: user_a
+                        status: processing
+                        delivery_count: 1
+                    unknown_external_user_ids: [user_typo]
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/IdempotencyConflict"
         "422":
@@ -3104,6 +3131,14 @@ components:
           type: array
           description: Single send only. Absent for Broadcasts.
           items: { type: object, additionalProperties: true }
+        unknown_external_user_ids:
+          type: array
+          items: { type: string }
+          description: >
+            Single send by `to.external_user_ids` only. Supplied External user IDs
+            with no Contact in the Project, in request order without duplicates
+            (empty when all were found). Unknown IDs are skipped; the Message is
+            created for the known Contacts. Absent for Broadcasts and Drafts.
     CampaignCreate:
       type: object
       required: [channel, recipients]
@@ -3211,6 +3246,13 @@ components:
                 type: string
                 enum: [scheduled, preparing, processing, completed, failed, cancelled]
               delivery_count: { type: integer }
+        unknown_external_user_ids:
+          type: array
+          items: { type: string }
+          description: >
+            Recipients skipped because no Contact has that External user ID, in
+            request order without duplicates (empty when all were found). No child
+            Message is created for them and they are not counted in `message_count`.
     CampaignDetail:
       type: object
       required: [campaign_id, channel, status, messages, message_counts, delivery_totals]
