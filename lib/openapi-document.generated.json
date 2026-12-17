@@ -4341,6 +4341,8 @@
 					"android_importance",
 					"android_lights",
 					"android_vibration",
+					"android_lockscreen_visibility",
+					"android_badge",
 					"is_default",
 					"updated_at"
 				],
@@ -4361,7 +4363,8 @@
 						"type": "string"
 					},
 					"android_sound": {
-						"type": "string"
+						"type": "string",
+						"description": "Omitted for the default sound. `off` means no sound; any other value is the name of a raw resource in the app."
 					},
 					"android_lights": {
 						"type": "boolean"
@@ -4382,6 +4385,20 @@
 								"type": "string"
 							}
 						]
+					},
+					"android_lockscreen_visibility": {
+						"type": "string",
+						"enum": [
+							"default",
+							"public",
+							"private",
+							"secret"
+						],
+						"description": "Lock-screen visibility of the channel. `default` leaves the phone's own setting."
+					},
+					"android_badge": {
+						"type": "boolean",
+						"description": "Whether notifications on this channel add to the app icon badge."
 					},
 					"is_default": {
 						"type": "boolean"
