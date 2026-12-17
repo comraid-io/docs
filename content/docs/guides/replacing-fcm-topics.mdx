@@ -19,7 +19,7 @@ Attributes are per Contact, not per device. A Contact with several Endpoints is 
 
 ## Subscribe from the app
 
-After [Login](/sdks/react-native#identity), set the Attribute with the React Native SDK (native Android and iOS SDKs have the same `setAttributes`):
+After [Login](/sdks/react-native#identity), set the Attribute with the React Native SDK. [Android](/sdks/android) and [iOS](/sdks/ios) expose the same `setAttributes` API:
 
 ```ts
 import { ComRaid } from '@comraid/react-native';
@@ -28,13 +28,15 @@ await ComRaid.login('user_123', jwtFromYourBackend);
 await ComRaid.setAttributes({ topic_sports: true });
 ```
 
-`setAttributes` only works after Login. Anonymous devices are rejected. If the user hasn't signed in yet, subscribe them from your backend once you know their `external_user_id` (next section), or wait until Login and then set the Attribute.
+`setAttributes` only works after Login. Anonymous devices are rejected. If the user hasn't signed in yet, set the Attribute from your backend once you know their `external_user_id` (next section), or wait until Login and then set it on the device.
 
-{/* copy-check: setAttributes after login */}
+Setting an Attribute on a Contact alone does not deliver push. The device still needs an Endpoint tied to that Contact through Login (or your usual identity flow). FCM's device-only topic subscribe has no anonymous equivalent here — give each subscriber an `external_user_id` before you rely on topic Broadcasts.
+
+{/* copy-check: /mobile/subscriptions/{'{id}'}/attributes */}
 
 ## Subscribe from your backend
 
-Prefer the server when the decision isn't made in the app, or when the Contact is still anonymous on device.
+Prefer the server when the decision isn't made in the app, or when you already know the Contact's `external_user_id` before the device has logged in.
 
 With [`@comraid/node`](/sdks/node):
 
@@ -62,7 +64,7 @@ Content-Type: application/json
 }
 ```
 
-This creates the Contact if needed. See [Contact attributes](/guides/contact-attributes).
+This creates the Contact if needed. See [Contact attributes](/guides/contact-attributes). Until that Contact has an active Endpoint (after Login on a device), a Broadcast to the topic Segment won't reach a phone.
 
 ## Create the topic audience
 
@@ -137,12 +139,26 @@ await ComRaid.setAttributes({ topic_sports: false });
 // or: await ComRaid.setAttributes({ topic_sports: null });
 ```
 
-From the server:
+From the server with `@comraid/node`:
 
 ```js
 await comraid.attributes.upsert("user_123", {
   attributes: { topic_sports: false },
 });
+```
+
+Or with HTTP:
+
+```http
+PUT https://api.comraid.io/contacts/user_123/attributes
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{
+  "attributes": {
+    "topic_sports": false
+  }
+}
 ```
 
 Either way, the Contact no longer matches `topic_sports eq true` on the next Broadcast.
@@ -154,3 +170,4 @@ Either way, the Contact no longer matches `topic_sports eq true` on the next Bro
 - [Notifications](/guides/notifications) — Broadcast targeting
 - [Node SDK](/sdks/node) — `attributes.upsert`, `push.broadcast`
 - [React Native SDK](/sdks/react-native) — `setAttributes` after Login
+- [Android SDK](/sdks/android) / [iOS SDK](/sdks/ios) — native `setAttributes`
