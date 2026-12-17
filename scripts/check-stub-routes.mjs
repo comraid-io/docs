@@ -18,8 +18,8 @@ const required = [
 	{url: '/get-started/authentication', file: 'get-started/authentication.mdx'},
 	{url: '/get-started/push-providers', file: 'get-started/push-providers.mdx'},
 	{
-		url: '/get-started/migrate-from-onesignal',
-		file: 'get-started/migrate-from-onesignal.mdx',
+		url: '/dashboard/import-contacts',
+		file: 'dashboard/import-contacts.mdx',
 	},
 	{
 		url: '/get-started/migrate-from-rnfirebase',

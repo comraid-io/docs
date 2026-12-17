@@ -1,6 +1,6 @@
 ---
 title: Contacts and devices
-description: Find Contacts and their devices, add Contacts by hand, and import from OneSignal.
+description: Find Contacts and their devices, add Contacts by hand, and import Contacts from a CSV.
 ---
 
 A **Contact** is one person who uses your app. Each Contact can have several **devices** (push registrations), one per phone or install. The **Contacts** page lets you look people up, check whether they can receive push, and add Contacts for testing.
@@ -62,17 +62,16 @@ To add a phone to an existing Contact, open the Contact and click **Add push dev
 ComRaid stores the token as you paste it, without asking Google or Apple whether it's valid. Use **Test send** to confirm it works.
 </Callout>
 
-## Import from OneSignal
+## Import contacts
 
-To bring your existing audience across, click **OneSignal Import** on the Contacts page.
+To bring an existing push audience into ComRaid, click **Import contacts** on the Contacts page.
 
-1. Export your audience from OneSignal as a CSV.
-2. Upload it under **OneSignal CSV**.
-3. Leave **Dry run** on for the first try. ComRaid checks every row and lists errors (column, code, message) without saving anything.
-4. Choose a **Default APNs environment** for iOS rows that don't say sandbox or production.
-5. Fix any errors, turn **Dry run** off, and upload again.
+1. Upload your CSV file under **Import contacts** (ComRaid detects the format from its headers).
+2. Choose a **Default APNs environment** for iOS rows that omit `apns_environment`.
+3. Review the staged preview—projected Contact and Endpoint counts, platforms, invalid rows, opt-outs, field mappings, and recognized Attributes—before any data is written.
+4. Click **Import** to run the import as a background job and track its progress on the same page.
 
-You can safely run the import again. Rows are matched by push token, so nothing is duplicated. Full guide: [Migrate from OneSignal](/get-started/migrate-from-onesignal).
+You can safely run an import again. Rows are matched by active push token, so nothing is duplicated. Full guide: [Import contacts](/dashboard/import-contacts).
 
 There's no export from the Dashboard yet.
 
