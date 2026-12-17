@@ -3150,6 +3150,21 @@ components:
       properties:
         channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         name: { type: string, description: Optional Campaign label for inspection }
+        send_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: >
+            Absolute UTC send time for every recipient's Message. Mutually exclusive
+            with `send_at_local`. Omit both to send now.
+        send_at_local:
+          type: string
+          nullable: true
+          description: >
+            Local wall-clock datetime without timezone (e.g. `2026-10-22T09:00:00`),
+            applied to every recipient's Message in that Contact's `timezone`
+            Property (UTC fallback). Mutually exclusive with `send_at`.
+          example: "2026-10-22T09:00:00"
         recipients:
           type: array
           minItems: 1
