@@ -2634,7 +2634,6 @@ components:
         - android_importance
         - android_lights
         - android_vibration
-        - is_default
         - updated_at
       properties:
         slug: { type: string }
@@ -2651,7 +2650,6 @@ components:
             - type: array
               items: { type: number }
             - type: string
-        is_default: { type: boolean }
         updated_at: { type: string, format: date-time }
     MobileCategoriesResponse:
       type: object
