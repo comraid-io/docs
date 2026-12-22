@@ -57,7 +57,7 @@ Content-Type: application/json
 | `buttons` | Up to **2**. Each has a unique `id`, a `label` and an optional `deep_link` |
 | `start_at`, `end_at` | Optional display window. `end_at` must be after `start_at` |
 
-You can also target specific people with `to.external_user_ids`, or a Segment with `targeting.segment_id`. The audience is checked when the SDK fetches, so a Contact who joins the Segment later sees the message too. Push-only fields (`priority`, `ttl`, `collapse_key`, `data`, `data_only`) are rejected. To stop a message, cancel it: `POST /messages/{id}/cancel`.
+You can also target specific people with `to.external_user_ids`, or a Segment with `targeting.segment_id`. The audience is checked when the SDK fetches, so a Contact who joins the Segment later sees the message too. Push-only fields (`priority`, `ttl`, `collapse_key`, `data`, `data_only`) are rejected. To stop a message, cancel it: `POST /messages/{id}/cancel`. Cancel is irreversible (the same Message id cannot return to `active`). In the [Dashboard](/dashboard/in-app), **Duplicate message** prefills a new composer from an active or cancelled message so you can run similar content under a new id.
 
 <Callout type="info" title="Everyone means every install">
 For In-app messages, **Everyone** is every Contact with an install who has not opted out of `in_app`, whether or not they allow push. For push, Everyone still means an active push Endpoint.
@@ -147,7 +147,7 @@ In the Dashboard, **Test send** shows the message on your [Test devices](/dashbo
 
 ## Results
 
-The Dashboard shows, for each In-app message: **Offered** (an install fetched it), **Shown** (impression), **Clicked** (with each button's count) and **Dismissed**, with the shown, click and dismiss rates. Push analytics stay separate: the push overview counts only push.
+The Dashboard shows, for each In-app message: **Offered** (an install fetched it), **Shown** (impression), **Clicked** (with each button's count) and **Dismissed**, with the shown, click and dismiss rates. Push analytics stay separate: the push overview counts only push. As for push, the totals are stored on the message and stay, while each install's Delivery is kept 90 days, and for as long as the message is still active, so a Contact who already saw it is not shown it again (see [How long results are kept](/guides/notifications#how-long-results-are-kept)).
 
 ## Limits
 
