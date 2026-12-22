@@ -482,7 +482,7 @@ Opt this Contact back in.
 
 ### Live activities
 
-A [Live activity](/guides/live-activities) is one thing on the lock screen that your server updates for hours. On Android the native SDK draws it as an ongoing live update and React Native needs no code. On iPhone the Live Activity is Swift code (its `ActivityAttributes` and Widget Extension), so JavaScript cannot define or start one: start it from a short Swift snippet in your iOS app and pass it to the iOS SDK.
+A [Live activity](/guides/live-activities) is one thing on the lock screen that your server updates for hours. On Android the native SDK draws it as an ongoing live update and React Native needs no code. On iPhone the Live Activity is Swift code (its `ActivityAttributes` and Widget Extension), so you do not define one yourself: start the SDK's **generic activity** from JavaScript with `startActivity` and let the Expo plugin add its layout (`ios.liveActivityWidget`). An activity with your own Swift attributes is still started from a short Swift snippet in your iOS app and passed to the iOS SDK.
 
 ```swift
 let activity = try Activity.request(
@@ -494,6 +494,25 @@ await ComRaid.shared.trackActivity(activity, id: "order_8392", type: "delivery")
 ```
 
 Call `trackRunningActivities(of:type:id:)` once at app launch to re-attach to activities that are still running. Both are documented in the [iOS SDK](/sdks/ios#live-activities). iOS needs `NSSupportsLiveActivities` in `Info.plist`, a Widget Extension, and iOS 16.2 or later.
+
+#### `startActivity(options): Promise<{ id: string; type: string } | null>`
+
+Start the generic iPhone Live activity and tell ComRaid about it, so your server can update and end it through the API. `options`: `id` and `type` (letters, digits and `. _ : -`; up to 128 and 64 characters), optional `attributes` (what never changes), `content` (the first state) and `staleDate`. Values keep their JSON types. Starting an id that is already running returns it. Resolves `null` on Android, where your server starts the live update. Rejects with a `code` that says what to fix: `ACTIVITIES_DISABLED`, `ACTIVITIES_UNSUPPORTED`, `INVALID_ACTIVITY_ID`, `INVALID_ACTIVITY_TYPE`, `ACTIVITY_TOO_LARGE`, `INVALID_ACTIVITY_DATA` or `ACTIVITY_START_FAILED`.
+
+```ts
+await ComRaid.startActivity({
+  id: 'order_8392',
+  type: 'delivery',
+  attributes: { orderNumber: '8392' },
+  content: { status: 'preparing', progress: 10 },
+});
+```
+
+Needs a layout in your Widget Extension: set `ios.liveActivityWidget: true` in the Expo plugin for a ready one, or `{ swiftFile: './live-activity/Layout.swift' }` for your own (a file that declares `struct ComRaidCustomLiveActivity: Widget`). See [Live activities](/guides/live-activities#one-layout-for-any-kind-of-activity-the-generic-activity).
+
+#### `updateActivity(id: string, content: object, options?: { staleDate?: Date }): Promise<boolean>`
+
+Change a running generic activity from the app, with no server call. Resolves `false` on Android. Rejects with `ACTIVITY_NOT_RUNNING` for an id that is not running.
 
 #### `listActivities(): Promise<{ id: string; type: string }[]>`
 

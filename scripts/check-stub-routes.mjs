@@ -18,8 +18,8 @@ const required = [
 	{url: '/get-started/authentication', file: 'get-started/authentication.mdx'},
 	{url: '/get-started/push-providers', file: 'get-started/push-providers.mdx'},
 	{
-		url: '/get-started/migrate-from-onesignal',
-		file: 'get-started/migrate-from-onesignal.mdx',
+		url: '/dashboard/import-contacts',
+		file: 'dashboard/import-contacts.mdx',
 	},
 	{
 		url: '/get-started/migrate-from-rnfirebase',
@@ -39,6 +39,7 @@ const required = [
 	{url: '/guides/deep-linking', file: 'guides/deep-linking.mdx'},
 	{url: '/guides/local-notifications', file: 'guides/local-notifications.mdx'},
 	{url: '/guides/segments', file: 'guides/segments.mdx'},
+	{url: '/guides/replacing-fcm-topics', file: 'guides/replacing-fcm-topics.mdx'},
 	{url: '/guides/acknowledgements', file: 'guides/acknowledgements.mdx'},
 	{url: '/guides/best-practices', file: 'guides/best-practices.mdx'},
 	{url: '/guides/troubleshooting', file: 'guides/troubleshooting.mdx'},
