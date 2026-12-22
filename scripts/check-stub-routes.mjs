@@ -39,6 +39,7 @@ const required = [
 	{url: '/guides/deep-linking', file: 'guides/deep-linking.mdx'},
 	{url: '/guides/local-notifications', file: 'guides/local-notifications.mdx'},
 	{url: '/guides/segments', file: 'guides/segments.mdx'},
+	{url: '/guides/replacing-fcm-topics', file: 'guides/replacing-fcm-topics.mdx'},
 	{url: '/guides/acknowledgements', file: 'guides/acknowledgements.mdx'},
 	{url: '/guides/best-practices', file: 'guides/best-practices.mdx'},
 	{url: '/guides/troubleshooting', file: 'guides/troubleshooting.mdx'},
