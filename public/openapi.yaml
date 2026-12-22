@@ -371,7 +371,11 @@ paths:
             chunks, and `GET /messages/{id}` reports counts once it leaves `preparing`.
             A Broadcast whose Segment matches nobody ends as `failed` instead of
             returning 422 `no_active_endpoints`. A Draft (`draft: true`) returns
-            status `draft` without delivery counts.
+            status `draft` without delivery counts. A Single send to several
+            `to.external_user_ids` succeeds for the known Contacts and lists the rest
+            in `unknown_external_user_ids`; it returns 422 `no_active_endpoints`
+            when none of them can be reached. A Single send to one unknown External
+            user ID returns 404 `contact_not_found`.
           content:
             application/json:
               schema:
@@ -384,6 +388,15 @@ paths:
                     status: processing
                     delivery_count: 1
                     recipients: []
+                    unknown_external_user_ids: []
+                singleSendWithUnknownIds:
+                  value:
+                    message_id: 3d4e5f60-7182-9abc-def0-123456789abc
+                    channel: push
+                    status: processing
+                    delivery_count: 2
+                    recipients: []
+                    unknown_external_user_ids: [user_typo]
                 broadcast:
                   value:
                     message_id: 1b2c3d4e-5f60-789a-bcde-f0123456789a
@@ -801,6 +814,9 @@ paths:
         Cursor-paged Deliveries for one Message. Order is `created_at ASC, id ASC`.
         Pass `next_cursor` from a previous response as `cursor` to continue.
         Filter by Delivery `status` and Endpoint `platform` when set.
+        Deliveries are kept 90 days from creation, then purged, so older ones are
+        not listed. The Message's `status_summary` outcome totals are stored
+        counters and stay after the purge.
       operationId: listMessageDeliveries
       parameters:
         - name: id
@@ -876,7 +892,10 @@ paths:
       description: >
         Multi-send creates one Campaign and one child Message per recipient,
         each with its own Content. Recipients are addressed by External user ID.
-        There is no RPC-style `/send` path.
+        Recipients whose External user ID has no Contact are skipped and listed in
+        `unknown_external_user_ids`; the rest still send. Returns 422
+        `no_active_endpoints` when no recipient can be reached. There is no
+        RPC-style `/send` path.
       operationId: createCampaign
       parameters:
         - name: Idempotency-Key
@@ -919,12 +938,23 @@ paths:
                         external_user_id: user_b
                         status: processing
                         delivery_count: 1
+                    unknown_external_user_ids: []
+                withUnknownIds:
+                  value:
+                    campaign_id: 1b2c3d4e-5f60-789a-bcde-f0123456789a
+                    channel: push
+                    status: queued
+                    message_count: 1
+                    messages:
+                      - message_id: 33333333-3333-4333-8333-333333333333
+                        external_user_id: user_a
+                        status: processing
+                        delivery_count: 1
+                    unknown_external_user_ids: [user_typo]
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/IdempotencyConflict"
         "422":
@@ -1182,6 +1212,8 @@ paths:
         Acks are accepted for 30 days after `sent_at` (or Delivery creation when
         unsent). Repeat acks return 200 with the stored status. SDKs drop 4xx
         responses from the ack queue.
+        Deliveries are kept 90 days from creation, then purged; an ack for a purged
+        Delivery returns 404.
       operationId: markDeliveryDelivered
       security: []
       parameters:
@@ -1230,6 +1262,8 @@ paths:
         of the message to the install, or from the impression once one is recorded.
         Click and dismiss are not exclusive: a clicked message can also be dismissed.
         SDKs drop 4xx responses from the ack queue.
+        Deliveries are kept 90 days from creation, then purged; an ack for a purged
+        Delivery returns 404.
       operationId: markDeliveryDismissed
       security: []
       parameters:
@@ -1270,6 +1304,8 @@ paths:
         Unknown `action_id` values return 400. For an `in_app` Delivery the `action_id`
         is one of the message's button ids (a click), and the delivered ack is the
         impression. SDKs drop 4xx responses from the ack queue.
+        Deliveries are kept 90 days from creation, then purged; an ack for a purged
+        Delivery returns 404.
       operationId: markDeliveryOpened
       security: []
       parameters:
@@ -2634,6 +2670,8 @@ components:
         - android_importance
         - android_lights
         - android_vibration
+        - android_lockscreen_visibility
+        - android_badge
         - updated_at
       properties:
         slug: { type: string }
@@ -2641,7 +2679,9 @@ components:
         description: { type: string }
         android_channel_id: { type: string }
         android_importance: { type: string }
-        android_sound: { type: string }
+        android_sound:
+          type: string
+          description: Omitted for the default sound. `off` means no sound; any other value is the name of a raw resource in the app.
         android_lights: { type: boolean }
         android_vibration:
           description: Boolean or custom vibration pattern JSON as stored for the category
@@ -2650,6 +2690,13 @@ components:
             - type: array
               items: { type: number }
             - type: string
+        android_lockscreen_visibility:
+          type: string
+          enum: [default, public, private, secret]
+          description: Lock-screen visibility of the channel. `default` leaves the phone's own setting.
+        android_badge:
+          type: boolean
+          description: Whether notifications on this channel add to the app icon badge.
         updated_at: { type: string, format: date-time }
     MobileCategoriesResponse:
       type: object
@@ -2897,7 +2944,7 @@ components:
           maximum: 2419200
           description: >
             Time-to-live in seconds from send time (or from `send_at` when scheduled).
-            Default 86400 (24 hours). Mapped to FCM Android TTL and APNs `apns-expiration`.
+            Default 259200 (3 days). Mapped to FCM Android TTL and APNs `apns-expiration`.
             `0` means send now and do not store (FCM `ttl: 0s`, APNs `apns-expiration: 0`);
             the worker offers once and does not retry. For TTL greater than 0, Deliveries
             past expiry are skipped as `ttl_expired`.
@@ -3100,8 +3147,41 @@ components:
           description: Single send only. Absent for Broadcasts, which are built after the response.
         recipients:
           type: array
-          description: Single send only. Absent for Broadcasts.
-          items: { type: object, additionalProperties: true }
+          description: >
+            Single send only. Absent for Broadcasts. One entry per addressed Contact
+            that exists. Contacts that could not be reached are recorded as send
+            issues (kept 90 days); there is no per-Contact recipient record or id.
+          items:
+            $ref: "#/components/schemas/MessageAcceptedRecipient"
+        unknown_external_user_ids:
+          type: array
+          items: { type: string }
+          description: >
+            Single send by `to.external_user_ids` only. Supplied External user IDs
+            with no Contact in the Project, in request order without duplicates
+            (empty when all were found). Unknown IDs are skipped; the Message is
+            created for the known Contacts. Absent for Broadcasts and Drafts.
+    MessageAcceptedRecipient:
+      type: object
+      required: [contact_id, delivery_count, status]
+      properties:
+        external_user_id:
+          type: string
+          description: External user ID of the Contact (empty for an Anonymous contact).
+        contact_id: { type: string, format: uuid }
+        message_id:
+          type: string
+          format: uuid
+          description: Present when the send addressed one Contact directly.
+        delivery_count:
+          type: integer
+          description: Deliveries created for this Contact (one per offerable Endpoint).
+        status:
+          type: string
+          enum: [queued, skipped_no_endpoints]
+          description: >
+            `queued` when at least one Delivery was created; `skipped_no_endpoints`
+            when the Contact had no offerable Endpoint (a send issue is recorded).
     CampaignCreate:
       type: object
       required: [channel, recipients]
@@ -3113,6 +3193,21 @@ components:
       properties:
         channel: { type: string, enum: [push], description: Required. Only push is accepted in V1. }
         name: { type: string, description: Optional Campaign label for inspection }
+        send_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: >
+            Absolute UTC send time for every recipient's Message. Mutually exclusive
+            with `send_at_local`. Omit both to send now.
+        send_at_local:
+          type: string
+          nullable: true
+          description: >
+            Local wall-clock datetime without timezone (e.g. `2026-10-22T09:00:00`),
+            applied to every recipient's Message in that Contact's `timezone`
+            Property (UTC fallback). Mutually exclusive with `send_at`.
+          example: "2026-10-22T09:00:00"
         recipients:
           type: array
           minItems: 1
@@ -3135,7 +3230,7 @@ components:
                 minimum: 0
                 maximum: 2419200
                 description: >
-                  Per-recipient TTL in seconds (default 86400). `0` means send now
+                  Per-recipient TTL in seconds (default 259200). `0` means send now
                   and do not store (same as Message `ttl`).
               collapse_key:
                 type: string
@@ -3209,6 +3304,13 @@ components:
                 type: string
                 enum: [scheduled, preparing, processing, completed, failed, cancelled]
               delivery_count: { type: integer }
+        unknown_external_user_ids:
+          type: array
+          items: { type: string }
+          description: >
+            Recipients skipped because no Contact has that External user ID, in
+            request order without duplicates (empty when all were found). No child
+            Message is created for them and they are not counted in `message_count`.
     CampaignDetail:
       type: object
       required: [campaign_id, channel, status, messages, message_counts, delivery_totals]
@@ -3237,13 +3339,20 @@ components:
                 enum: [scheduled, preparing, processing, completed, failed, cancelled]
               title: { type: string }
               body: { type: string }
-              delivery_count: { type: integer }
+              delivery_count:
+                type: integer
+                description: >
+                  Every Delivery of this child Message, counted like status_summary
+                  `total` (stored outcome counters plus in-flight Deliveries).
     CampaignDeliveryTotals:
       type: object
       description: >
         Nested Delivery rollups summed over every child Message of the Campaign.
-        Same nesting as Message `status_summary`: delivered ⊆ sent, opened ⊆ delivered;
-        `ctr` is opened ÷ delivered (0 when delivered is 0).
+        Same nesting and the same stored-counter versus retained-Delivery split as
+        Message `status_summary`: delivered ⊆ sent, opened ⊆ delivered; `ctr` is
+        opened ÷ delivered (0 when delivered is 0). The outcome totals, `total`
+        and `ctr` survive the 90-day Delivery purge; `queued`, `processing` and
+        `remaining` count retained Deliveries.
       required: [sent, delivered, opened, failed, skipped, total, ctr]
       properties:
         queued: { type: integer }
@@ -3254,9 +3363,9 @@ components:
         remaining: { type: integer }
         delivered: { type: integer }
         opened: { type: integer }
-        dismissed:
+        clicked:
           type: integer
-          description: "In-app messages only: Deliveries the user dismissed. Always 0 for push."
+          description: Deliveries with an action or In-app button click, summed from the child Message counters.
         total: { type: integer }
         ctr: { type: number, format: double }
     CampaignMessageCounts:
@@ -3292,9 +3401,13 @@ components:
     MessagePlatformStatusSummary:
       type: object
       description: >
-        Nested Delivery rollups for one Endpoint platform (`android` or `ios`).
-        Same nesting and CTR rules as the Message totals; android and ios counts
-        sum to the top-level totals when every Delivery Endpoint is android or ios.
+        Nested Delivery rollups for one Endpoint platform (`android` or `ios`),
+        counted from the Deliveries still retained (Deliveries are kept 90 days,
+        then purged). Same nesting and CTR rules as the Message totals. While every
+        Delivery of the Message is retained and every Endpoint is android or ios,
+        android and ios sum to the top-level totals; after the purge they shrink
+        (to zero once every Delivery is gone) while the top-level outcome totals
+        stay.
       properties:
         queued: { type: integer }
         processing: { type: integer }
@@ -3324,7 +3437,7 @@ components:
         remaining: { type: integer }
         total:
           type: integer
-          description: Delivery row count for this platform.
+          description: Retained Delivery row count for this platform.
         ctr:
           type: number
           format: double
@@ -3337,14 +3450,18 @@ components:
         Provider accepted (`sent_at` set, or status sent/delivered/opened),
         including ones later delivered or opened; `delivered` is part of `sent`
         and `opened` is part of `delivered`. `failed` and `skipped` are separate
-        end states; `queued` and `processing` are in-flight. `total` is the
-        Delivery row count. `delivered` uses `received_at` (API `delivered_at`)
-        or `opened_at`, so an open without a prior delivered ACK still counts as
-        reached. `ctr` is opened ÷ delivered (0 when delivered is 0) and never
-        exceeds 100%. `android` and `ios` repeat the same nested counts split by
-        the Delivery's Endpoint platform (one grouped query). `failure_reasons`
-        counts failed Deliveries by `error_code` (unknown when missing).
-        Time-series charts and per-attempt history are out of V1 for this summary.
+        end states; `queued` and `processing` are in-flight. `delivered` uses
+        `received_at` (API `delivered_at`) or `opened_at`, so an open without a
+        prior delivered ACK still counts as reached. `ctr` is opened ÷ delivered
+        (0 when delivered is 0) and never exceeds 100%. Deliveries are kept 90 days, then purged. The outcome totals `sent`,
+        `delivered`, `unconfirmed`, `opened`, `clicked`, `failed` and `skipped`,
+        and `total` and `ctr` built from them, are counters stored on the Message
+        and stay after the purge. `queued`, `processing`, `remaining`,
+        `dismissed`, `android`, `ios`, `action_clicks` and `failure_reasons` are
+        counted from the Deliveries still retained, so after the purge they
+        shrink, down to zero or empty. Counters start at zero for Messages sent
+        before they existed (no backfill). Time-series charts and per-attempt
+        history are out of V1 for this summary.
       properties:
         status: { type: string }
         humanized_status: { type: string }
@@ -3372,14 +3489,25 @@ components:
           type: integer
           description: >
             Deliveries with open/action acknowledgement. Nested under delivered.
+        clicked:
+          type: integer
+          description: >
+            Deliveries with an action or In-app button click, any action. Stored
+            counter. Per-action counts are in `action_clicks`.
         failed: { type: integer }
         skipped: { type: integer }
         remaining: { type: integer }
+        dismissed:
+          type: integer
+          description: >
+            In-app Messages only: retained Deliveries the user dismissed. Always 0
+            for push.
         total:
           type: integer
           description: >
-            Delivery row count for the Message. With nesting,
-            queued + processing + failed + skipped + sent equals total.
+            Every Delivery of the Message: queued + processing + failed + skipped
+            + sent (settled outcomes from the stored counters plus in-flight
+            Deliveries). Never less than the number of Deliveries still retained.
         ctr:
           type: number
           format: double
@@ -3393,8 +3521,15 @@ components:
         failure_reasons:
           type: object
           additionalProperties: { type: integer }
-          description: Counts of failed Deliveries keyed by error_code (unknown when blank)
-        action_clicks: { type: object, additionalProperties: { type: integer } }
+          description: >
+            Counts of retained failed Deliveries keyed by error_code (unknown when
+            blank). Empty once the failed Deliveries are purged.
+        action_clicks:
+          type: object
+          additionalProperties: { type: integer }
+          description: >
+            Retained Deliveries per declared action id (push actions or In-app
+            buttons). Zero once the Deliveries are purged; `clicked` keeps the total.
     DeliveryInspection:
       type: object
       properties:

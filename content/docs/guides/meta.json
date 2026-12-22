@@ -16,6 +16,7 @@
     "local-notifications",
     "ios-images-and-action-buttons",
     "segments",
+    "replacing-fcm-topics",
     "acknowledgements",
     "best-practices",
     "sdk-diagnostics-privacy",

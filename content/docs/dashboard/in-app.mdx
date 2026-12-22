@@ -31,7 +31,9 @@ The page has **Active**, **Drafts** and **All** tabs. Open a message to see:
 | **Clicked** | A button was tapped, with a count per button |
 | **Dismissed** | The user closed it without tapping a button |
 
-Cancel a message to end it. It stops being offered, and people who have not seen it never will. Messages that were already shown are not affected.
+**Cancel** ends an active message. It cannot be undone and does not return the same message to `active`. It stops being offered, and people who have not seen it never will. Messages that were already shown are not affected.
+
+To run similar content again, open the message and choose **Duplicate message** (available for active and cancelled messages). That opens the composer prefilled from the source; Save draft or Send always creates a **new** message id with a fresh eligibility slate. Drafts keep **Edit** instead of Duplicate.
 
 <Callout type="info" title="Separate from push">
 The **Push** overview counts only push Notifications. In-app messages appear on this page only.
