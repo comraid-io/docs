@@ -34,7 +34,7 @@ This is the single reference for every Reserved key in a Push payload. Presence 
 | `cr_pinned_until` | Presentation hint | Presence marks a Pinned Notification; the value is when the pin ends. iOS only exposes it. | Unix epoch milliseconds, decimal string | when set | when set | when set |
 | `cr_message_id` | Attribution key | Message id for Delivery attribution. | UUID | when Delivery | when Delivery | when Delivery |
 | `cr_delivery_id` | Attribution key | Delivery id for acks and open tracking. | UUID | when Delivery | when Delivery | when Delivery |
-| `cr_message_recipient_id` | Attribution key | Message recipient id when the Delivery has one. | UUID | when Delivery with a message recipient | when Delivery with a message recipient | when Delivery with a message recipient |
+| `cr_message_recipient_id` | Attribution key | Retired. ComRaid no longer writes it: per-Contact recipient records were removed, and a Delivery reaches its Contact through its Endpoint. It stays reserved, so SDKs still strip it from data. | UUID | never | never | never |
 | `cr_attribution_token` | Attribution key | Opaque token required to acknowledge delivered or opened. | opaque string | when Delivery with a token | when Delivery with a token | when Delivery with a token |
 | `cr_activity_id` | Live activity key | Developer-chosen id of the Live activity this data message belongs to. | text | when Live activity | never | never |
 | `cr_activity_type` | Live activity key | Developer-chosen type of the Live activity, for example delivery. | text | when Live activity | never | never |
@@ -50,6 +50,8 @@ APNs alert Notifications keep presentation in `aps` (sound, subtitle, badge, thr
 
 Live activity keys ride on an FCM data-only message and are read by the Android SDK only. iOS Live Activities use Apple's own `liveactivity` push (`aps.content-state`), which carries no `cr_` keys. See [Live activities](/guides/live-activities).
 
+`cr_message_recipient_id` is retired: older payloads carried it, current payloads never do. Attribute by `cr_delivery_id` and `cr_message_id` instead; the Delivery's Endpoint gives the Contact.
+
 Apps read `cr_deep_link` on open to navigate; ComRaid does not auto-route. See [React Native SDK](/sdks/react-native) for displaying action buttons and [Acknowledgements](/guides/acknowledgements) for recording which button was tapped.
 
 Example Attribution keys on a Delivery:
@@ -57,7 +59,6 @@ Example Attribution keys on a Delivery:
 ```json
 {
   "cr_message_id": "9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7",
-  "cr_message_recipient_id": "2c83e5a4-3974-45e7-a87d-9f3686a3db05",
   "cr_delivery_id": "6dc94971-a413-44db-b79d-87fd1ce2f8cf",
   "cr_attribution_token": "opaque_signed_or_random_token"
 }

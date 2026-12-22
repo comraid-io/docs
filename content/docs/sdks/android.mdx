@@ -169,7 +169,7 @@ permission, register, schedule, or ACKs. No network I/O runs on the calling thre
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `context` | `Context` | Any context; the SDK keeps `applicationContext`. |
-| `configuration` | `ComRaidConfiguration` | `appId` (`cr_app_…`), optional `apiBaseUrl`, channel defaults, `smallIconResourceId`, optional `accentColor`. |
+| `configuration` | `ComRaidConfiguration` | `appId` (`cr_app_…`), optional `apiBaseUrl`, channel defaults (including `defaultChannelImportance`, default `high`, and `defaultChannelSound`, see [Notification channels](/guides/android-notification-channels)), `smallIconResourceId`, optional `accentColor`. |
 
 **Returns:** `Unit`. Throws if `appId` is blank.
 
