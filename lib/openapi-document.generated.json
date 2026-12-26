@@ -5965,7 +5965,7 @@
 					"error_code": {
 						"type": "string",
 						"nullable": true,
-						"description": "Stable skip/fail code (for example opted_out, invalid_token, ttl_expired, identity_unverified, notifications_disabled, cancelled, provider_error). `notifications_disabled` means the Endpoint reported OS notifications as disabled. Null after a successful send.\n"
+						"description": "Stable skip/fail code (for example opted_out, invalid_token, ttl_expired, identity_unverified, notifications_disabled, cancelled, provider_error). `notifications_disabled` means the Endpoint reported OS notifications as disabled, so an alert Delivery was skipped. Data-only Notifications are still offered. Null after a successful send.\n"
 					},
 					"error_message": {
 						"type": "string",

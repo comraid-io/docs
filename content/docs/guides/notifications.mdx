@@ -294,9 +294,9 @@ There is no separate per-Contact recipient record: a Delivery belongs to an Endp
 | `opened` | The user tapped it. |
 | **Unconfirmed** | Not a status: the number of `sent` Deliveries that no device has confirmed yet (`sent` minus `delivered`, shown as `unconfirmed` in the Notification summary and in the Dashboard). It is not a failure. The phone may be off, the app force-stopped, or the person may not have opened the app yet. |
 | `failed` | It was tried and couldn't be completed. |
-| `skipped` | Never sent, for example because the Contact opted out, turned off the category, had an Inactive Endpoint, the Endpoint reported OS notifications as disabled (`notifications_disabled`), or the Notification was cancelled or expired. |
+| `skipped` | Never sent, for example because the Contact opted out, turned off the category, had an Inactive Endpoint, the Endpoint reported OS notifications as disabled (`notifications_disabled` on alert Deliveries), or the Notification was cancelled or expired. |
 
-When an Endpoint has reported that OS notifications are disabled, ComRaid skips the Delivery with `notifications_disabled` and does not offer it to Google or Apple. The Endpoint stays Active, and the Contact is not opted out. Permission that was never reported stays eligible. See [OS notification permission](/guides/endpoints#os-notification-permission).
+When an Endpoint has reported that OS notifications are disabled, ComRaid skips alert Deliveries with `notifications_disabled` and does not offer them to Google or Apple. Data-only Notifications are still offered. The Endpoint stays Active, and the Contact is not opted out. Permission that was never reported stays eligible. See [OS notification permission](/guides/endpoints#os-notification-permission).
 
 ## Cancel
 

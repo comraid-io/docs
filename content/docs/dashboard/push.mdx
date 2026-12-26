@@ -164,7 +164,7 @@ The **Failed** tile on **Overview** counts failed deliveries in the last 24 hour
 |---|---|---|
 | **Invalid token** | The provider permanently rejected the device's token, so ComRaid marked the device Inactive. | Usually the app was uninstalled, so no action is needed. On a Test device, reinstall or re-register the app. |
 | **Endpoint inactive** | The Endpoint was already Inactive before this send. | Nothing. It's skipped until the app registers again. |
-| **OS notifications disabled** | The Endpoint reported that OS notifications are off (`notifications_disabled`). The Endpoint stays Active. | Nothing. This is separate from Inactive and from Contact opt-out. The SDK reports a later Settings change the next time the app opens. |
+| **OS notifications disabled** | The Endpoint reported that OS notifications are off (`notifications_disabled`). Alert Deliveries are skipped. Data-only Notifications are still offered. The Endpoint stays Active. | Nothing. This is separate from Inactive and from Contact opt-out. The SDK reports a later Settings change the next time the app opens. |
 | **Opted out** | The Contact turned off push. | Nothing. This is the Contact's choice. |
 | **Category preference disabled** | The Contact turned off this category. | Nothing, or send with a different category. |
 | **Identity verification not met** | Identity verification is required and this device logged in without a signed token. | See [identity verification](/dashboard/push-setup#set-up-identity-verification). |

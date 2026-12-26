@@ -101,7 +101,7 @@ They send the current permission when:
 
 Permission lives on the Endpoint. Members see it in the Dashboard on the Contact's Endpoints and on Endpoint detail as **Enabled**, **Disabled**, or **Unknown**. **Unknown** means the SDK has not reported permission yet, for example an older SDK or an Endpoint registered from your server. Unreported Endpoints stay eligible for Delivery.
 
-When an Endpoint reports that OS notifications are disabled, ComRaid skips Deliveries to that Endpoint with the reason `notifications_disabled`. See [Notifications](/guides/notifications#delivery-outcomes).
+When an Endpoint reports that OS notifications are disabled, ComRaid skips alert Deliveries to that Endpoint with the reason `notifications_disabled`. Data-only Notifications are still offered, because they do not need the OS to display them. See [Notifications](/guides/notifications#delivery-outcomes).
 
 OS permission is separate from Endpoint status and from Contact opt-out:
 

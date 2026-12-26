@@ -3595,7 +3595,8 @@ components:
             Stable skip/fail code (for example opted_out, invalid_token, ttl_expired,
             identity_unverified, notifications_disabled, cancelled, provider_error).
             `notifications_disabled` means the Endpoint reported OS notifications as
-            disabled. Null after a successful send.
+            disabled, so an alert Delivery was skipped. Data-only Notifications are
+            still offered. Null after a successful send.
         error_message: { type: string, nullable: true }
         action_id: { type: string, nullable: true }
         action_clicked_at: { type: string, format: date-time, nullable: true }
