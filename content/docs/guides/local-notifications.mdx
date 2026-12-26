@@ -89,7 +89,7 @@ if (initial?.actionId === 'START_QUIZ') {
 }
 ```
 
-On Android the opened listener, `getInitialNotification`, and `consumeLaunchIntent` receive `title`, `body`, `data`, and `actionId`. On iOS, pass the tap to `handleNotificationResponse` (or `handleNotificationOpen`); opened listeners and `getInitialNotification` then carry the same fields. See [Android](/sdks/android), [iOS](/sdks/ios), and [React Native](/sdks/react-native).
+On Android the opened listener and `getInitialNotification` receive `title`, `body`, `data`, and `actionId`. On iOS, pass the tap to `handleNotificationResponse` (or `handleNotificationOpen`); opened listeners and `getInitialNotification` then carry the same fields. See [Android](/sdks/android), [iOS](/sdks/ios), and [React Native](/sdks/react-native).
 
 ## Schedule a one-shot local notification
 

@@ -624,16 +624,16 @@ with that id and cancels a pending schedule for the same id. `cancel` removes it
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `notification` | `ComRaidNotification` | Local tray content. `id`, `title`, and `body` must be non-blank. Optional `actions`, `sound`, `channelId`, `data`, `pinned`, `pinnedDurationMillis`. |
+| `notification` | `ComRaidNotification` | Local notification content. `id`, `title`, and `body` must be non-blank. Optional `actions`, `sound`, `channelId`, `data`, `pinned`, `pinnedDurationMillis`. |
 
 `actions` may contain at most 3 buttons (`id`, `text`, optional drawable `icon`). Every
 action needs a unique non-blank `id` and a non-blank `text`. Omitted `sound` uses the SDK
 default; on Android 8+ the channel still decides the sound. Omitted `channelId` uses the
 SDK default channel.
 
-Body and action taps emit the opened listener, `getInitialNotification`, and
-`consumeLaunchIntent` with `title`, `body`, `data`, and `actionId`. Local notification taps
-send no opened acknowledgement and do not appear in delivery analytics.
+Body and action taps emit the opened listener and `getInitialNotification` with `title`,
+`body`, `data`, and `actionId`. Local notification taps send no opened acknowledgement and
+do not appear in delivery analytics.
 
 **Returns:** `Unit`. Throws `NotConfigured` or `InvalidSchedule`. Requires prior
 `configure`.
@@ -657,7 +657,7 @@ state so `pauseTimer` / `resumeTimer` / `timers` and reboot restore match iOS se
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `notification` | `ComRaidNotification` | Local tray content (`id`, `title`, `body`; optional `actions`, `sound`, `channelId`, `data`, `pinned`). |
+| `notification` | `ComRaidNotification` | Local notification content (`id`, `title`, `body`; optional `actions`, `sound`, `channelId`, `data`, `pinned`). |
 | `durationMillis` | `Long` | Must be positive. |
 | `precision` | `SchedulePrecision` | `INEXACT` (default) or `EXACT`. |
 | `fallbackPolicy` | `FallbackPolicy` | `FAIL` (default) or `USE_INEXACT` when exact is unavailable. |

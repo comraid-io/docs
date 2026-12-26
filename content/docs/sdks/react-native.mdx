@@ -584,7 +584,7 @@ iOS).
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned` and `pinnedDurationMs`. `actions`, `sound`, and `androidChannelId` are validated if present, then ignored on this call. |
+| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned` and `pinnedDurationMs`. `actions` are validated if present, then ignored on this call. `sound` and `androidChannelId` are ignored if present. |
 | `options.durationMs` | `number` | yes | Positive duration in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` |
