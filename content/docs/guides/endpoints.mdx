@@ -13,6 +13,7 @@ If your app uses a ComRaid SDK, you don't need this API. The SDK:
 2. Links it to the user when you call `login`.
 3. Updates the token when the phone changes it, keeping the same Endpoint.
 4. Records app version, OS, and sessions for targeting.
+5. Reports OS notification permission on that Endpoint. See [OS notification permission](#os-notification-permission).
 
 See [React Native](/sdks/react-native), [Android](/sdks/android), or [iOS](/sdks/ios).
 
@@ -88,13 +89,40 @@ The Endpoint becomes **Inactive** and stops receiving Notifications. It isn't de
 
 ComRaid also deactivates Endpoints by itself when Google or Apple permanently reject the token, for example after the app is uninstalled.
 
+## OS notification permission
+
+The Android, iOS, and React Native SDKs report OS notification permission to ComRaid automatically.
+
+They send the current permission when:
+
+1. The Endpoint registers, or its push token is synced.
+2. The app comes to the foreground and the OS permission has changed since the last report. If someone turns notifications off or on in the phone's Settings, ComRaid picks that up the next time they open the app.
+3. The permission prompt completes.
+
+Permission lives on the Endpoint. Members see it in the Dashboard on the Contact's Endpoints and on Endpoint detail as **Enabled**, **Disabled**, or **Unknown**. **Unknown** means the SDK has not reported permission yet, for example an older SDK or an Endpoint registered from your server. Unreported Endpoints stay eligible for Delivery.
+
+When an Endpoint reports that OS notifications are disabled, ComRaid skips alert Deliveries to that Endpoint with the reason `notifications_disabled`. Data-only Notifications are still offered, because they do not need the OS to display them. See [Notifications](/guides/notifications#delivery-outcomes).
+
+OS permission is separate from Endpoint status and from Contact opt-out:
+
+| | OS notifications disabled | Inactive Endpoint | Opted-out Contact |
+|---|---|---|---|
+| Applies to | One Endpoint | One Endpoint | The Contact, on every Endpoint |
+| Caused by | The person turning notifications off in OS Settings, or denying the prompt | Uninstall, rejected token, logout, or deactivation | The Contact's choice in your product, set by your app, server, or the Dashboard |
+| Endpoint stays Active | Yes | No | Yes |
+| Undo by | The person allowing notifications again; the SDK reports it on the next register, token sync, foreground change, or prompt | The app registering again | Opting back in. See [Contacts](/guides/contacts#opt-a-contact-out-of-push). |
+
+ComRaid never marks an Endpoint Inactive, and never opts a Contact out, just because OS permission is denied.
+
 ## Inactive vs opted out
 
 | | Inactive Endpoint | Opted-out Contact |
 |---|---|---|
-| Applies to | One device | The person, on every device |
-| Caused by | Uninstall, rejected token, logout, or deactivation | The user's choice, set by your app, server, or the Dashboard |
+| Applies to | One Endpoint | The Contact, on every Endpoint |
+| Caused by | Uninstall, rejected token, logout, or deactivation | The Contact's choice, set by your app, server, or the Dashboard |
 | Undo by | The app registering again | Opting back in. See [Contacts](/guides/contacts#opt-a-contact-out-of-push). |
+
+OS notification permission is a third, separate state. See [OS notification permission](#os-notification-permission).
 
 ## Reference
 

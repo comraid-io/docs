@@ -2243,7 +2243,7 @@
 					"Mobile"
 				],
 				"summary": "Register or refresh a device subscription (FCM token)",
-				"description": "Registers a push token (201) or refreshes an owned active row (200).\nPresent subscription_credential to update in place. Without ownership of an\nexisting active token that already has a credential, ComRaid deactivates the\nprevious endpoint (last-writer-wins) and issues a new subscription_id plus\ncredential. A credential-less Endpoint (API / Dashboard / CSV import) holding\nthe same token is taken over in place: same subscription_id and Contact, with a\nnewly issued subscription_credential.\nsubscription_credential is returned only when newly issued.\nAccepts Contact Properties (locale, timezone, language, country) and\nSubscription Properties (app_version, sdk_version, device.os/os_version/model).\nCreate sets first_app_version and session_count=1; refresh updates current_*\nProperties and preserves first_app_version (does not increment session_count).\n",
+				"description": "Registers a push token (201) or refreshes an owned active row (200).\nPresent subscription_credential to update in place. Without ownership of an\nexisting active token that already has a credential, ComRaid deactivates the\nprevious endpoint (last-writer-wins) and issues a new subscription_id plus\ncredential. A credential-less Endpoint (API / Dashboard / CSV import) holding\nthe same token is taken over in place: same subscription_id and Contact, with a\nnewly issued subscription_credential.\nsubscription_credential is returned only when newly issued.\nAccepts Contact Properties (locale, timezone, language, country) and\nSubscription Properties (app_version, sdk_version, device.os/os_version/model),\nplus OS permission (`authorization_status`, `notifications_enabled`).\nCreate sets first_app_version and session_count=1; refresh updates current_*\nProperties and preserves first_app_version (does not increment session_count).\n",
 				"operationId": "mobileRegisterSubscription",
 				"security": [
 					{
@@ -2413,7 +2413,7 @@
 					"Mobile"
 				],
 				"summary": "Replace the push token on an existing subscription",
-				"description": "Identity-preserving token rotation. Requires a matching subscription_credential\n(credential-less Endpoints return 401). Inactive Subscriptions return 409\n(`subscription_inactive`). Keeps subscription_id, contact association, verification,\nand delivery history. Another active holder of the new token is made Inactive.\nAlso refreshes Subscription and Contact Properties when provided (does not increment session_count).\n",
+				"description": "Identity-preserving token rotation. Requires a matching subscription_credential\n(credential-less Endpoints return 401). Inactive Subscriptions return 409\n(`subscription_inactive`). Keeps subscription_id, contact association, verification,\nand delivery history. Another active holder of the new token is made Inactive.\nAlso refreshes Subscription and Contact Properties when provided (does not increment session_count).\nAccepts OS permission (`authorization_status`, `notifications_enabled`).\n",
 				"operationId": "mobileReplaceSubscriptionToken",
 				"security": [
 					{
@@ -2567,7 +2567,7 @@
 					"Mobile"
 				],
 				"summary": "Record an SDK session and refresh Properties",
-				"description": "Increments Subscription `session_count`, advances `last_seen_at` / Contact\n`last_active_at`, and upserts first-class Properties (timezone, locale, language,\ncountry, app/OS versions). Distinct from customer Attributes.\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\n",
+				"description": "Increments Subscription `session_count`, advances `last_seen_at` / Contact\n`last_active_at`, and upserts first-class Properties (timezone, locale, language,\ncountry, app/OS versions) and OS permission (`authorization_status`,\n`notifications_enabled`). Distinct from customer Attributes.\nRequires a matching subscription_credential (credential-less Endpoints return 401).\nInactive Subscriptions return 409 (`subscription_inactive`).\n",
 				"operationId": "mobileSubscriptionSession",
 				"security": [
 					{
@@ -3987,6 +3987,14 @@
 					"subscription_credential": {
 						"type": "string",
 						"description": "Ownership secret issued at registration. Required to refresh the same subscription in place once issued. Omit on first register.\n"
+					},
+					"authorization_status": {
+						"type": "string",
+						"description": "OS notification authorization reported by the SDK (`authorized`, `denied`, `notDetermined`, and on iOS `provisional` / `ephemeral`). Omit to leave the stored value unchanged. Unreported Endpoints stay null.\n"
+					},
+					"notifications_enabled": {
+						"type": "boolean",
+						"description": "Whether the OS currently allows this Endpoint to show notifications. Omit to leave the stored value unchanged. Unreported (null) and true stay eligible for delivery; false skips alert delivery with `notifications_disabled`. Does not change Endpoint Active/Inactive or Contact opted-out.\n"
 					}
 				}
 			},
@@ -4062,6 +4070,14 @@
 					"subscription_credential": {
 						"type": "string",
 						"description": "Required ownership credential for this subscription"
+					},
+					"authorization_status": {
+						"type": "string",
+						"description": "OS notification authorization reported by the SDK. Omit to leave the stored value unchanged.\n"
+					},
+					"notifications_enabled": {
+						"type": "boolean",
+						"description": "Whether the OS currently allows this Endpoint to show notifications. Omit to leave the stored value unchanged.\n"
 					}
 				}
 			},
@@ -4106,6 +4122,14 @@
 								"type": "string"
 							}
 						}
+					},
+					"authorization_status": {
+						"type": "string",
+						"description": "OS notification authorization reported by the SDK. Omit to leave the stored value unchanged.\n"
+					},
+					"notifications_enabled": {
+						"type": "boolean",
+						"description": "Whether the OS currently allows this Endpoint to show notifications. Omit to leave the stored value unchanged.\n"
 					}
 				}
 			},
@@ -5941,7 +5965,7 @@
 					"error_code": {
 						"type": "string",
 						"nullable": true,
-						"description": "Stable skip/fail code (for example opted_out, invalid_token, ttl_expired, identity_unverified, cancelled, provider_error). Null after a successful send.\n"
+						"description": "Stable skip/fail code (for example opted_out, invalid_token, ttl_expired, identity_unverified, notifications_disabled, cancelled, provider_error). `notifications_disabled` means the Endpoint reported OS notifications as disabled, so an alert Delivery was skipped. Data-only Notifications are still offered. Null after a successful send.\n"
 					},
 					"error_message": {
 						"type": "string",

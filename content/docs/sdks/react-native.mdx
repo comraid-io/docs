@@ -108,6 +108,8 @@ What each step does:
 
 The SDK remembers the device and user across launches, refreshes push tokens by itself, and records app sessions automatically. Locale, timezone, app version, and device model are collected for you. Use `setDeviceProperties` only to override them.
 
+The native Android and iOS SDKs also report OS notification permission automatically: on register and token sync, when the permission prompt completes, and on foreground when permission has changed since the last report. React Native inherits that through the native modules. A Settings toggle is picked up the next time the app opens. Local capability reads still work alongside that sync. See [OS notification permission](/guides/endpoints#os-notification-permission).
+
 To send Notifications, use your server: [Notifications](/guides/notifications) or [`@comraid/node`](/sdks/node).
 
 ## SubscribeBanner
@@ -289,7 +291,7 @@ exact-alarm capability from the native SDK.
 | — | — | — | No parameters |
 
 **Returns:** `Promise<Capabilities>` — `platform`, `notificationsEnabled`,
-`authorizationStatus` (`authorized`, `denied`, or on Android `notDetermined` before the first prompt), `exactAlarmsAvailable`
+`authorizationStatus` (`authorized`, `denied`, or on Android `notDetermined` before the first prompt), `exactAlarmsAvailable`. This local read sits alongside automatic permission reporting to ComRaid. See [OS notification permission](/guides/endpoints#os-notification-permission).
 
 `requestNotificationPermission(): Promise<boolean>` — requests OS notification
 permission only; it does not register a Subscription. Call `register()` after a

@@ -1492,7 +1492,8 @@ paths:
         newly issued subscription_credential.
         subscription_credential is returned only when newly issued.
         Accepts Contact Properties (locale, timezone, language, country) and
-        Subscription Properties (app_version, sdk_version, device.os/os_version/model).
+        Subscription Properties (app_version, sdk_version, device.os/os_version/model),
+        plus OS permission (`authorization_status`, `notifications_enabled`).
         Create sets first_app_version and session_count=1; refresh updates current_*
         Properties and preserves first_app_version (does not increment session_count).
       operationId: mobileRegisterSubscription
@@ -1615,6 +1616,7 @@ paths:
         (`subscription_inactive`). Keeps subscription_id, contact association, verification,
         and delivery history. Another active holder of the new token is made Inactive.
         Also refreshes Subscription and Contact Properties when provided (does not increment session_count).
+        Accepts OS permission (`authorization_status`, `notifications_enabled`).
       operationId: mobileReplaceSubscriptionToken
       security:
         - appId: []
@@ -1717,7 +1719,8 @@ paths:
       description: |
         Increments Subscription `session_count`, advances `last_seen_at` / Contact
         `last_active_at`, and upserts first-class Properties (timezone, locale, language,
-        country, app/OS versions). Distinct from customer Attributes.
+        country, app/OS versions) and OS permission (`authorization_status`,
+        `notifications_enabled`). Distinct from customer Attributes.
         Requires a matching subscription_credential (credential-less Endpoints return 401).
         Inactive Subscriptions return 409 (`subscription_inactive`).
       operationId: mobileSubscriptionSession
@@ -2512,6 +2515,19 @@ components:
           description: >
             Ownership secret issued at registration. Required to refresh the same
             subscription in place once issued. Omit on first register.
+        authorization_status:
+          type: string
+          description: >
+            OS notification authorization reported by the SDK (`authorized`, `denied`,
+            `notDetermined`, and on iOS `provisional` / `ephemeral`). Omit to leave the
+            stored value unchanged. Unreported Endpoints stay null.
+        notifications_enabled:
+          type: boolean
+          description: >
+            Whether the OS currently allows this Endpoint to show notifications.
+            Omit to leave the stored value unchanged. Unreported (null) and true stay
+            eligible for delivery; false skips alert delivery with `notifications_disabled`.
+            Does not change Endpoint Active/Inactive or Contact opted-out.
     MobileReplaceTokenRequest:
       type: object
       required: [token, platform, subscription_credential]
@@ -2543,6 +2559,16 @@ components:
         subscription_credential:
           type: string
           description: Required ownership credential for this subscription
+        authorization_status:
+          type: string
+          description: >
+            OS notification authorization reported by the SDK. Omit to leave the stored
+            value unchanged.
+        notifications_enabled:
+          type: boolean
+          description: >
+            Whether the OS currently allows this Endpoint to show notifications.
+            Omit to leave the stored value unchanged.
     MobileSessionRequest:
       type: object
       required: [subscription_credential]
@@ -2561,6 +2587,16 @@ components:
             os: { type: string }
             os_version: { type: string }
             model: { type: string }
+        authorization_status:
+          type: string
+          description: >
+            OS notification authorization reported by the SDK. Omit to leave the stored
+            value unchanged.
+        notifications_enabled:
+          type: boolean
+          description: >
+            Whether the OS currently allows this Endpoint to show notifications.
+            Omit to leave the stored value unchanged.
     MobileSessionResponse:
       type: object
       required: [subscription_id, session_count, last_seen_at]
@@ -3557,7 +3593,10 @@ components:
           nullable: true
           description: >
             Stable skip/fail code (for example opted_out, invalid_token, ttl_expired,
-            identity_unverified, cancelled, provider_error). Null after a successful send.
+            identity_unverified, notifications_disabled, cancelled, provider_error).
+            `notifications_disabled` means the Endpoint reported OS notifications as
+            disabled, so an alert Delivery was skipped. Data-only Notifications are
+            still offered. Null after a successful send.
         error_message: { type: string, nullable: true }
         action_id: { type: string, nullable: true }
         action_clicked_at: { type: string, format: date-time, nullable: true }

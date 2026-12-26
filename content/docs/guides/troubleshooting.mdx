@@ -20,6 +20,7 @@ description: No token, push accepted but not shown, login JWT errors, and low de
 | Sandbox vs production (iOS) | Token environment must match the build. SDKs detect this; override only if needed. See [Push providers](/get-started/push-providers#sandbox-and-production-on-ios). |
 | Data-only | `data_only: true` never draws a system notification. Your app must handle `onMessage` / present UI. |
 | Category muted | User muted the Android channel, or Contact preference disabled that category. |
+| OS notifications disabled | The Endpoint reported notifications off. An alert Delivery is **skipped** as `notifications_disabled`. Data-only Notifications are still offered. The Endpoint stays Active. See [OS notification permission](/guides/endpoints#os-notification-permission). |
 | Wrong Project | App registered under Development, send went to Production (or the reverse). |
 | Invalid token | Delivery **failed** / token cleaned up after provider rejection. Re-open the app so it re-registers. |
 

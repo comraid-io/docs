@@ -78,6 +78,8 @@ Call `ComRaid.logout()` when they sign out.
 
 <Callout title="Collected automatically">
 The SDK sends app version, SDK version, OS, model, locale, language, timezone, and country when it registers, and records an app session ([`/session`](/reference/api/mobile/mobileSubscriptionSession)) when the app comes to the foreground, at most every ~30 minutes. These power Segments such as **Engaged**. There's no session method to call. Use `setDeviceProperties` only to override a value.
+
+The SDK also reports OS notification permission automatically: on register and token sync, when the permission prompt completes, and on foreground when permission has changed since the last report. A Settings toggle is picked up the next time the app opens. See [OS notification permission](/guides/endpoints#os-notification-permission).
 </Callout>
 
 To send Notifications, use your server: [Notifications](/guides/notifications) or [`@comraid/node`](/sdks/node).
@@ -182,7 +184,7 @@ alarms are available on this device / OS version.
 |-----------|------|-------------|
 | `context` | `Context` | Used for `AlarmManager` and notification permission / settings. |
 
-**Returns:** `ComRaidCapabilities(notificationsEnabled, exactAlarmsAvailable)`.
+**Returns:** `ComRaidCapabilities(notificationsEnabled, exactAlarmsAvailable)`. This local read does not replace automatic permission reporting to ComRaid. See [OS notification permission](/guides/endpoints#os-notification-permission).
 
 ```kotlin
 ComRaid.configure(

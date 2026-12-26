@@ -25,7 +25,7 @@ Results show 50 per page.
 | Section | What it shows |
 |---|---|
 | **Profile** | Facts the SDK records, such as locale, timezone, language, country, first seen, and last active. Timezone matters for local-time scheduling. |
-| **Devices** | Each push registration: platform, provider, app version, whether it's Active, and when it was last seen. |
+| **Devices** | Each push Endpoint: platform, provider, app version, whether it's Active, OS notification permission (**Enabled**, **Disabled**, or **Unknown**), and when it was last seen. **Unknown** means permission has not been reported yet. |
 | **Attributes** | Data your server attaches to the Contact, such as `plan: premium`. You can target Segments on these. |
 | **Channel opt-out** | Whether the Contact has opted out of push. When on, they get no Notifications on any device. |
 | **Notification preferences** | Which categories the Contact has turned on or off. Read-only here. Your app sets them through the API. |
@@ -41,7 +41,7 @@ Turn on **Opted out of push** to stop all Notifications to this Contact, for exa
 
 Switch to the **Devices** tab to see every push registration in the Project, including **Anonymous** ones from people who haven't logged in to your app yet.
 
-Filter by **Identity** (Anonymous or Identified), **Active**, **Platform** (Android or iOS), and **Provider** (FCM or APNs). Open a device to see its details: provider, platform, whether its login was verified, when it was last seen, and SDK-recorded facts such as app version, OS, model, and session count. Push tokens are never shown.
+Filter by **Identity** (Anonymous or Identified), **Active**, **Platform** (Android or iOS), and **Provider** (FCM or APNs). Open an Endpoint to see its details: provider, platform, whether its login was verified, OS notification permission (**Enabled**, **Disabled**, or **Unknown**), when it was last seen, and SDK-recorded facts such as app version, OS, model, and session count. Push tokens are never shown. **Disabled** is OS permission. Inactive and Contact opt-out are separate states. See [OS notification permission](/guides/endpoints#os-notification-permission).
 
 - When a user logs in to your app, their device moves from Anonymous to their Contact. When they log out, it goes back to Anonymous. The device itself isn't deleted.
 - A device that registered successfully has a token, but that doesn't prove a push will reach it. Use a [Test send](/dashboard/test-devices) to check.
