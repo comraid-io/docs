@@ -1,11 +1,95 @@
 ---
 title: Local notifications and timers
-description: Schedule a notification on the device itself, or start a countdown timer — not a server Message.
+description: Show or schedule a notification on the device itself, or start a countdown timer — not a server Message.
 ---
 
-Local notifications are armed **on the phone**. They never create a Message, Delivery, or Dashboard row. Use them for reminders and countdowns that don't need your server.
+Local notifications are armed **on the phone**. They never create a Message, Delivery, or Dashboard row. Use them for reminders, countdowns, and on-device prompts that don't need your server.
+
+A tap on a Local notification (the body or an action button) fires the same open handlers as a push. The SDK sends **no** opened acknowledgement, so the tap never appears in delivery analytics.
 
 For pushes from ComRaid's API or Dashboard, see [Notifications](/guides/notifications) and [Scheduling](/guides/scheduling).
+
+## Show a Local notification immediately
+
+`presentLocalNotification` posts a Local notification now. Reusing an `id` replaces the shown notification for that `id` and cancels a pending schedule with the same `id`. `cancel` removes it.
+
+### React Native
+
+```ts
+import { ComRaid } from '@comraid/react-native';
+
+await ComRaid.presentLocalNotification({
+  id: 'quiz',
+  title: 'Play now',
+  body: 'Your quiz is ready.',
+  data: { screen: 'quiz' },
+  actions: [{ id: 'START_QUIZ', text: 'Start Quiz' }],
+  // sound: 'chime',
+  // androidChannelId: 'general',
+});
+```
+
+### Android
+
+```kotlin
+ComRaid.presentLocalNotification(
+  ComRaidNotification(
+    id = "quiz",
+    title = "Play now",
+    body = "Your quiz is ready.",
+    data = mapOf("screen" to "quiz"),
+    actions = listOf(ComRaidNotificationAction(id = "START_QUIZ", text = "Start Quiz")),
+    // sound = "chime",
+    // channelId = "general",
+  ),
+)
+```
+
+### iOS
+
+```swift
+try await ComRaid.shared.presentLocalNotification(
+  ComRaidNotification(
+    id: "quiz",
+    title: "Play now",
+    body: "Your quiz is ready.",
+    userInfo: ["screen": "quiz"],
+    actions: [.init(id: "START_QUIZ", text: "Start Quiz")]
+    // sound: "chime.caf"
+  )
+)
+```
+
+The same `actions` and `sound` fields work on `schedule` (and on native `startTimer`). React Native `startTimer` takes `NotificationContent` but does not apply `actions`, `sound`, or `androidChannelId` to the timer notification.
+
+| Field | Android | React Native | iOS |
+|---|---|---|---|
+| Action buttons | `actions`: up to 3 `ComRaidNotificationAction`s | `actions`: up to 3 `{ id, text, icon? }` | `actions`: up to 3 `ComRaidNotificationAction`s |
+| Sound | `sound` (`res/raw` name). Omitted uses the SDK default. Android 8+ plays the channel sound. | `sound`. Same Android rules; iOS uses a bundled file name (`chime.caf`) or `default`. | `sound`. Omitted, blank, or `default` plays the system sound. |
+| Android channel | `channelId`. Omitted uses the SDK default channel. | `androidChannelId`. Android only; omitted uses the SDK default channel. | — |
+
+Each action needs a unique non-empty `id` and non-empty `text`. `icon` is optional: on Android it is a drawable name in your app; iOS ignores it. More than 3 actions, a blank `id` or `text`, or a duplicate `id` fails before the notification is posted or scheduled.
+
+## Handle taps and action buttons
+
+Body taps and action-button taps use the same open path as a push. `actionId` is set when an action was pressed. Local opens have no `deliveryId` or attribution token.
+
+```ts
+ComRaid.onNotificationOpenedApp((message) => {
+  if (message.actionId === 'START_QUIZ') {
+    // start the quiz
+  } else if (message.data.screen === 'quiz') {
+    // body tap
+  }
+});
+
+const initial = await ComRaid.getInitialNotification();
+if (initial?.actionId === 'START_QUIZ') {
+  // cold start from the action button
+}
+```
+
+On Android the opened listener, `getInitialNotification`, and `consumeLaunchIntent` receive `title`, `body`, `data`, and `actionId`. On iOS, pass the tap to `handleNotificationResponse` (or `handleNotificationOpen`); opened listeners and `getInitialNotification` then carry the same fields. See [Android](/sdks/android), [iOS](/sdks/ios), and [React Native](/sdks/react-native).
 
 ## Schedule a one-shot local notification
 
