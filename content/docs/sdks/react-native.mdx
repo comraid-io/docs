@@ -177,7 +177,18 @@ const token = await ComRaid.getToken(); // Provider FCM/APNs token
 ComRaid.onTokenRefresh((token) => {});
 
 await ComRaid.presentNotification(message); // optional local tray + actions
+
+await ComRaid.presentLocalNotification({
+  id: 'quiz',
+  title: 'Play now',
+  body: 'Your quiz is ready.',
+  actions: [{ id: 'START_QUIZ', text: 'Start Quiz' }],
+});
 ```
+
+Taps on a Local notification still arrive on `onNotificationOpenedApp` and
+`getInitialNotification` (with `actionId` when a button was pressed). They send
+no opened acknowledgement and do not appear in delivery analytics.
 
 ### Receive event fields
 
@@ -531,12 +542,35 @@ End one of them from your app. It is removed at once and ComRaid is told it ende
 Local notifications only — not server Message / Campaign sends. Prefer ComRaid
 schedule APIs over Expo local notification helpers when using this package.
 
-`schedule(options: ScheduleOptions): Promise<ScheduleResult>` — schedules a
-local notification at a future trigger time.
+`presentLocalNotification(notification: NotificationContent): Promise<void>` —
+shows a Local notification immediately. Reusing an `id` replaces the shown
+notification for that `id` and cancels any pending schedule with the same
+`id`. `cancel(id)` removes it.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned` and `pinnedDurationMs` (see below) |
+| `notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned`, `pinnedDurationMs`, `actions`, `sound`, `androidChannelId` |
+
+**Returns:** `Promise<void>`
+
+Blank `id`, `title`, or `body` is rejected. `actions` may contain at most 3
+items; every action needs a unique non-empty `id` and non-empty `text`.
+`icon` is optional (Android drawable name; iOS ignores it). Omitted `sound`
+and `androidChannelId` use the SDK defaults. `androidChannelId` is
+Android-only; iOS has no such field on native `ComRaidNotification`.
+
+Body and action taps arrive through `onNotificationOpenedApp` /
+`getInitialNotification` with `title`, `body`, `data`, and `actionId`. Local
+notification taps send no opened acknowledgement and do not appear in delivery
+analytics.
+
+`schedule(options: ScheduleOptions): Promise<ScheduleResult>` — schedules a
+local notification at a future trigger time. The same `actions`, `sound`, and
+`androidChannelId` fields apply.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned`, `pinnedDurationMs`, `actions`, `sound`, `androidChannelId` (see below) |
 | `options.triggerAt` | `Date \| number` | yes | Future `Date` or Unix time in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` when exact is unavailable |
@@ -550,7 +584,7 @@ iOS).
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `options.notification` | `NotificationContent` | yes | Same as `schedule` |
+| `options.notification` | `NotificationContent` | yes | `id`, `title`, `body`; optional string-only `data`, `pinned` and `pinnedDurationMs`. `actions` are validated if present, then ignored on this call. `sound` and `androidChannelId` are ignored if present. |
 | `options.durationMs` | `number` | yes | Positive duration in milliseconds |
 | `options.precision` | `'inexact' \| 'exact'` | no | Default `'inexact'` |
 | `options.fallbackPolicy` | `'fail' \| 'useInexact'` | no | Default `'fail'` |
@@ -582,6 +616,14 @@ notification id, and removes the Local notification if it is already showing.
 schedules.
 
 ```ts
+await ComRaid.presentLocalNotification({
+  id: 'quiz',
+  title: 'Play now',
+  body: 'Your quiz is ready.',
+  data: { screen: 'quiz' },
+  actions: [{ id: 'START_QUIZ', text: 'Start Quiz' }],
+});
+
 const scheduled = await ComRaid.schedule({
   notification: {
     id: 'reminder-1',
@@ -621,7 +663,7 @@ as:
 | Kind | When |
 |------|------|
 | `Error` | Native module not linked (e.g. Expo Go / missing rebuild) |
-| `TypeError` | Invalid JS arguments (`appId`, empty `externalUserId`, empty attributes, past `triggerAt`, non-positive `durationMs` or `pinnedDurationMs`, blank `removeNotification` id, non-string `notification.data` values, etc.) |
+| `TypeError` | Invalid JS arguments (`appId`, empty `externalUserId`, empty attributes, past `triggerAt`, non-positive `durationMs` or `pinnedDurationMs`, blank `removeNotification` id, non-string `notification.data` values, blank Local notification `id`/`title`/`body`, invalid `notification.actions`, etc.) |
 | Native promise rejection | Platform / network / native SDK failures forwarded from Android / iOS |
 
 Mobile HTTP error codes (forwarded from the native SDKs when the API returns them):

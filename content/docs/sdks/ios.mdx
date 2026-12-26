@@ -393,8 +393,11 @@ presents; non–data-only follows `displayForegroundNotifications`.
 func handleNotificationResponse(_ response: UNNotificationResponse) async
 ```
 
-Enqueues an opened ACK (optional action button id from the response) and
-notifies opened listeners (including taps on SDK-presented notifications).
+For a remote Notification or a tray item from `presentNotification`, enqueues
+an opened ACK (optional action button id from the response) and notifies
+opened listeners. Taps on a Local notification from `presentLocalNotification`,
+`schedule`, or a timer notify opened listeners with `title`, `body`, `data`,
+and `actionId`, and send no opened ACK.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -728,6 +731,14 @@ See the [Live activities guide](/guides/live-activities) for the API side.
 ### Local schedules
 
 ```swift
+try await ComRaid.shared.presentLocalNotification(
+  ComRaidNotification(
+    id: "quiz-1",
+    title: "Play now",
+    body: "Your quiz is ready.",
+    actions: [.init(id: "START_QUIZ", text: "Start Quiz")]
+  )
+)
 try await ComRaid.shared.schedule(
   ComRaidScheduleRequest(
     notification: ComRaidNotification(
@@ -742,14 +753,43 @@ let pending = try ComRaid.shared.pendingSchedules()
 try ComRaid.shared.cancel(id: "promo-1")
 ```
 
+#### `presentLocalNotification(_:)`
+
+```swift
+func presentLocalNotification(_ notification: ComRaidNotification) async throws
+```
+
+Shows a Local notification immediately. Reusing an `id` replaces the existing
+notification for that `id` and drops a pending schedule with the same `id`.
+`cancel` removes it. `id`, `title`, and `body` must be non-blank.
+
+`ComRaidNotification` takes up to 3 `actions` (`id`, `text`, optional `icon`)
+and optional `sound`. Omitted, blank, or `default` sound plays the system
+sound; otherwise `sound` is a file bundled with your app (`chime.caf`).
+`icon` is stored for Android parity; iOS ignores it. Invalid `actions`
+(more than 3, blank `id`/`text`, or duplicate `id`s) throw
+`invalidConfiguration`.
+
+Body and action taps flow through `handleNotificationResponse` /
+`handleNotificationOpen` with `title`, `body`, `data`, and `actionId`. Local
+notifications never send a remote opened ACK and do not appear in delivery
+analytics.
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `notification` | `ComRaidNotification` | Local notification content. No `androidChannelId` field. |
+
+**Returns:** `Void`
+
 #### `schedule(_:)`
 
 ```swift
 func schedule(_ request: ComRaidScheduleRequest) async throws
 ```
 
-Schedules a local notification at `triggerDate` and persists it. Trigger must be
-in the future; notification `id` must be non-empty.
+Schedules a Local notification at `triggerDate` and persists it. Trigger must be
+in the future. `id`, `title`, and `body` must be non-blank. The same `actions`
+and `sound` fields as `presentLocalNotification` apply.
 
 `ComRaidNotification` takes `pinned` (default `false`) and `pinnedDuration` in
 seconds (default 8 hours). When `pinned` is true the duration must be above 0 and
@@ -825,7 +865,7 @@ Starts a countdown timer that fires a local notification when complete.
 |-----------|------|-------------|
 | `id` | `String` | Timer id (also forces `notification.id`) |
 | `duration` | `TimeInterval` | Seconds until fire |
-| `notification` | `ComRaidNotification` | Local notification content |
+| `notification` | `ComRaidNotification` | Local notification content, including optional `actions` and `sound` |
 | `showCountdown` | `Bool` | Default `false`. Shows a ticking Live Activity while the timer runs (iOS 16.2 and later, with the `ComRaidWidgets` widget); the notification still fires when time is up. When `true`, `duration` must be at most 24 hours, otherwise `invalidDuration` |
 
 **Returns:** `ComRaidTimer`
@@ -915,7 +955,8 @@ Setup for images and cold-device action buttons:
 | `RemoteMessageEvent` / `RemoteMessageAction` | Receive/open payload (presentation fields in [Receive event fields](#receive-event-fields)) |
 | `ComRaidListenerToken` | Opaque token for removing receive listeners |
 | `RemoteDisplayPolicy` | Foreground presentation options for data_only / alert |
-| `ComRaidNotification` | Local notification content, including `pinned` and `pinnedDuration` |
+| `ComRaidNotification` | Local notification content (`id`, `title`, `body`; optional `subtitle`, `sound`, `userInfo`, `actions`, `pinned`, `pinnedDuration`). No `androidChannelId`. |
+| `ComRaidNotificationAction` | Action button on a Local notification (`id`, `text`, optional `icon`) |
 | `ComRaidScheduleRequest` | Local schedule (`notification` + `triggerDate`) |
 | `ComRaidCapabilities` / `ComRaidAuthorizationStatus` | Permission snapshot from `capabilities()` |
 | `ComRaidTimer` | Timer state (`running` / `paused` / `cancelled` / `completed`) |
@@ -989,8 +1030,8 @@ Public `ComRaidError` cases:
 | `notConfigured` | Called before `configure` |
 | `notReady` | Missing Subscription credential or Login required (e.g. `setAttributes`) |
 | `tokenTimeout` | APNs token did not arrive within `tokenWaitTimeout` during `register` (React Native rejects with code `tokenTimeout`) |
-| `invalidIdentifier` | Empty External user ID |
-| `invalidConfiguration(String)` | Blank App ID on `configure` |
+| `invalidIdentifier` | Empty External user ID, or a blank Local notification `id` |
+| `invalidConfiguration(String)` | Blank App ID on `configure`; blank Local notification `title` or `body`; or invalid Local notification `actions` |
 | `triggerMustBeInFuture` | Invalid schedule/timer duration or past trigger |
 | `timerNotFound` | Unknown timer id |
 | `timerNotPaused` | Pause/resume state mismatch |
@@ -1011,13 +1052,16 @@ Mobile HTTP error codes (surfaced via `apiError` when the API returns them):
 React Native / ObjC: configure (including `displayForegroundNotifications`),
 APNs token, `onPushTokenRefresh`, permission (default or explicit option
 strings), register, login/logout, opt-in/out, capabilities,
-schedule/cancel/pendingSchedules, `startTimer` / `pauseTimer` / `resumeTimer` /
+`presentLocalNotification`, schedule/cancel/pendingSchedules, `startTimer` /
+`pauseTimer` / `resumeTimer` /
 `cancelTimer` / `timers`, `removeNotification`, `setDeviceProperties`, Attributes, ACK helpers,
 `getToken`, `getInitialNotification`, `presentNotification`,
 `enrichNotificationRequest` (Notification Service Extension), receive event
 emitter, and remote handle/presentation helpers.
 
-`schedule` and `startTimer` have overloads taking `pinned` and
+`presentLocalNotification` and a `schedule` overload take `actions`
+(`[{id, text, icon?}]`) and optional `sound`. `schedule` and `startTimer` have
+overloads taking `pinned` and
 `pinnedDurationMillis` (0 means the 8 hour default); `startTimer` also takes
 `showCountdown`. Event dictionaries carry `countdownEndsAt` and `pinnedUntil` as
 epoch milliseconds, absent when not set.
