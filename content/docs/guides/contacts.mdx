@@ -91,6 +91,8 @@ Content-Type: application/json
 
 While opted out, Notifications to the Contact are **skipped** with the reason `opted_out`. Only the `push` channel exists today.
 
+Opt-out is the Contact's choice in your product. OS notification permission is a separate Endpoint state: if the person turns notifications off in the phone's Settings, Deliveries to that Endpoint are skipped as `notifications_disabled`, and the Contact is not opted out. See [OS notification permission](/guides/endpoints#os-notification-permission).
+
 ## Category preferences
 
 Preferences let a Contact turn off one kind of Notification, such as marketing, but keep others, such as order updates. Each preference matches a [category](/dashboard/push-setup#set-up-android-notification-categories) slug.

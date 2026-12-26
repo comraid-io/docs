@@ -57,6 +57,8 @@ func application(
 
 When the token changes later, `setAPNsDeviceToken` updates the same registration, so you don't need to register again.
 
+The SDK reports OS notification permission automatically on register, token sync, prompt completion, and foreground when it has changed. See [OS notification permission](/guides/endpoints#os-notification-permission).
+
 **3. Log the user in** after they sign in, with your own user ID (`external_user_id`) and a token from your server. New Projects require the token. See [identity verification](/get-started/authentication#identity-verification).
 
 ```swift
@@ -177,7 +179,7 @@ Reads current notification authorization settings from
 |-----------|------|-------------|
 | — | — | — |
 
-**Returns:** `ComRaidCapabilities` (`authorizationStatus`, `notificationsEnabled`)
+**Returns:** `ComRaidCapabilities` (`authorizationStatus`, `notificationsEnabled`). This local read does not replace automatic permission reporting to ComRaid. See [OS notification permission](/guides/endpoints#os-notification-permission).
 
 ### Identity
 
@@ -1027,7 +1029,9 @@ Direct `RemoteNotificationDisplay` builders stay Swift-only. Prefer the Swift
 
 ## Sessions
 
-The SDK records an app session automatically ([`mobileSubscriptionSession`](/reference/api/mobile/mobileSubscriptionSession), `POST /mobile/subscriptions/{id}/session`) each time the app comes to the foreground after at least ~30 minutes in the background. Sessions update the device's session count and last-seen time, which power Segments such as **Engaged** and **Dormant**. There's no method to call. Android and React Native behave the same way.
+The SDK records an app session automatically ([`mobileSubscriptionSession`](/reference/api/mobile/mobileSubscriptionSession), `POST /mobile/subscriptions/{id}/session`) each time the app comes to the foreground after at least ~30 minutes in the background. Sessions update the Endpoint's session count and last-seen time, which power Segments such as **Engaged** and **Dormant**. There's no method to call. Android and React Native behave the same way.
+
+The SDK also reports OS notification permission automatically: on register and token sync, when the permission prompt completes, and on foreground when permission has changed since the last report. That foreground report is independent of the session debounce, so a Settings toggle is picked up the next time the app opens. See [OS notification permission](/guides/endpoints#os-notification-permission).
 
 ## Diagnostics
 
