@@ -30,6 +30,40 @@ The response shows which keys changed.
 
 To update only Attributes, there's also `PUT /contacts/{external_user_id}/attributes` with the same `attributes` object. It also creates the Contact if needed.
 
+### For many Contacts at once
+
+For a nightly sync, send up to 1,000 Contacts in one request:
+
+```http
+POST https://api.comraid.io/contacts/attributes/bulk
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{
+  "contacts": [
+    { "external_user_id": "user_123", "attributes": { "plan": "premium" } },
+    { "external_user_id": "user_456", "attributes": { "plan": "free", "trial_ends_at": null } }
+  ]
+}
+```
+
+```json
+{
+  "updated_count": 2,
+  "failed_count": 0,
+  "errors": []
+}
+```
+
+- **Check `errors` even on `200`.** Each Contact succeeds or fails on its own, so one bad item doesn't stop the rest. Every error has the item's `index`, `external_user_id`, `code` and `message`.
+- Fix items that failed with `invalid_request` or `attribute_invalid`. Items that failed with `internal_error` can be sent again as they are.
+- Contacts that don't exist yet are created.
+- If a user appears twice, the items are applied in order and the later value wins.
+- Repeating a whole batch is safe.
+- A batch counts as one request towards the [rate limit](/reference/rate-limits).
+
+With the [Node SDK](/sdks/node), call `comraid.attributes.bulkUpsert({ contacts })`.
+
 ### From the app
 
 A logged-in app can set Attributes with the SDK's `setAttributes`, for example `ComRaid.setAttributes({ plan: 'premium' })`. It calls `PUT /mobile/subscriptions/{'{id}'}/attributes`. It only works after `login`, since anonymous devices are rejected.
@@ -50,7 +84,8 @@ Prefer setting Attributes from your server for anything that matters for billing
 | Key length | 1 to 128 characters |
 | Value size | 4 KB, as JSON |
 | Keys per Contact | 200 |
-| Request body | 1 MB (`413 body_too_large` if larger) |
+| Contacts per bulk request | 1,000 |
+| Request body | 1 MB, or 4 MB for a bulk request (`413 body_too_large` if larger) |
 
 ## Attributes vs Properties
 
