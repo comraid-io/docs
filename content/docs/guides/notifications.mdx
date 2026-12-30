@@ -51,7 +51,7 @@ await comraid.push.send({
 });
 ```
 
-Each user receives it on all their active devices. Users who can't receive it, because they have no active device, opted out, or turned off the category, don't get it.
+Each user receives it on all their active devices. Users who can't receive it, because they have no active device, opted out, or turned off the category, don't get it. The create response lists each user in `recipients` with a `delivery_count` and a `status`: `queued`, or `skipped_no_endpoints` when none of their devices could be sent to. ComRaid also records a send issue for them (see [How long results are kept](#how-long-results-are-kept)).
 
 <Callout title="Always send an Idempotency-Key">
 If a request times out and you retry it, the same `Idempotency-Key` makes sure the Notification isn't sent twice. Use a value tied to the event, such as `order_8392_shipped`. See [Authentication](/get-started/authentication#safe-retries-with-idempotency-key).
@@ -166,8 +166,9 @@ Content goes under `content.push`. `title` and `body` are required unless the No
 | `badge` | The iOS app icon badge number. |
 | `thread_id` | Groups related Notifications (iOS thread, Android tag). |
 | `platforms` | `["android"]`, `["ios"]`, or both. Defaults to both. |
-| `countdown` | `{ "ends_at": "…" }`. Live countdown on Android, removed at zero. iOS shows a ticking Live Activity when the app has the ComRaid widget, else an ordinary notification. See [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications). |
+| `countdown` | `{ "ends_at": "…" }`, plus an optional `style` (`top` or `right_side`). Live countdown on Android, removed at zero unless the style is `right_side`. iOS shows a ticking Live Activity when the app has the ComRaid widget, else an ordinary notification. See [Countdown and Pinned Notifications](/guides/countdown-and-pinned-notifications). |
 | `pinned` | `{}` or `{ "until": "…" }`. Asks Android to keep it on screen (best effort). iOS ignores it. |
+| `android_display` | `"sdk"` (default) or `"system"`. With `system`, Google draws a plain Android card while the app is in the background. API only; it does not reach a force-stopped app. See [Let Google show it](#let-google-show-it-android). |
 
 Options next to `content`, at the top level:
 
@@ -176,9 +177,36 @@ Options next to `content`, at the top level:
 | `category` | An active [category](/dashboard/push-setup#set-up-android-notification-categories) slug, such as `orders`. Sets the Android channel and is checked against each Contact's [preferences](/guides/contacts#category-preferences). Leave it out to use the Project's default category. Unknown or inactive categories are rejected. |
 | `data` | Your own key/value data for the app, for example `{ "order_id": "ord_8392" }`. Keys can't start with `cr_`. |
 | `priority` | `high` (default) delivers right away. `normal` lets the phone wait to save battery. |
-| `ttl` | Seconds the provider keeps trying an offline phone. Default `86400` (24 hours). Past that, the Delivery is **skipped** as `ttl_expired`. `0` means try once, right now, with no retry. With a `countdown`, it is capped at the countdown end. |
+| `ttl` | Seconds the provider keeps trying an offline phone. Default `259200` (3 days). Past that, the Delivery is **skipped** as `ttl_expired`. `0` means try once, right now, with no retry. With a `countdown`, it is capped at the countdown end. |
 | `collapse_key` | A newer Notification with the same key replaces the older one on the phone. |
 | `send_at` / `send_at_local` | Schedule it. See [Scheduling](#scheduling) and the [Scheduling guide](/guides/scheduling). |
+
+## Let Google show it (Android)
+
+This is an advanced option, available in the API only. By default the ComRaid SDK draws every Android notification, which gives you action buttons, countdowns, pinned notifications and a delivered report the moment it arrives. Use `android_display: "system"` only if you have a reason to let Google draw the notification itself:
+
+```json
+{ "channel": "push", "title": "Lean inbound", "body": "New lead", "content": { "push": { "android_display": "system" } } }
+```
+
+Tested on a real Android 16 phone:
+
+- **App in the background, phone locked:** Google draws a plain card with the title and body. There is no ticking timer.
+- **Android counts the app as active:** the message is handed to the SDK, which draws it normally, timer included.
+- **App force-stopped:** nothing is shown at all, even with the phone locked. `system` does not deliver to a force-stopped app, and it gives a merely closed app nothing the SDK path lacks.
+
+Limits:
+
+- **Not available with** `actions`, `pinned` or `data_only`. A request that combines them gets a 422.
+- **No delivered report until a tap.** Such a notification shows as unconfirmed until the person taps it, or until the app is open when it arrives. A tap counts as opened and as delivered.
+- **A countdown becomes text.** With a `countdown` the body starts with when it ends, in the person's own time zone: "Ends at 7:00 PM · Everything is 30% off". It does not disappear at that time, and a phone that comes online after it still shows it, so set a `ttl` that fits.
+- **iOS** is not affected: Apple always shows the alert.
+
+For a critical alert, do not rely on the push alone:
+
+- Send an in-app message alongside the push, so the person sees it the next time they open the app.
+- Add a second channel such as SMS or WhatsApp.
+- Ask your users to allow background activity for your app and not to force-stop it.
 
 ## Data-only Notifications
 
@@ -232,9 +260,17 @@ GET https://api.comraid.io/messages/9bc6a840-1f5d-49a7-bd1b-3f0d3a5cf2e7
 Authorization: Bearer cr_sk_...
 ```
 
-The response includes the status, `status_summary` (counts of `sent`, `delivered`, `opened`, `failed`, and `skipped`, plus `action_clicks` per button), and timing. List individual Deliveries, with paging, using [`GET /messages/{id}/deliveries`](/reference/api/messages/listMessageDeliveries).
+The response includes the status, `status_summary` (counts of `sent`, `delivered`, `opened`, `clicked`, `failed`, and `skipped`, plus `action_clicks` per button), and timing. Those totals are stored on the Notification and stay after its Deliveries are removed at 90 days; the per-button, per-platform and failure-reason breakdowns count only the Deliveries still kept. List individual Deliveries, with paging, using [`GET /messages/{id}/deliveries`](/reference/api/messages/listMessageDeliveries).
 
 For a Broadcast, the response to create only has the `message_id` and status `preparing`. Counts appear once ComRaid has built the audience.
+
+### How long results are kept
+
+- **Totals stay.** `sent`, `delivered`, `opened`, `clicked`, `failed` and `skipped` are counters stored on the Notification, and each Contact keeps its own lifetime totals, shown on the Contact in the Dashboard. They are updated as each Delivery changes and are never recounted, so they stay after the Deliveries are gone.
+- **Deliveries are kept 90 days** from when they were created, then deleted. After that, a Delivery no longer appears in [`GET /messages/{id}/deliveries`](/reference/api/messages/listMessageDeliveries) or on the Contact, the per-button, per-platform and failure-reason breakdowns no longer count it, and acknowledging it returns `404`.
+- **Send issues are kept 90 days.** When a Contact can't be reached at send time (opted out, category turned off, no active device, a device on a platform the Notification doesn't target, Identity verification not met, or an External user ID that matches no Contact), ComRaid gets no Delivery for them and records a send issue with the reason instead. Send issues are for debugging who wasn't reached; they are not listed in the API yet.
+
+There is no separate per-Contact recipient record: a Delivery belongs to an Endpoint (one app install), and the Endpoint belongs to the Contact.
 
 ### Notification statuses
 
@@ -254,8 +290,9 @@ For a Broadcast, the response to create only has the `message_id` and status `pr
 |---|---|
 | `queued`, `processing` | Not sent yet. |
 | `sent` | Google or Apple accepted it. |
-| `delivered` | Your app confirmed it arrived. See [Acknowledgements](/guides/acknowledgements). |
+| `delivered` | The SDK confirmed it. On Android that means it was drawn on screen, or deliberately not drawn (a Data-only push, a countdown that had already ended). A push the SDK could not draw, because notifications are off for the app or its channel is switched off, is not reported delivered. A tap also counts. See [Acknowledgements](/guides/acknowledgements). |
 | `opened` | The user tapped it. |
+| **Unconfirmed** | Not a status: the number of `sent` Deliveries that no device has confirmed yet (`sent` minus `delivered`, shown as `unconfirmed` in the Notification summary and in the Dashboard). It is not a failure. The phone may be off, the app force-stopped, or the person may not have opened the app yet. |
 | `failed` | It was tried and couldn't be completed. |
 | `skipped` | Never sent, for example because the Contact opted out, turned off the category, had an Inactive device, or the Notification was cancelled or expired. |
 

@@ -11,23 +11,41 @@ You define categories in the Dashboard. They are Project-wide. Each send can nam
 
 1. Open **Settings → Notification categories**.
 2. Every Project starts with an active default category, `general`.
-3. Click **Add category** when you need separate controls (for example **Orders** and **Promotions**).
+3. Click **Add category** when you need separate controls (for example **Orders** and **Promotions**). Click a category tile to edit it.
 
-| Field | What it does |
+The form has a **General** section (name, description, default, active) and a separate **Android settings** box. The box holds everything Android fixes once a channel exists on a device.
+
+| Android setting | What it does |
 |---|---|
-| **Name** | Shown in Android settings. ComRaid derives the `category` slug from it. |
+| **Android channel ID** | Optional on create, read-only afterwards. See [Reuse a channel your app already creates](#reuse-a-channel-your-app-already-creates). |
 | **Importance** | How interruptive the channel is (heads-up vs quiet). |
-| **Sound / lights / vibration** | Channel defaults on new installs. These apply to Android only. |
-| **Default category** | Used when a send omits `category`. Only one can be default. |
-| **Active** | Sends that use an inactive category are rejected. |
+| **Sound** | **Default** (system sound), **Off** (silent) or **Custom** (the name of a sound in the app's `res/raw`). An unknown custom name falls back to the system sound. |
+| **Lights / vibration** | Channel defaults on new installs. |
+| **Lock-screen visibility** | **Default** (the phone's setting), **Public**, **Private** or **Secret**. |
+| **Badge** | Whether notifications add to the app icon badge. On by default. |
 
 Full Dashboard steps: [Set up push](/dashboard/push-setup#set-up-android-notification-categories).
 
-<Callout type="warn" title="Android locks channel settings on first create">
-Editing sound or importance in ComRaid does not change channels already created on a device. To change them for existing installs, create a new category and switch your sends to it.
+## Android fixes these once the channel exists
+
+On Android 8 and later, creating a channel that already exists only updates its name and description. Importance, sound, lights, vibration, lock-screen visibility and badge never change on a device that already has the channel. Changes only reach new installs and reinstalls.
+
+So when you edit a category, the Android settings start disabled. Tick **I understand changes here won't apply to Android devices that already have the app installed** to enable them. Unticking puts the saved values back, and you can save a new name or description without ticking it. The API has no such lock: it accepts Android setting changes directly.
+
+<Callout type="warn" title="To change settings for existing users, use a new category">
+Create a new category with the settings you want and switch your sends to it. Devices get the new channel the next time the app syncs.
 </Callout>
 
 On Android 8+, the **category's** sound is what plays. A sound on an individual Notification is ignored.
+
+## Reuse a channel your app already creates
+
+If you're moving from another provider, your app may already create its own channels. To keep them (and the settings your users chose), create a category and enter that channel's ID in **Android channel ID**. Sends to the category then use that channel, and Contact preferences per category still apply.
+
+- Leave the field blank to have ComRaid generate an ID.
+- The ID must start with a letter and use only letters, numbers, dots, underscores or hyphens.
+- Two categories in one Project can't share a channel ID. Saving a duplicate fails with `android_channel_id_exists`.
+- The ID can't be changed after you create the category.
 
 ## Send with a category
 

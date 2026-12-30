@@ -121,23 +121,35 @@ Android groups notifications into **channels**. Users can turn each channel on o
 
 Every new Project starts with one active default category, `general`. You only need more if you want users to be able to control kinds of Notifications separately, for example "Orders" and "Promotions".
 
-To add one, click **Add category** and fill in:
+Click **Add category** to open the create page, or click a category tile to open its edit page. The form has two parts.
+
+**General** settings apply on every platform:
 
 | Field | What it does |
 |---|---|
-| **Name** | Shown to users in Android settings. ComRaid derives the `category` slug you use in sends from this name. |
+| **Name** | Shown to users in Android settings. ComRaid derives the `category` slug you use in sends from this name. The slug can't change later. |
 | **Description** | Optional. Shown under the name in Android settings. |
-| **Importance** | Android only. How intrusive the notification is: `none`, `min`, `low`, `default`, `high`, or `max`. Use `high` for heads-up banners. |
-| **Sound** | Android only. Optional. The name of a sound file bundled in your Android app under `res/raw` (for example `chime`). ComRaid stores the name only and doesn't host audio. Leave empty for the system sound. |
-| **Enable lights** | Android only. Ask for the LED light, on devices that have one. |
-| **Vibration** | Android only. **Default**, **Off**, or **Custom pattern**: comma-separated off/on durations in milliseconds, for example `0, 250, 100, 250`. |
 | **Default category** | Used when a send doesn't specify a category. Only one category can be the default. |
 | **Active** | Sends that use an inactive category are rejected. |
 
-{/* screenshot: Add category dialog */}
+**Android settings** sit in their own box. Android fixes them when the app first creates the channel on a device, so later changes only reach new installs:
 
-<Callout type="warn" title="You can't change a channel's sound after it reaches devices">
-Android locks a channel's sound and importance the first time the channel is created on a device. Editing them in ComRaid won't change them on existing installs. To change them, create a new category and switch your sends to it.
+| Field | What it does |
+|---|---|
+| **Android channel ID** | Optional, on create only. Leave blank and ComRaid generates one. Fill it in to reuse a channel your app already creates. No other category in the Project can use the same ID, and it can't be changed after creation. |
+| **Importance** | How intrusive the notification is: `none`, `min`, `low`, `default`, `high`, or `max`. Use `high` for heads-up banners. |
+| **Sound** | **Default** (system sound), **Off** (silent), or **Custom**: the name of a sound file bundled in your Android app under `res/raw` (for example `chime`). ComRaid stores the name only and doesn't host audio. An unknown name falls back to the system sound. |
+| **Enable lights** | Ask for the LED light, on devices that have one. |
+| **Vibration** | **Default**, **Off**, or **Custom pattern**: comma-separated off/on durations in milliseconds, for example `0, 250, 100, 250`. |
+| **Lock-screen visibility** | **Default** (the phone's own setting), **Public**, **Private** (hide the content) or **Secret** (hide the notification). |
+| **Show on the app icon badge** | On by default. Turn it off so notifications in this category don't add to the badge. |
+
+{/* screenshot: Edit category page with the Android settings box */}
+
+When you edit a category, the Android settings start disabled. Tick **I understand changes here won't apply to Android devices that already have the app installed** to change them. Unticking puts the saved values back. You can save the name or description without ticking it.
+
+<Callout type="warn" title="You can't change a channel's settings after it reaches devices">
+Android locks a channel's importance, sound, lights, vibration, lock-screen visibility and badge the first time the channel is created on a device. Editing them in ComRaid only affects new installs and reinstalls. To change them for existing users, create a new category and switch your sends to it.
 </Callout>
 
 On Android 8 and later, the category's sound is the only sound that plays. A sound set on an individual Notification is ignored.

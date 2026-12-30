@@ -1,9 +1,11 @@
 import Image from 'next/image';
 import type {BaseLayoutProps} from 'fumadocs-ui/layouts/shared';
-import {apiBase, appName} from './shared';
+import {appName} from './shared';
 
 export function baseOptions(): BaseLayoutProps {
 	return {
+		// The toggle lives top right (components/mode-toggle.tsx), not in the sidebar.
+		themeSwitch: {enabled: false},
 		nav: {
 			title: (
 				<>
@@ -20,12 +22,6 @@ export function baseOptions(): BaseLayoutProps {
 			),
 		},
 		links: [
-			{
-				type: 'button',
-				text: 'API',
-				url: apiBase,
-				external: true,
-			},
 			{
 				text: 'Privacy',
 				url: '/privacy',

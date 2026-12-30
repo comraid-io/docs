@@ -38,7 +38,7 @@ Every API error returns the same JSON shape. Branch your code on `code`, which i
 
 | Code | Status | What happened | What to do |
 |---|---|---|---|
-| `contact_not_found` | 404 | No Contact with that `external_user_id` in this Project | Create it first with `PUT /contacts/{'{external_user_id}'}`, or check the ID. |
+| `contact_not_found` | 404 | No Contact with that `external_user_id` in this Project (Single send to one ID; list Single sends and Multi-sends skip unknown IDs and list them in `unknown_external_user_ids`) | Create it first with `PUT /contacts/{'{external_user_id}'}`, or check the ID. |
 | `no_active_endpoints` | 422 | The recipients have no device that can receive push | Check the Contact has registered a device and isn't opted out. |
 | `idempotency_conflict` | 409 | You reused an `Idempotency-Key` with a different body | Use a new key for a different request. |
 | `idempotency_in_progress` | 409 | The first request with this key is still running | Wait, then retry with the same key. |

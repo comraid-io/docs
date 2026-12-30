@@ -1,0 +1,72 @@
+---
+title: Notification channels (Android)
+description: The default ComRaid channel on Android, how to set its importance and sound, and how Dashboard categories add extra channels.
+---
+
+On Android 8 and later every notification belongs to a **channel**. The channel decides whether a notification shows as a heads-up banner, makes a sound, or arrives quietly. ComRaid uses two kinds of channel:
+
+- The **default channel**, which every app has. You define it in your app.
+- **Category channels**, one per [notification category](/guides/categories) you create in the Dashboard.
+
+## The default channel
+
+A notification the SDK draws with no category goes to the default channel. Its id is `comraid.general` and its name is **General**, unless you change them.
+
+The default channel is created at **high importance**, so ComRaid notifications show as heads-up banners with no extra setup.
+
+<Callout type="warn" title="Only new installs get the new default">
+Android fixes a channel's importance and sound the first time it is created, and an app cannot raise them afterwards. Installs that already have `comraid.general` keep the importance it was created with. To change the default for existing users, send through a new category (a new channel) instead. Set the importance and sound before you release.
+</Callout>
+
+Keep the channel id stable. Users' own channel settings, such as muting, are stored against the id and survive app updates only while the id stays the same.
+
+## Set the importance and sound
+
+### Expo (config plugin)
+
+```json
+{
+  "expo": {
+    "plugins": [
+      [
+        "@comraid/react-native",
+        {
+          "android": {
+            "defaultChannelImportance": "default",
+            "defaultChannelSound": "none"
+          }
+        }
+      ]
+    ]
+  }
+}
+```
+
+Run `npx expo prebuild` after changing them.
+
+| Option | Values | Default |
+|---|---|---|
+| `defaultChannelImportance` | `min`, `low`, `default`, `high` | `high` (heads-up) |
+| `defaultChannelSound` | `default` (system sound), `none` (silent), or the name of a file in `res/raw` without its extension | `default` |
+
+The plugin rejects any other importance. A raw sound name that is not found in `res/raw` falls back to the system sound.
+
+### Native Android
+
+Set the same two values on the configuration builder:
+
+```kotlin
+ComRaid.configure(
+  this,
+  ComRaidConfiguration.Builder("cr_app_...", R.drawable.ic_notification)
+    .defaultChannelImportance("default")
+    .defaultChannelSound("none")
+    .build()
+)
+```
+
+## Dashboard categories add channels
+
+A [category](/guides/categories) creates an extra channel on the device. It does **not** replace the default channel. Use categories when you want different controls, for example a quieter channel for marketing, while everything else keeps using the default.
+
+The default channel is defined only in your app (plugin or builder). The Dashboard's **Default category** setting decides which category a send uses when it omits `category`. It does not change the default channel, and the mobile sync no longer sends an `is_default` flag.

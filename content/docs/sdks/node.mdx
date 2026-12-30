@@ -278,7 +278,7 @@ Data-only Notifications.
 
 | Field | Shape | Android | iOS |
 |-------|-------|---------|-----|
-| `content.countdown` | `{ ends_at: string }` | Live countdown, removed at zero | Live Activity on iOS 17.2+ when the app has the ComRaid widget, else ordinary notification |
+| `content.countdown` | `{ ends_at: string; style?: "top" \| "right_side" }` | Live countdown, removed at zero (`right_side` leaves it at 00:00) | Live Activity on iOS 17.2+ when the app has the ComRaid widget, else ordinary notification |
 | `content.pinned` | `{ until?: string }` | Best effort; Android 14+ usually lets the user swipe it away | Ignored |
 
 ```js
@@ -358,7 +358,9 @@ await comraid.push.send({
 `preparing`, `processing`, `completed`, `failed`, `cancelled`. A `completed` Message
 can still report failed and skipped counts. A Notification reaches many Contacts;
 each Contact's copy is a Delivery (`deliveries` / `status_summary`). Delivery
-outcomes include `sent`, `delivered`, `opened`, `failed`, and `skipped`.
+outcomes include `sent`, `delivered`, `opened`, `failed`, and `skipped`. The
+`status_summary` totals are stored on the Message and stay after its Deliveries
+are deleted at 90 days (see [How long results are kept](/guides/notifications#how-long-results-are-kept)).
 
 #### `comraid.push.cancel(messageId, options?)` → OpenAPI [`cancelMessage`](/reference/api/messages/cancelMessage)
 

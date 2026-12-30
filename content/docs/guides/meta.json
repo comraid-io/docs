@@ -10,14 +10,17 @@
     "live-activities",
     "scheduling",
     "categories",
+    "android-notification-channels",
     "identity-verification",
     "deep-linking",
     "local-notifications",
     "ios-images-and-action-buttons",
     "segments",
+    "replacing-fcm-topics",
     "acknowledgements",
     "best-practices",
     "sdk-diagnostics-privacy",
+    "emulators-and-simulators",
     "troubleshooting"
   ]
 }

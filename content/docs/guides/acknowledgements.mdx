@@ -79,6 +79,7 @@ Content-Type: application/json
 | `400` | Unknown `action_id`. |
 | `401` | Missing or wrong attribution token. |
 | `409` | The Delivery was `skipped` or `failed`, so it can't be acknowledged. |
+| `404` | No such Delivery. Deliveries are deleted 90 days after they were created, so a very late ack also gets `404`. |
 | `410` | More than 30 days since the Delivery was sent, or the Project was deleted. |
 
 Only the first button click on a Delivery is recorded. Later clicks don't change it. The SDKs don't retry `4xx` responses.

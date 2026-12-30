@@ -65,7 +65,7 @@ await comraid.push.send({
 
 | Field | Shape | Rules |
 |---|---|---|
-| `countdown` | `{ "ends_at": "<RFC3339>" }` | `ends_at` is required, after the send time and at most 24 hours after it |
+| `countdown` | `{ "ends_at": "<RFC3339>", "style": "top" \| "right_side" }` | `ends_at` is required, after the send time and at most 24 hours after it. `style` is optional and defaults to `top` (see [Countdown style](#countdown-style)) |
 | `pinned` | `{ "until": "<RFC3339>" }` or `{}` | `{}` pins for 8 hours from the send time. `until` is after the send time and at most 24 hours after it |
 
 The **send time** is `send_at` when you schedule, otherwise now. A request that breaks a rule is rejected with a validation error.
@@ -76,6 +76,19 @@ The **send time** is `send_at` when you schedule, otherwise now. A request that 
 - **Drafts:** the times are checked again when you send the Draft. A Draft whose times are no longer valid is rejected.
 
 If a Notification reaches an Android device after its countdown has ended, the SDK acknowledges it as delivered but does not show it.
+
+## Countdown style
+
+By default (`top`) the timer ticks in the notification header and the notification goes at zero. Set `style: "right_side"` to put the timer to the right of the title and body. It then **stays at `00:00`** until the person taps it or swipes it away, so a message like "Sale ends" is still readable after the countdown is over.
+
+```json
+{ "countdown": { "ends_at": "2026-12-10T18:00:00Z", "style": "right_side" } }
+```
+
+- **Android:** the timer is drawn by the SDK, so it needs an SDK that supports the style. Older SDKs show the `top` style. A pinned Notification keeps its time limit after zero. A notification with `right_side` shows no image, because the layout uses the whole width. On Android 6 nothing can tick, so the end time is written in the text.
+- **iOS:** the Live Activity uses the same layout and also rests at `00:00`. It needs the ComRaid widget, like the countdown itself.
+- **Dashboard:** choose **Countdown style** under Countdown in the composer.
+- An unknown `style` is rejected with a validation error. A `style` without a countdown does nothing.
 
 ## Countdown on iOS
 
