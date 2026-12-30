@@ -32,8 +32,6 @@ Add the config plugin to `app.json`, then run `npx expo prebuild`. You still pas
           "android": {
             "defaultChannelId": "general",
             "defaultChannelName": "General",
-            "defaultChannelImportance": "high",
-            "defaultChannelSound": "default",
             "smallIconResourceName": "ic_notification",
             "defaultNotificationColor": "#111827"
           },
@@ -52,6 +50,7 @@ Add the config plugin to `app.json`, then run `npx expo prebuild`. You still pas
 The plugin sets up everything native for you:
 
 - **Android:** adds the [JitPack](https://jitpack.io/#comraid-io/comraid-android) repository the SDK is downloaded from, adds Firebase Messaging from your `googleServicesFile`, registers `com.comraid.android.internal.ComraidMessagingService` (set `android.includeMessagingService: false` only if you subclass it), declares the `POST_NOTIFICATIONS` permission, and sets the default channel, icon, and colour.
+- **Android, optional:** set `android.smallIcon` to a PNG path relative to the project root, and `npx expo prebuild` generates the notification icon in every density. Use a white shape on a transparent background. Without it, the plugin uses the drawable named in `android.smallIconResourceName`, default `ic_launcher`.
 - **iOS:** forwards the APNs token and notification events (no AppDelegate edits), adds the `remote-notification` background mode, and sets `aps-environment` when you give `ios.apnsEnvironment`.
 - **iOS, optional:** with `ios.storageSuiteName` and `ios.notificationServiceExtension: true`, adds the App Group and a Notification Service Extension for images, reliable action buttons, and delivery tracking. See [Images and action buttons (iOS)](/guides/ios-images-and-action-buttons).
 
