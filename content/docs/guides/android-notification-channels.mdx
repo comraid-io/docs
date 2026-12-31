@@ -1,0 +1,23 @@
+---
+title: Notification channels (Android)
+description: The default ComRaid channel on Android, how it behaves, and how Dashboard categories add extra channels.
+---
+
+On Android 8 and later every notification belongs to a **channel**. The channel decides whether a notification shows as a heads-up banner, makes a sound, or arrives quietly. ComRaid uses two kinds of channel:
+
+- The **default channel**, which every app has. You define it in your app.
+- **Category channels**, one per [notification category](/guides/categories) you create in the Dashboard.
+
+## The default channel
+
+A notification the SDK draws with no category goes to the default channel. Its id is `comraid.general` and its name is **General**, unless you change them.
+
+The default channel is created at Android's **default importance**: notifications make a sound but do not show as heads-up banners. Android SDK `v0.3.0` has no option to change its importance or sound. For banners, create a [category](/guides/categories) with **High** importance and send with it.
+
+Keep the channel id stable. Users' own channel settings, such as muting, are stored against the id and survive app updates only while the id stays the same.
+
+## Dashboard categories add channels
+
+A [category](/guides/categories) creates an extra channel on the device. It does **not** replace the default channel. Use categories when you want different controls, for example a quieter channel for marketing, while everything else keeps using the default.
+
+The default channel's id and name are set only in your app (`defaultChannelId` and `defaultChannelName`, in the plugin or `ComRaidConfiguration`). The Dashboard's **Default category** setting decides which category a send uses when it omits `category`. It does not change the default channel, and the mobile sync no longer sends an `is_default` flag.

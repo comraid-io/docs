@@ -18,7 +18,7 @@ On Android, only one messaging service can receive push. ComRaid registers its o
 5. **Don't forward** messages from RNFirebase or `expo-notifications` into ComRaid. The SDK receives them directly.
 6. **Test** on a real phone with a [Test send](/dashboard/test-devices), with the app in the foreground, in the background, and closed.
 
-Moving your audience from OneSignal instead? See [Migrate from OneSignal](/get-started/migrate-from-onesignal).
+Importing an existing push audience from a CSV? See [Import contacts](/dashboard/import-contacts).
 
 ## Replace the calls
 
@@ -134,6 +134,10 @@ ComRaid.onMessage((message) => {
   });
 });
 ```
+
+## Topics
+
+RNFirebase / FCM `subscribeToTopic` has no ComRaid equivalent by that name. See [Replacing FCM topics](/guides/replacing-fcm-topics).
 
 ## Next
 

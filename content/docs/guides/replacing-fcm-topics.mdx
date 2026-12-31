@@ -1,0 +1,173 @@
+---
+title: Replacing FCM topics
+description: Model an FCM topic as a Contact Attribute and Segment, then send with a Broadcast.
+---
+
+ComRaid has no FCM-style topics. The same pattern is a boolean [Attribute](/guides/contact-attributes) on the Contact (for example `topic_sports = true`), a [Segment](/guides/segments) whose rule matches that Attribute, and a [Broadcast](/guides/notifications#send-to-a-segment-or-everyone) to that Segment.
+
+Use the naming convention `topic_<name>` so topic flags stay separate from profile data such as `plan` or `country`.
+
+## Map FCM calls to ComRaid
+
+| FCM | ComRaid |
+|---|---|
+| `subscribeToTopic("sports")` | Set Attribute `topic_sports: true` on the Contact (app `setAttributes` after Login, or your server) |
+| `unsubscribeFromTopic("sports")` | Set `topic_sports: false`, or clear it with `null` |
+| Send to `/topics/sports` | Create a Segment with rule `topic_sports eq true`, then **Broadcast** to that Segment |
+
+Attributes are per Contact, not per device. A Contact with several Endpoints is either in the topic Segment or not.
+
+## Subscribe from the app
+
+After [Login](/sdks/react-native#identity), set the Attribute with the React Native SDK. [Android](/sdks/android) and [iOS](/sdks/ios) expose the same `setAttributes` API:
+
+```ts
+import { ComRaid } from '@comraid/react-native';
+
+await ComRaid.login('user_123', jwtFromYourBackend);
+await ComRaid.setAttributes({ topic_sports: true });
+```
+
+`setAttributes` only works after Login. Anonymous devices are rejected. If the user hasn't signed in yet, set the Attribute from your backend once you know their `external_user_id` (next section), or wait until Login and then set it on the device.
+
+Setting an Attribute on a Contact alone does not deliver push. The device still needs an Endpoint tied to that Contact through Login (or your usual identity flow). FCM's device-only topic subscribe has no anonymous equivalent here — give each subscriber an `external_user_id` before you rely on topic Broadcasts.
+
+{/* copy-check: /mobile/subscriptions/{'{id}'}/attributes */}
+
+## Subscribe from your backend
+
+Prefer the server when the decision isn't made in the app, or when you already know the Contact's `external_user_id` before the device has logged in.
+
+With [`@comraid/node`](/sdks/node):
+
+```js
+import { ComRaid } from "@comraid/node";
+
+const comraid = new ComRaid({ apiKey: process.env.COMRAID_API_KEY });
+
+await comraid.attributes.upsert("user_123", {
+  attributes: { topic_sports: true },
+});
+```
+
+Or with HTTP:
+
+```http
+PUT https://api.comraid.io/contacts/user_123/attributes
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{
+  "attributes": {
+    "topic_sports": true
+  }
+}
+```
+
+This creates the Contact if needed. See [Contact attributes](/guides/contact-attributes). Until that Contact has an active Endpoint (after Login on a device), a Broadcast to the topic Segment won't reach a phone.
+
+## Create the topic audience
+
+Save a Segment once with a rule on the Attribute. Membership is worked out at send time.
+
+```http
+POST https://api.comraid.io/segments
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{
+  "name": "Topic: sports",
+  "description": "Contacts subscribed to topic_sports",
+  "rules": {
+    "operator": "and",
+    "conditions": [
+      {
+        "field": "contact_attribute",
+        "key": "topic_sports",
+        "op": "eq",
+        "value": true
+      }
+    ]
+  }
+}
+```
+
+You can also build the same rule in the [Dashboard](/dashboard/segments). Keep one Segment per topic so each send is a single Broadcast.
+
+## Send to the topic
+
+Broadcast to the Segment from your server or the Dashboard.
+
+With `@comraid/node`:
+
+```js
+await comraid.push.broadcast({
+  targeting: { segment_id: "b2f4c1a0-3d5e-4a71-9c2b-8e0f1d2a3b4c" },
+  content: { title: "Match update", body: "Kick-off in 10 minutes." },
+  idempotencyKey: comraid.createIdempotencyKey(),
+});
+```
+
+With HTTP:
+
+```http
+POST https://api.comraid.io/messages
+Authorization: Bearer cr_sk_...
+Idempotency-Key: sports_kickoff_2026_03_09
+Content-Type: application/json
+
+{
+  "channel": "push",
+  "targeting": { "segment_id": "b2f4c1a0-3d5e-4a71-9c2b-8e0f1d2a3b4c" },
+  "content": {
+    "push": {
+      "title": "Match update",
+      "body": "Kick-off in 10 minutes."
+    }
+  }
+}
+```
+
+In the [Dashboard](/dashboard/push), open **Push** → **New notification**, choose that Segment under **Audience**, then send or schedule. Full send options: [Notifications](/guides/notifications).
+
+## Unsubscribe
+
+Set the Attribute to `false`, or clear it with `null` (keys sent as `null` are removed):
+
+```ts
+await ComRaid.setAttributes({ topic_sports: false });
+// or: await ComRaid.setAttributes({ topic_sports: null });
+```
+
+From the server with `@comraid/node`:
+
+```js
+await comraid.attributes.upsert("user_123", {
+  attributes: { topic_sports: false },
+});
+```
+
+Or with HTTP:
+
+```http
+PUT https://api.comraid.io/contacts/user_123/attributes
+Authorization: Bearer cr_sk_...
+Content-Type: application/json
+
+{
+  "attributes": {
+    "topic_sports": false
+  }
+}
+```
+
+Either way, the Contact no longer matches `topic_sports eq true` on the next Broadcast.
+
+## Reference
+
+- [Contact attributes](/guides/contact-attributes) — keys, types, merge, and clear with `null`
+- [Segments](/guides/segments) — rules and built-in Segments
+- [Notifications](/guides/notifications) — Broadcast targeting
+- [Node SDK](/sdks/node) — `attributes.upsert`, `push.broadcast`
+- [React Native SDK](/sdks/react-native) — `setAttributes` after Login
+- [Android SDK](/sdks/android) / [iOS SDK](/sdks/ios) — native `setAttributes`
