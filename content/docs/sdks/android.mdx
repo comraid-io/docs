@@ -169,7 +169,7 @@ permission, register, schedule, or ACKs. No network I/O runs on the calling thre
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `context` | `Context` | Any context; the SDK keeps `applicationContext`. |
-| `configuration` | `ComRaidConfiguration` | `appId` (`cr_app_…`), optional `apiBaseUrl`, channel defaults (including `defaultChannelImportance`, default `high`, and `defaultChannelSound`, see [Notification channels](/guides/android-notification-channels)), `smallIconResourceId`, optional `accentColor`. |
+| `configuration` | `ComRaidConfiguration` | `appId` (`cr_app_…`), optional `apiBaseUrl`, `defaultChannelId` and `defaultChannelName` (see [Notification channels](/guides/android-notification-channels)), `smallIconResourceId`, optional `accentColor`. |
 
 **Returns:** `Unit`. Throws if `appId` is blank.
 
@@ -284,6 +284,19 @@ surfaces open listeners / initial notification.
 | `coldStart` | `Boolean` | When true, stash for `getInitialNotification`. |
 
 **Returns:** Parsed event, or null when no ComRaid payload is present.
+
+#### Message and token listeners
+
+Add listeners after `configure`. Adding the same listener twice does nothing. Keep a reference to it so you can remove it later.
+
+| Add | Remove | Called when |
+|-----|--------|-------------|
+| `addForegroundMessageListener(listener)` | `removeForegroundMessageListener(listener)` | A push arrives while the app is in front. |
+| `addBackgroundMessageListener(listener)` | `removeBackgroundMessageListener(listener)` | A push arrives while the app is not in front. |
+| `addNotificationOpenedListener(listener)` | `removeNotificationOpenedListener(listener)` | Someone taps a notification or one of its action buttons. Route `deepLink` here; the SDK never opens links. |
+| `addTokenRefreshListener(listener)` | `removeTokenRefreshListener(listener)` | The push token changes. |
+
+The first three take a `RemoteMessageListener` and receive a `RemoteMessageEvent` (see [Receive event fields](#receive-event-fields)). The last takes a `TokenRefreshListener`.
 
 #### `presentNotification(event: RemoteMessageEvent)` / `presentNotification(data: Map<String, String>)`
 
