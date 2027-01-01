@@ -838,6 +838,23 @@ Mobile HTTP error codes (inside `ApiError` when the API returns them):
 | `unauthorized` | 401 | Missing or mismatched Subscription credential, or credential-less Endpoint. |
 | `subscription_inactive` | 409 | Login, opt-out/in, token, Attributes, or session on an Inactive Subscription. |
 
+## Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| No token, or `register()` fails | Your app needs its own `google-services.json` with this app's package name, and the Google services Gradle plugin applied. Test on a device or emulator with Google Play services. |
+| Nothing shows on Android 13 or later | The user must grant the notification permission. Check `capabilities().notificationsEnabled`, and the app's notification settings on the phone. |
+| Pushes never arrive, or arrive but nothing is drawn | `ComraidMessagingService` (or your subclass) must be the only `FirebaseMessagingService` in the manifest. A subclass must call `super.onMessageReceived(message)`. |
+| It shows, but with no banner | Without a category it uses the default channel, which makes a sound but shows no banner. Send with a category set to **High** importance. See [notification channels](/guides/android-notification-channels). |
+| A changed channel sound or importance is ignored | Android fixes these when the channel is first created on a phone. Use a new category, or reinstall the app. |
+| A Data-only Notification shows nothing | That is expected. Handle it in your receive listeners, and call `presentNotification` to show it. |
+| Tapping does not open a screen | The SDK never opens links. Read `deepLink` in `addNotificationOpenedListener` and route it yourself. See [deep linking](/guides/deep-linking). |
+| A Live update does not appear | It needs the notification permission. A promoted live update also depends on Android 16 or later and the user's settings. |
+| An In-app message does not appear | It shows on the next time the app comes to the front, at most one each time. Check `isInAppMessagesPaused()`, and whether you set your own presenter, which then has to draw it. |
+| Problems only in release builds | The SDK ships its own R8 rules, so you normally add none. Check that your rules do not strip your messaging service subclass or listeners. |
+
+See also the general [troubleshooting guide](/guides/troubleshooting).
+
 ## Notes
 
 - Wire field is `external_user_id` (never the legacy OneSignal CSV header name).
