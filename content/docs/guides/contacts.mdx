@@ -70,7 +70,7 @@ When the app calls `login(userId)`:
 - If no Contact has that ID yet, the anonymous Contact gets the ID.
 - If a Contact already has that ID (for example one your server created), the anonymous Contact is merged into it. Where both have the same Attribute, the existing Contact's value wins.
 
-On `logout`, the phone goes back to being anonymous. The Contact and its history stay.
+On `logout`, the phone goes back to being anonymous. The Contact and its history stay. To do this from your server, for example when you close an account, see [Logout and offboarding](/guides/logout-and-offboarding).
 
 ## Opt a Contact out of push
 

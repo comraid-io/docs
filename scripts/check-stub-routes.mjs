@@ -32,6 +32,7 @@ const required = [
 	{url: '/guides/contacts', file: 'guides/contacts.mdx'},
 	{url: '/guides/contact-attributes', file: 'guides/contact-attributes.mdx'},
 	{url: '/guides/endpoints', file: 'guides/endpoints.mdx'},
+	{url: '/guides/logout-and-offboarding', file: 'guides/logout-and-offboarding.mdx'},
 	{url: '/guides/notifications', file: 'guides/notifications.mdx'},
 	{url: '/guides/scheduling', file: 'guides/scheduling.mdx'},
 	{url: '/guides/categories', file: 'guides/categories.mdx'},

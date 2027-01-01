@@ -1,0 +1,71 @@
+---
+title: Logout and offboarding
+description: Stop a phone from receiving someone's Notifications, from the app at logout or from your server when you cut off their access.
+---
+
+There are two ways to stop a phone from receiving a person's Notifications. Use both: they cover different moments.
+
+| When | Use |
+|---|---|
+| The user taps **Log out** in your app | `ComRaid.logout()` in the app |
+| You delete, suspend or offboard an account | Deactivate the devices from your server |
+| You revoke a user's sessions, for example after a password change | Deactivate the devices from your server |
+
+Both make the phone's [Endpoint](/guides/endpoints) **Inactive**. The Contact, their Attributes and their Message history stay.
+
+## Log out in the app
+
+```ts
+await ComRaid.logout();
+```
+
+The phone stops receiving that user's Notifications and registers again as an anonymous device, ready for the next person to log in. See [Android](/sdks/android), [iOS](/sdks/ios) or [React Native](/sdks/react-native).
+
+`logout` needs the network. If the app can't reach ComRaid, or never runs again after you close the account, the phone stays linked to that user. That's why offboarding belongs on your server.
+
+## Deactivate a user's devices from your server
+
+```bash
+curl -X DELETE https://api.comraid.io/contacts/user_123/endpoints \
+  -H "Authorization: Bearer cr_sk_..."
+```
+
+```json
+{
+  "external_user_id": "user_123",
+  "deactivated": 2
+}
+```
+
+With the [Node SDK](/sdks/node):
+
+```js
+const { deactivated } = await comraid.contacts.endpoints.deactivateAll("user_123");
+```
+
+- `deactivated` is how many devices this call switched off.
+- Repeating the call is safe. It returns `deactivated: 0`.
+- An unknown `external_user_id` returns `404 not_found`.
+- Notifications that are scheduled or still being sent skip these devices too. One already handed to Google or Apple can still arrive.
+
+To switch off one device only, use [`DELETE /endpoints/{'{endpoint_id}'}`](/guides/endpoints#deactivate-a-device).
+
+### Sign the user out of your app too
+
+Deactivating devices doesn't sign anyone out of your app. If the app registers and logs the same user in again, the phone starts receiving their Notifications again. Revoke the session in your own backend first, then deactivate the devices.
+
+### What the app sees next
+
+The phone's old registration no longer works, so SDK calls such as `login` and `logout` fail until the app calls `register` again. When your app finds that its session was revoked:
+
+1. Show your signed-out screen.
+2. Call `register`. The phone gets a fresh, anonymous registration.
+3. Call `login` when someone signs in.
+
+## Check that it worked
+
+Open the Contact in the Dashboard: their devices show as **Inactive**. From your server, [list the Contact's devices](/guides/endpoints#list-a-contacts-devices) and check that `is_active` is `false`.
+
+## Reference
+
+Every field and response: [API reference](/reference/api).
