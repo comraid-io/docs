@@ -669,6 +669,20 @@ void ComRaid.getInitialNotification().then(message => {
 See [Notification attribution](/reference/notification-attribution) and the
 [Android](/sdks/android) / [iOS](/sdks/ios) SDK pages for payload details.
 
+## Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| Push does not work in Expo Go | Expo Go is not supported. Make a [development build](https://docs.expo.dev/develop/development-builds/introduction/) with `expo-dev-client`, or a production build. |
+| The native module is not found, or a config change has no effect | Rebuild the app. With Expo, run `npx expo prebuild --clean` and build again; reloading JavaScript is not enough. The New Architecture must be on. |
+| No token on iPhone | Call `requestNotificationPermission()` before `register()`. Set `ios.apnsEnvironment` in the plugin so `aps-environment` is added, and test on an iPhone. |
+| No token on Android | `android.googleServicesFile` must point to a `google-services.json` that lists your package name. |
+| Nothing shows | Check `getCapabilities()`: `notificationsEnabled` and `authorizationStatus`. |
+| A Data-only Notification shows nothing | That is expected. Handle it in `onMessage` and `setBackgroundMessageHandler` (registered in your entry file), and call `presentNotification` to show it. |
+| A Live activity or In-app message does not appear | See the [Android](/sdks/android#troubleshooting) and [iOS](/sdks/ios#troubleshooting) rows: React Native uses the native SDKs for both. On iPhone, a Live activity also needs `ios.liveActivityWidget` or your own widget. |
+
+See also the general [troubleshooting guide](/guides/troubleshooting).
+
 ## Diagnostics
 
 On Android the native ComRaid SDK collects aggregated failure diagnostics. See [SDK diagnostics data](/reference/sdk-diagnostics) and [SDK diagnostics and privacy](/guides/sdk-diagnostics-privacy). iOS follows.

@@ -1013,6 +1013,21 @@ Mobile HTTP error codes (surfaced via `apiError` when the API returns them):
 | `unauthorized` | 401 | Missing or mismatched Subscription credential, or credential-less Endpoint. |
 | `subscription_inactive` | 409 | Login, opt-out/in, token, Attributes, or session on an Inactive Subscription. |
 
+## Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| `register()` throws `tokenTimeout` | Ask for permission first, and forward the token with `setAPNsDeviceToken` from your app delegate. Check the **Push Notifications** capability. The Simulator may never give a token, so test on an iPhone. |
+| Sent, but nothing arrives | The app's `aps-environment` and the token's environment must match: development builds use sandbox, Ad Hoc, TestFlight and App Store builds use production. The SDK detects this unless you set `apnsEnvironment`. |
+| Nothing shows at all | Check `capabilities().notificationsEnabled` and the app's notification settings on the phone. |
+| No image, or no delivered count while the app is closed | Add a [Notification Service Extension](/guides/ios-images-and-action-buttons). It must share an App Group with the app. |
+| A tap is not counted as opened, or a link does not open | Pass the response to `handleNotificationResponse`, and route `deepLink` in your opened listener. See [deep linking](/guides/deep-linking). |
+| A Live activity does not update | It needs iOS 16.2 or later, `NSSupportsLiveActivities`, a Widget Extension, `pushType: .token`, a logged-in Contact and a call to `trackActivity`. See [Live activities](/guides/live-activities). |
+| An In-app message does not appear | It shows on the next time the app comes to the foreground, at most one each time. Check whether you paused In-app messages or set your own presenter. |
+| Swift Package Manager cannot find a product | Add the package at a released version and select the `ComRaid` product for your app. Extensions and widgets need their own products, as described under [Install](#install). |
+
+See also the general [troubleshooting guide](/guides/troubleshooting).
+
 ## Objective-C bridge
 
 `ComRaidObjCBridge` (`@objc(ComraidBridge)`) exposes the mobile host surface for

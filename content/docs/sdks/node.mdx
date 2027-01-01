@@ -685,6 +685,18 @@ try {
 }
 ```
 
+## Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| `401` or `403` on every call | Use a secret API key (`cr_sk_…`), not the App ID. A key belongs to one Project, so check you are using the right Project's key. |
+| `require("@comraid/node")` fails | Use Node 20.19 or later on version 20, or 22.12 or later. |
+| Login fails with a JWT error | The token must be signed with RS256, carry the `kid` of an uploaded public key, and expire within 10 minutes. See [identity verification](/guides/identity-verification). |
+| `429` responses | You are over a [rate limit](/reference/rate-limits). The client retries safe requests; add an `idempotencyKey` so a `POST` can be retried too. |
+| Finding out why a call failed | Catch `ComRaidError` and log `status`, `code` and `requestId`. See [Errors](#errors). |
+
+See also the general [troubleshooting guide](/guides/troubleshooting).
+
 ## Not wrapped
 
 These public OpenAPI `operationId`s have **no** dedicated helper. Call them with
