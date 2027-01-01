@@ -1,0 +1,36 @@
+---
+title: FAQ
+description: Short answers about setup, delivery, identity verification and plans, with links to the full guides.
+---
+
+## Why didn't my push arrive?
+
+Open the Notification in the Dashboard and check whether it was sent, delivered or failed. The usual causes are a different Project from the one the app registered with, a muted category, a `data_only` send, or an iOS token from the wrong environment. See [Troubleshooting](/guides/troubleshooting#push-shows-as-sent-but-never-appears).
+
+## Why doesn't my device get a token?
+
+Check the App ID, the Project's push credentials and the notification permission. Expo Go does not support push, so use a development build. See [Troubleshooting](/guides/troubleshooting#the-device-never-gets-a-token--never-registers).
+
+## What is the difference between sandbox and production on iOS?
+
+Apple issues different tokens to development builds (sandbox) and to TestFlight and App Store builds (production). The token's environment must match the build. The SDKs detect it. See [Push providers](/get-started/push-providers#sandbox-and-production-on-ios).
+
+## Why does login fail with identity verification?
+
+Check that the token is signed with RS256, names a `kid` you uploaded, has `aud=comraid:identity`, and expires no more than 10 minutes after it was issued. See [Identity verification](/guides/identity-verification).
+
+## Why is the delivered count near zero?
+
+On iOS, notifications that arrive in the background need a Notification Service Extension to be acknowledged. Test sends without delivery IDs are not acknowledged. See [Acknowledgements](/guides/acknowledgements).
+
+## How are subscribers counted?
+
+A subscriber is a unique Contact you message during the calendar month. Contacts you don't message don't count, and repeated messages or several devices for one Contact don't add to the count. It is counted per Project and added up across your organization. See [pricing](https://comraid.io/pricing).
+
+## What plans are there, and what happens over the limit?
+
+Free includes 1,000 subscribers, Startup 20,000 and Business 100,000. Enterprise is custom. Every plan charges $0.006 per additional subscriber. Current prices are on the [pricing page](https://comraid.io/pricing).
+
+## Still stuck?
+
+Email [hello@comraid.io](mailto:hello@comraid.io) with your platform, SDK version and what you see.

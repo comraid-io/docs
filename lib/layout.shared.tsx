@@ -26,6 +26,11 @@ export function baseOptions(): BaseLayoutProps {
 				text: 'Privacy',
 				url: '/privacy',
 			},
+			{
+				text: 'hello@comraid.io',
+				url: 'mailto:hello@comraid.io',
+				external: true,
+			},
 		],
 	};
 }
