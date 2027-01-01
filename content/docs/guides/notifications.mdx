@@ -235,6 +235,7 @@ A **data-only** Notification shows nothing on its own. It wakes your app with `d
 - `priority` defaults to `normal`, because Android deprioritizes apps whose high-priority pushes show nothing. Set `high` only if it must arrive immediately.
 - Delivery is best-effort: a force-stopped Android app, or iOS deciding not to wake your app, can delay or drop it. See [Migrate from RNFirebase](/get-started/migrate-from-rnfirebase#limits-to-plan-for).
 - The Dashboard composer can't create data-only Notifications.
+- For other pushes that arrive while the app is open, see [Notifications while the app is open](/guides/foreground-notifications).
 
 ## Scheduling
 

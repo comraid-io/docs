@@ -162,8 +162,9 @@ ComRaid.setBackgroundMessageHandler(async (message) => {
   // data-only or background receive
 });
 
+// Runs only while the app is open. Once you add it, you decide what to show.
 ComRaid.onMessage((message) => {
-  // foreground; sender data keys in message.data
+  // sender data keys in message.data
 });
 
 ComRaid.onNotificationOpenedApp((message) => {
@@ -177,6 +178,8 @@ ComRaid.onTokenRefresh((token) => {});
 
 await ComRaid.presentNotification(message); // optional local tray + actions
 ```
+
+Once you add `onMessage`, pushes no longer show by themselves while the app is open. See [Notifications while the app is open](/guides/foreground-notifications).
 
 ### Receive event fields
 
@@ -257,7 +260,7 @@ native SDKs. Does not register a Subscription — call
 |-----------|------|----------|-------------|
 | `options.appId` | `string` | yes | Publishable App ID (`cr_app_…`) |
 | `options.apiBaseURL` | `string` | no | API base; native default `https://api.comraid.io` |
-| `options.displayForegroundNotifications` | `boolean` | no | Default true: SDK shows non–data-only alerts in the foreground. Set false to handle alerts only via `onMessage` |
+| `options.displayForegroundNotifications` | `boolean` | no | Left out: non–data-only alerts show in the foreground unless you have an `onMessage` handler, which then decides. `true` always shows them; `false` never does. See [Notifications while the app is open](/guides/foreground-notifications) |
 | `options.android.defaultChannelId` | `string` | no | Android notification channel id |
 | `options.android.defaultChannelName` | `string` | no | Android notification channel name |
 | `options.android.smallIconResourceName` | `string` | no | Drawable resource name for the small icon |

@@ -331,9 +331,10 @@ notifications use [`cancel`](#cancelid-string).
 
 **Returns:** `Unit`. Requires prior `configure`.
 
-`ComRaidConfiguration.displayForegroundNotifications` (default `true`) controls whether
-non–data-only alerts are shown by the SDK in the foreground; set `false` to handle alerts
-only via receive listeners.
+While the app is open, non–data-only alerts show by themselves unless you have added a
+foreground listener, which then decides. `ComRaidConfiguration.displayForegroundNotifications`
+(`Boolean?`, default not set) overrides this: `true` always shows them, `false` never does.
+See [Notifications while the app is open](/guides/foreground-notifications).
 
 #### `login(externalUserId: String, jwt: String? = null)`
 
