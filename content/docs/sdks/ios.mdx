@@ -387,7 +387,9 @@ func presentationOptions(for userInfo: [AnyHashable: Any]) -> UNNotificationPres
 ```
 
 Options for `userNotificationCenter(_:willPresent:…)`. Data-only never
-presents; non–data-only follows `displayForegroundNotifications`.
+presents. Otherwise `displayForegroundNotifications` decides; when it is not set, the alert shows
+unless you have added a foreground listener. `presentNotification` copies and Local notifications
+always present. See [Notifications while the app is open](/guides/foreground-notifications).
 
 | Parameter | Type | Description |
 |-----------|------|-------------|

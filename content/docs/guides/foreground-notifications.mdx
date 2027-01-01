@@ -1,0 +1,154 @@
+---
+title: Notifications while the app is open
+description: Decide what happens to a push that arrives while your app is open — show it, draw your own UI, or ignore it. Android, iOS and React Native 0.4.0 and later.
+---
+
+By default, a push that arrives while your app is open shows in the tray, just as when the app is closed. Add a **foreground handler** and you decide instead, one Notification at a time.
+
+This page applies to the Android, iOS and React Native SDKs **0.4.0 and later**.
+
+<Callout type="warn" title="Upgrading from 0.3.x">
+If your app has a foreground handler (`onMessage`, or `addForegroundMessageListener`) and does not set `displayForegroundNotifications`, pushes **no longer show by themselves** while the app is open. Either show them from your handler, or set `displayForegroundNotifications` to `true` to keep the old behaviour. Apps without a foreground handler are not affected, and neither are pushes that arrive while the app is in the background or closed.
+</Callout>
+
+## What shows
+
+| `displayForegroundNotifications` | No foreground handler | Foreground handler added |
+|---|---|---|
+| Not set | Shows in the tray | Does not show; the handler decides |
+| `false` | Does not show | Does not show; the handler decides |
+| `true` | Shows in the tray | Shows in the tray, and the handler also runs |
+
+- The handler runs **only while the app is open**. React Native calls it `onMessage`.
+- The handlers that exist when the push arrives decide. Add yours early.
+- If your handler does nothing, or throws, nothing shows.
+- A Notification your handler receives still counts as **Delivered**, even if you ignore it.
+
+## Add a handler
+
+Set this up once, after `configure` / `initialize`. The four choices are: show it in the tray, draw your own UI, post a Local notification instead, or do nothing.
+
+### React Native
+
+```ts
+import { ComRaid } from '@comraid/react-native';
+
+const unsubscribe = ComRaid.onMessage(async (message) => {
+  switch (message.data.type) {
+    case 'chat':
+      // Show it in the tray, with its image, sound and buttons
+      await ComRaid.presentNotification(message);
+      break;
+    case 'offer':
+      // Your own UI
+      showOfferSheet(message);
+      break;
+    case 'reminder':
+      // A Local notification in your own words
+      await ComRaid.presentLocalNotification({
+        id: 'reminder',
+        title: 'Reminder',
+        body: message.body ?? '',
+      });
+      break;
+    // Anything else is ignored
+  }
+});
+```
+
+### Android (Kotlin)
+
+The listener runs off the main thread. Switch to the main thread before you touch your UI.
+
+```kotlin
+ComRaid.addForegroundMessageListener { event ->
+  when (event.data["type"]) {
+    "chat" -> ComRaid.presentNotification(event)
+    "offer" -> activity.runOnUiThread { showOfferSheet(event) }
+    "reminder" -> ComRaid.presentLocalNotification(
+      ComRaidNotification(id = "reminder", title = "Reminder", body = event.body ?: "")
+    )
+    else -> Unit // ignored
+  }
+}
+```
+
+### iOS (Swift)
+
+Keep both SDK calls in `userNotificationCenter(_:willPresent:)`. They run your listener and decide what the system shows:
+
+```swift
+func userNotificationCenter(
+  _ center: UNUserNotificationCenter,
+  willPresent notification: UNNotification
+) async -> UNNotificationPresentationOptions {
+  let userInfo = notification.request.content.userInfo
+  await ComRaid.shared.handleRemoteNotification(userInfo: userInfo, appInForeground: true)
+  return await ComRaid.shared.presentationOptions(for: userInfo)
+}
+```
+
+Then add the listener:
+
+```swift
+let token = await ComRaid.shared.addForegroundMessageListener { event in
+  Task { @MainActor in
+    switch event.data["type"] {
+    case "chat":
+      try? await ComRaid.shared.presentNotification(event)
+    case "offer":
+      showOfferSheet(event)
+    case "reminder":
+      try? await ComRaid.shared.presentLocalNotification(
+        .init(id: "reminder", title: "Reminder", body: event.body ?? "")
+      )
+    default:
+      break // ignored
+    }
+  }
+}
+```
+
+The SDK recognises the copies it posts. They show without running your listener again, so you don't need your own check for them.
+
+<Callout title="Another notification library on iPhone">
+If another library, such as `expo-notifications`, is already the notification center's delegate, that library decides what shows while the app is open. ComRaid leaves its choice alone.
+</Callout>
+
+## Record Opened from your own UI
+
+Taps on a tray item record **Opened** by themselves, including one you posted with `presentNotification`. The SDK can't see taps on UI you draw, so report them:
+
+```ts
+if (message.deliveryId && message.attributionToken) {
+  await ComRaid.acknowledgeOpened(message.deliveryId, message.attributionToken);
+}
+```
+
+Android and iOS have the same `acknowledgeOpened` call, with `deliveryId`, `attributionToken` and an optional `actionId`. Test sends have no `deliveryId`, so there is nothing to report.
+
+## Keep every push in the tray
+
+To run your handler and still show everything automatically, set the option to `true`:
+
+```ts
+await ComRaid.initialize({ appId: 'cr_app_…', displayForegroundNotifications: true });
+```
+
+```kotlin
+ComRaidConfiguration(appId = "cr_app_…", displayForegroundNotifications = true)
+```
+
+```swift
+ComRaidConfiguration(appId: "cr_app_…", displayForegroundNotifications: true)
+```
+
+Calling `presentNotification` as well is harmless: the same push shows once.
+
+## Data-only and Local notifications
+
+- A [Data-only Notification](/guides/notifications#data-only-notifications) never shows by itself, whatever the setting. Your handler receives it and may call `presentNotification`.
+- `presentNotification` always shows, even when the setting is `false`. The setting only controls what happens automatically.
+- [Local notifications](/guides/local-notifications) always show while the app is open and never run the foreground handler.
+
+None of this overrides the phone's own notification permission or settings.
