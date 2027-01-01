@@ -1,0 +1,6 @@
+{
+  "@comraid/node": "0.1.3",
+  "@comraid/react-native": "0.3.1",
+  "com.github.comraid-io:comraid-android": "v0.3.0",
+  "https://github.com/comraid-io/comraid-ios": "0.3.0"
+}
