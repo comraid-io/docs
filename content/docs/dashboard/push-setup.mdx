@@ -17,7 +17,7 @@ You need:
 - Access to the **Apple Developer account** that owns the iOS app, plus the app's **Bundle ID** (for example `com.acme.app`).
 - The **Admin** role in your ComRaid organization.
 
-{/* screenshot: Settings → Push page with the Android and iOS platform cards */}
+![The Push settings page with a card for Android and one for iOS, both set up](/screenshots/dashboard/push-settings.webp)
 
 ## Connect Android (FCM)
 
@@ -35,7 +35,7 @@ Keep this file secret. Anyone who has it can send push to your app.
 2. In the **Service account** card, drop the `.json` file onto the drop area, or click the area to choose it. ComRaid reads the project ID, client email and private key from the file, saves them and tests them against Google straight away. There is no separate save button.
 3. The card shows five parts: the drop area, **Project ID**, **Client email**, **Private key** and **Updated**. The drop area shows the file name and "Drop or click to replace".
 
-{/* screenshot: Android page, Service account section after uploading the JSON file */}
+![The Android page after uploading a service account file, showing the project ID, client email and private key status](/screenshots/dashboard/push-android.webp)
 
 ### 3. Check the test result
 
@@ -78,7 +78,7 @@ The result appears under the buttons at the bottom of the card. A green **Creden
 
 3. Once the Bundle ID, Key ID and Team ID are all present, dropping the key saves and tests it right away. If a field was empty when you dropped the key, fill it in and click **Save provider**, then **Test credentials**. Replacing saved credentials asks for confirmation first.
 
-{/* screenshot: iOS page, Apple credentials form filled in */}
+![The iOS page with the Apple key saved and the Bundle ID, Key ID and Team ID filled in](/screenshots/dashboard/push-ios.webp)
 
 <Callout title="What Test credentials checks">
 **Test credentials** on the iOS page contacts Apple with a probe push using a dummy device token. `BadDeviceToken` means the Key ID, Team ID, Bundle ID, and `.p8` authenticated. It does not deliver a Notification to a real device — send a test push to an iPhone for that.
@@ -148,7 +148,7 @@ Click **Add category** to open the create page, or click a category tile to open
 Android SDK `v0.3.0` ignores three of these settings: **Sound: Off** (the system sound still plays), **Lock-screen visibility** and **Show on the app icon badge**.
 </Callout>
 
-{/* screenshot: Edit category page with the Android settings box */}
+![The Edit category page with its general fields and the locked Android settings](/screenshots/dashboard/category-edit.webp)
 
 When you edit a category, the Android settings start disabled. Tick **I understand changes here won't apply to Android devices that already have the app installed** to change them. Unticking puts the saved values back. You can save the name or description without ticking it.
 
@@ -197,7 +197,7 @@ See [Authentication](/get-started/authentication#identity-verification) for the 
 4. **Ship the app update** that passes the token at login: `ComRaid.login(userId, token)`.
 5. **Turn on "Require Identity verification JWT on login"** once your updated app is live.
 
-{/* screenshot: Identity verification page with one active key */}
+![The Identity verification page with one active public key](/screenshots/dashboard/identity-verification.webp)
 
 ### Turning Require off and on
 
